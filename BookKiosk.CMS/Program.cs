@@ -22,6 +22,15 @@ if (!builder.Environment.IsDevelopment() && useMockApi)
 
 var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7111";
 
+builder.Services.AddHttpClient(nameof(OwnAccountApi), client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+.AddHttpMessageHandler<JwtDelegatingHandler>()
+.AddTypedClient(client => new OwnAccountApi(client, useMockApi));
+
 builder.Services.AddHttpClient<ICmsApiClient, CmsApiClient>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);

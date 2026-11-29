@@ -1,19 +1,31 @@
 (() => {
     'use strict';
     const forms = document.querySelectorAll('[data-supplier-form]');
+    // Match .NET whitespace trimming used by SupplierContactPolicy.
+    const outerWhitespace = /^[\u0009-\u000d\u0085\p{Z}]+|[\u0009-\u000d\u0085\p{Z}]+$/gu;
     function errorFor(input) {
         const value = input.value;
-        if (input.required && !value.trim()) return 'Trường này không được để trống hoặc chỉ chứa khoảng trắng.';
+        const trimmed = value.replace(outerWhitespace, '');
+        if (input.required && !trimmed) return 'Trường này không được để trống hoặc chỉ chứa khoảng trắng.';
         if (input.maxLength > 0 && value.length > input.maxLength) return `Tối đa ${input.maxLength} ký tự.`;
-        if (input.type === 'email' && value && input.validity.typeMismatch) return 'Email không đúng định dạng; bạn có thể để trống.';
-        // VN phone prefixes/length/normalization are BLOCKED pending the approved Backend policy.
+        if (input.type === 'tel') {
+            const domestic = trimmed.replace(/^\+84/, '0');
+            if (!/^(?:0[35789][0-9]{8}|02[0-9]{9})$/.test(domestic))
+                return 'Nhập số di động VN 10 chữ số hoặc số cố định 11 chữ số. Có thể thay số 0 đầu bằng +84.';
+        }
+        if (input.type === 'email' && trimmed) {
+            // SupplierContactPolicy uses EmailAddressAttribute and rejects control characters.
+            const at = trimmed.indexOf('@');
+            if (at <= 0 || at === trimmed.length - 1 || at !== trimmed.lastIndexOf('@') || /\p{Cc}/u.test(trimmed))
+                return 'Email không đúng định dạng; bạn có thể để trống.';
+        }
         return '';
     }
     function validate(input) {
         const message = errorFor(input);
         input.classList.toggle('is-invalid', !!message);
         input.setAttribute('aria-invalid', String(!!message));
-        const target = document.getElementById(input.getAttribute('aria-describedby'));
+        const target = document.getElementById(input.getAttribute('aria-describedby').split(' ')[0]);
         if (target) target.textContent = message;
         return !message;
     }

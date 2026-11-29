@@ -1,3 +1,4 @@
+using BookKiosk.Application.Validation;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
@@ -33,9 +34,7 @@ namespace BookKiosk.CMS.Models.Inventory
         [Display(Name = "Người đại diện liên hệ")]
         public string? ContactName { get; set; }
 
-        [Required(ErrorMessage = "Số điện thoại không được để trống")]
-        [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
-        [MaxLength(20, ErrorMessage = "Số điện thoại tối đa 20 ký tự")]
+        [SupplierPhone]
         [Display(Name = "Số điện thoại")]
         public string PhoneNumber { get; set; } = string.Empty;
 
@@ -46,8 +45,7 @@ namespace BookKiosk.CMS.Models.Inventory
             set => PhoneNumber = value;
         }
 
-        [EmailAddress(ErrorMessage = "Địa chỉ email không hợp lệ")]
-        [MaxLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
+        [SupplierEmail]
         [Display(Name = "Hộp thư Email")]
         public string? Email { get; set; }
 
@@ -70,9 +68,7 @@ namespace BookKiosk.CMS.Models.Inventory
         [Display(Name = "Người đại diện liên hệ")]
         public string? ContactName { get; set; }
 
-        [Required(ErrorMessage = "Số điện thoại không được để trống")]
-        [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
-        [MaxLength(20, ErrorMessage = "Số điện thoại tối đa 20 ký tự")]
+        [SupplierPhone]
         [Display(Name = "Số điện thoại")]
         public string PhoneNumber { get; set; } = string.Empty;
 
@@ -83,8 +79,7 @@ namespace BookKiosk.CMS.Models.Inventory
             set => PhoneNumber = value;
         }
 
-        [EmailAddress(ErrorMessage = "Địa chỉ email không hợp lệ")]
-        [MaxLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
+        [SupplierEmail]
         [Display(Name = "Hộp thư Email")]
         public string? Email { get; set; }
 

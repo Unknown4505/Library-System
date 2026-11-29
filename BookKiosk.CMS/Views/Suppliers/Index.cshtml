@@ -28,7 +28,8 @@
 {
     <div class="alert alert-danger" role="alert">@Model.LoadError</div>
 }
-
+else
+{
 <!-- Main Content Card -->
 <div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
     <!-- Card Header / Toolbar -->
@@ -162,6 +163,7 @@
         }
     </div>
 </div>
+}
 
 @if (canManage)
 {
@@ -192,6 +194,7 @@
                         @foreach (var (name, label, limit, type, required) in fields)
                         {
                             var id = mode + "Supplier" + name;
+                            var descriptionIds = name == "PhoneNumber" ? $"{id}Error {id}Hint" : $"{id}Error";
                             var error = active ? ViewData.ModelState[name]?.Errors.FirstOrDefault()?.ErrorMessage : null;
                             var value = active ? ViewData.ModelState[name]?.AttemptedValue ?? values[name] : values[name];
                             <div class="mb-3">
@@ -202,9 +205,13 @@
                                 }
                                 else
                                 {
-                                    <input id="@id" name="@name" type="@type" value="@value" class="form-control @(error != null ? "is-invalid" : "")" required="@required" maxlength="@limit" aria-describedby="@(id + "Error")" aria-invalid="@(error != null ? "true" : "false")" />
+                                    <input id="@id" name="@name" type="@type" value="@value" class="form-control @(error != null ? "is-invalid" : "")" required="@required" maxlength="@limit" aria-describedby="@descriptionIds" aria-invalid="@(error != null ? "true" : "false")" />
                                 }
                                 <span id="@(id + "Error")" class="invalid-feedback" data-field-error="@name">@error</span>
+                                @if (name == "PhoneNumber")
+                                {
+                                    <div id="@(id + "Hint")" class="form-text">Ví dụ: 0912345678, 02838221234 hoặc +84912345678.</div>
+                                }
                             </div>
                         }
                         @if (editing)
