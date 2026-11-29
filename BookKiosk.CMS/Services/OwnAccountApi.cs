@@ -33,8 +33,11 @@ public sealed class OwnAccountApi(HttpClient client, bool useMockApi)
         {
             Content = JsonContent.Create(new { currentPassword, newPassword })
         };
-        var (_, error) = await SendAsync<object>(request, cancellationToken);
-        return error;
+        var (response, error) = await SendAsync<JsonElement>(request, cancellationToken);
+        // JsonElement distinguishes an omitted data property (Undefined) from explicit JSON null.
+        return response?.Data.ValueKind == JsonValueKind.Null
+            ? null
+            : error ?? "API chưa xác nhận kết quả đổi mật khẩu.";
     }
 
     private async Task<(ApiResponseDto<T>? Response, string? Error)> SendAsync<T>(

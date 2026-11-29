@@ -28,7 +28,8 @@
 {
     <div class="alert alert-danger" role="alert">@Model.LoadError</div>
 }
-
+else
+{
 <!-- Main Content Card -->
 <div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
     <!-- Card Header / Toolbar -->
@@ -162,6 +163,7 @@
         }
     </div>
 </div>
+}
 
 @if (canManage)
 {
