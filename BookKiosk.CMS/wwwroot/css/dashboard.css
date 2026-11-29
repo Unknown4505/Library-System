@@ -19,6 +19,16 @@
 .dashboard-page .dashboard-book-details .text-truncate { white-space: normal; overflow-wrap: anywhere; }
 .dashboard-page .dashboard-book-revenue { grid-column: 3; overflow-wrap: anywhere; }
 @media (max-width: 575.98px) {
+    /* Stack the existing menu above the page so it never squeezes the dashboard. */
+    body:has(.dashboard-page) {
+        flex-direction: column;
+    }
+    body:has(.dashboard-page) > #sidebar {
+        width: 100%;
+        min-height: 0;
+        max-height: 30vh;
+        overflow-y: auto;
+    }
     .dashboard-page .card-header { padding: 1rem; }
     .dashboard-page .card-header .d-flex { flex-wrap: wrap; }
     .dashboard-page .card-body.d-flex > .opacity-50 { display: none; }

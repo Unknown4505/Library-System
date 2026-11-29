@@ -1,0 +1,43 @@
+@using BookKiosk.CMS.Helpers
+@model BookKiosk.CMS.Models.Auth.OwnAccountProfilePage
+@{
+    ViewData["Title"] = "Thông tin cá nhân";
+    var (action, controller) = User.GetDefaultLandingRoute();
+}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <h1 class="h3 mb-3">Thông tin cá nhân</h1>
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                @if (Model.Profile is { } profile)
+                {
+                    var role = profile.Role switch
+                    {
+                        "Admin" => "Quản trị viên",
+                        "Manager" => "Quản lý",
+                        "Staff" => "Nhân viên",
+                        _ => profile.Role
+                    };
+                    <dl class="row mb-3">
+                        <dt class="col-sm-4">Tên đăng nhập</dt>
+                        <dd class="col-sm-8 text-break">@profile.Username</dd>
+                        <dt class="col-sm-4">Họ tên</dt>
+                        <dd class="col-sm-8 text-break">@profile.FullName</dd>
+                        <dt class="col-sm-4">Vai trò</dt>
+                        <dd class="col-sm-8">@role</dd>
+                        <dt class="col-sm-4">Trạng thái</dt>
+                        <dd class="col-sm-8">@(profile.IsActive ? "Đang hoạt động" : "Chưa hoạt động")</dd>
+                    </dl>
+                }
+                else
+                {
+                    <div class="alert alert-warning" role="alert">@Model.Error</div>
+                }
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="@controller" asp-action="@action" class="btn btn-outline-secondary">Về trang làm việc</a>
+                    <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-outline-primary">Đổi mật khẩu</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

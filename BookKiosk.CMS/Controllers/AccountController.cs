@@ -119,6 +119,45 @@ namespace BookKiosk.CMS.Controllers
             return View();
         }
 
+        [HttpGet]
+        [Authorize]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Profile([FromServices] OwnAccountApi accountApi, CancellationToken cancellationToken)
+        {
+            return View(await accountApi.GetProfileAsync(cancellationToken));
+        }
+
+        [HttpGet]
+        [Authorize]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult ChangePassword([FromServices] OwnAccountApi accountApi)
+        {
+            ViewData["PasswordChangeAvailable"] = !accountApi.IsMockMode;
+            return View();
+        }
+
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ChangePassword(
+            [FromServices] OwnAccountApi accountApi, [FromForm] ChangeOwnPasswordForm form, CancellationToken cancellationToken)
+        {
+            ViewData["PasswordChangeAvailable"] = !accountApi.IsMockMode;
+            if (accountApi.IsMockMode || !ModelState.IsValid)
+                return View();
+
+            var error = await accountApi.ChangePasswordAsync(form.CurrentPassword!, form.NewPassword!, cancellationToken);
+            if (error != null)
+            {
+                ModelState.AddModelError(string.Empty, error);
+                return View();
+            }
+
+            TempData["Success"] = "Đổi mật khẩu thành công. Hãy dùng mật khẩu mới cho lần đăng nhập tiếp theo.";
+            return RedirectToAction(nameof(ChangePassword));
+        }
+
         // Helper: Chống Open Redirect & Điều hướng theo ClaimsPrincipal
         private IActionResult RedirectToLocal(string? returnUrl, ClaimsPrincipal? currentPrincipal = null)
         {
