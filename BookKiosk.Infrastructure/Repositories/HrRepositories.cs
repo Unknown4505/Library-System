@@ -155,6 +155,7 @@ public sealed class SalaryPaymentRepository(ApplicationDbContext context) : ISal
     }
     public Task<SalaryPayment?> GetOwnPaidAsync(int id, int userId) => context.SalaryPayments.AsNoTracking().Include(s => s.Employee).FirstOrDefaultAsync(s => s.SalaryPaymentId == id && s.Status == SalaryPaymentStatus.Paid && s.Employee!.UserId == userId);
     public async Task<IReadOnlyList<SalaryPayment>> GetOwnPaidListAsync(int userId) => await context.SalaryPayments.AsNoTracking().Include(s => s.Employee).Where(s => s.Status == SalaryPaymentStatus.Paid && s.Employee!.UserId == userId).OrderByDescending(s => s.PayYear).ThenByDescending(s => s.PayMonth).ToListAsync();
+    public Task<bool> HasEmployeeLinkAsync(int userId) => context.Employees.AnyAsync(e => e.UserId == userId);
     public Task<Employee?> GetEmployeeAsync(int employeeId) => context.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == employeeId);
     public async Task<decimal> SumFinalizedHoursAsync(int employeeId, int month, int year) => await context.EmployeeShiftAssignments.AsNoTracking()
         .Where(a => a.EmployeeId == employeeId && a.IsActive && a.WorkShift.Status == WorkShiftStatus.Finalized && a.WorkShift.WorkDate.Month == month && a.WorkShift.WorkDate.Year == year && a.WorkedHours.HasValue)

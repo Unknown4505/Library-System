@@ -28,14 +28,18 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
 
     public async Task<SalaryPaymentDto> GetByIdAsync(int id,int actorUserId,bool isAdmin)
     {
-        SalaryPayment? payment=isAdmin?await repository.GetByIdAsync(id,false):await repository.GetOwnPaidAsync(id,actorUserId);
-        return payment is null?throw new KeyNotFoundException("Không tìm thấy phiếu lương trong phạm vi được phép."):Map(payment);
+        if(isAdmin)return (await repository.GetByIdAsync(id,false)) is { } adminPayment?Map(adminPayment):throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
+        var payment=await repository.GetOwnPaidAsync(id,actorUserId);
+        if(payment is not null)return Map(payment);
+        if(await repository.GetByIdAsync(id,false) is not null)throw new UnauthorizedAccessException("Không được xem phiếu lương của người khác hoặc phiếu Draft.");
+        throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
     }
 
     public async Task<IReadOnlyList<SalaryPaymentDto>> GetMineAsync(int actorUserId)
     {
         var user=await users.GetByIdAsync(actorUserId);if(user is null||!user.IsActive)throw new UnauthorizedAccessException("Tài khoản không còn hợp lệ.");
-        var list=await repository.GetOwnPaidListAsync(actorUserId);if(list.Count==0)throw new KeyNotFoundException("Không có phiếu lương Paid hoặc tài khoản chưa liên kết nhân viên.");
+        if(!await repository.HasEmployeeLinkAsync(actorUserId))throw new UnauthorizedAccessException("Tài khoản chưa liên kết hồ sơ nhân viên cá nhân.");
+        var list=await repository.GetOwnPaidListAsync(actorUserId);
         return list.Select(Map).ToList();
     }
 

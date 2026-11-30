@@ -37,6 +37,7 @@ public interface ISalaryPaymentRepository
     Task<SalaryPayment?> GetByIdAsync(int id, bool tracking = true);
     Task<SalaryPayment?> GetOwnPaidAsync(int id, int userId);
     Task<IReadOnlyList<SalaryPayment>> GetOwnPaidListAsync(int userId);
+    Task<bool> HasEmployeeLinkAsync(int userId);
     Task<Employee?> GetEmployeeAsync(int employeeId);
     Task<decimal> SumFinalizedHoursAsync(int employeeId, int month, int year);
     Task<bool> HasOpenAssignedShiftInPeriodAsync(int employeeId, int month, int year);

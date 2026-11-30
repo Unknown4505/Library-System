@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BookKiosk.API.Controllers;
 
-[ApiController,Route("api/[controller]"),Authorize(Roles="Admin")]
+[ApiController,Route("api/[controller]"),Authorize(Roles="Admin"),ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
 public sealed class EmployeesController(IEmployeeService service):ControllerBase
 {
     [HttpGet]public async Task<IActionResult> Get([FromQuery]EmployeeFilterDto? filter)=>Ok(ApiResponseDto<PaginatedResultDto<EmployeeDto>>.Ok(await service.GetAsync(filter??new())));

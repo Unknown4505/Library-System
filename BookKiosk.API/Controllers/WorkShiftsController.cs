@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace BookKiosk.API.Controllers;
 
-[ApiController,Route("api/work-shifts"),Authorize(Roles="Admin")]
+[ApiController,Route("api/work-shifts"),Authorize(Roles="Admin"),ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
 public sealed class WorkShiftsController(IWorkShiftService service):ControllerBase
 {
     [HttpGet]public async Task<IActionResult> Get([FromQuery]WorkShiftFilterDto? filter)=>Ok(ApiResponseDto<PaginatedResultDto<WorkShiftDto>>.Ok(await service.GetAsync(filter??new())));
@@ -20,7 +20,7 @@ public sealed class WorkShiftsController(IWorkShiftService service):ControllerBa
     private bool TryActor(out int id){var value=User.FindFirstValue(ClaimTypes.NameIdentifier)??User.FindFirstValue(JwtRegisteredClaimNames.Sub)??User.FindFirstValue("sub");return int.TryParse(value,out id)&&id>0;}
 }
 
-[ApiController,Route("api/pos/active-shifts"),Authorize(Roles="Admin,Staff")]
+[ApiController,Route("api/pos/active-shifts"),Authorize(Roles="Admin,Staff"),ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
 public sealed class PosActiveShiftsController(IWorkShiftService service):ControllerBase
 {
     [HttpGet]public async Task<IActionResult> Get()=>Ok(ApiResponseDto<IReadOnlyList<ActivePosShiftDto>>.Ok(await service.GetActivePosShiftsAsync()));

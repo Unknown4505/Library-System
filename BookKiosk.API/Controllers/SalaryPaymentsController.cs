@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace BookKiosk.API.Controllers;
 
-[ApiController,Route("api/salary-payments"),Authorize]
+[ApiController,Route("api/salary-payments"),Authorize,ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
 public sealed class SalaryPaymentsController(ISalaryPaymentService service):ControllerBase
 {
     [HttpGet,Authorize(Roles="Admin")]public async Task<IActionResult> Get([FromQuery]SalaryPaymentFilterDto? filter)=>Ok(ApiResponseDto<PaginatedResultDto<SalaryPaymentDto>>.Ok(await service.GetAsync(filter??new())));

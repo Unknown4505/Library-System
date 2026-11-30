@@ -124,6 +124,7 @@ try
     builder.Services.AddScoped<BookKiosk.Application.Services.ISalaryPaymentService, BookKiosk.Application.Services.SalaryPaymentService>();
     builder.Services.AddScoped<BookKiosk.Application.Services.IEmployeeResponsibilityService, BookKiosk.Application.Services.EmployeeResponsibilityService>();
     builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddScoped<BookKiosk.API.Filters.ActiveAccountFilter>();
 
     // Đăng ký Unit Of Work & Repositories (Thien33)
     builder.Services.AddScoped<BookKiosk.Application.Interfaces.Repositories.IUnitOfWork, BookKiosk.Infrastructure.Repositories.UnitOfWork>();

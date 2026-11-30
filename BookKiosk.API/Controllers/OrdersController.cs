@@ -107,6 +107,7 @@ public class OrdersController : ControllerBase
 
     [HttpPost("counter/checkout")]
     [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Staff")]
+    [ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
     public async Task<IActionResult> CheckoutCounter([FromBody] CounterCheckoutRequestDto request)
     {
         try
