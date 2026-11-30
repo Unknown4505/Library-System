@@ -42,6 +42,7 @@ public class GlobalExceptionHandlerMiddleware
             UnauthorizedAccessException => (int)HttpStatusCode.Forbidden, // 403
             ArgumentException => (int)HttpStatusCode.BadRequest, // 400
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException => (int)HttpStatusCode.Conflict, // 409
+            BookKiosk.Application.Exceptions.ConflictException => (int)HttpStatusCode.Conflict,
             _ => (int)HttpStatusCode.InternalServerError // 500
         };
 

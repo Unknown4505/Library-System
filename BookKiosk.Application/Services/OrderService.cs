@@ -14,7 +14,7 @@ namespace BookKiosk.Application.Services;
 
 public interface IOrderService
 {
-    Task<CheckoutResponseDto> CheckoutKioskAsync(CheckoutRequestDto request);
+    Task<CheckoutResponseDto> CheckoutKioskAsync(CheckoutRequestDto request, string? kioskCredential = null);
     Task<bool> CancelOrderAsync(int orderId);
     Task<PaymentStatusDto> GetPaymentStatusAsync(int orderId);
     Task<ReceiptDto> GetReceiptAsync(int orderId);
@@ -35,6 +35,7 @@ public class OrderService : IOrderService
     private readonly IMemberRepository _memberRepository;
     private readonly IPaymentRepository _paymentRepository;
     private readonly IConfiguration? _configuration;
+    private readonly IEmployeeResponsibilityService? _employeeResponsibilityService;
 
     public OrderService(
         IUnitOfWork unitOfWork,
@@ -42,7 +43,8 @@ public class OrderService : IOrderService
         IPromotionRepository promotionRepository,
         IMemberRepository memberRepository,
         IPaymentRepository paymentRepository,
-        IConfiguration? configuration = null)
+        IConfiguration? configuration = null,
+        IEmployeeResponsibilityService? employeeResponsibilityService = null)
     {
         _unitOfWork = unitOfWork;
         _orderRepository = orderRepository;
@@ -50,9 +52,10 @@ public class OrderService : IOrderService
         _memberRepository = memberRepository;
         _paymentRepository = paymentRepository;
         _configuration = configuration;
+        _employeeResponsibilityService = employeeResponsibilityService;
     }
 
-    public async Task<CheckoutResponseDto> CheckoutKioskAsync(CheckoutRequestDto request)
+    public async Task<CheckoutResponseDto> CheckoutKioskAsync(CheckoutRequestDto request, string? kioskCredential = null)
     {
         if (request.Items == null || !request.Items.Any())
             throw new ArgumentException("Danh sách sản phẩm không được để trống.");
@@ -89,9 +92,12 @@ public class OrderService : IOrderService
         var sortedItems = request.Items.OrderBy(i => i.BookId).ToList();
         var bookIds = sortedItems.Select(i => i.BookId).ToList();
 
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
+            var responsibility = _employeeResponsibilityService is null
+                ? null
+                : await _employeeResponsibilityService.ResolveKioskAsync(request.KioskId, kioskCredential);
             var books = await _orderRepository.GetBooksByIdsAsync(bookIds);
 
             decimal subTotal = 0;
@@ -189,6 +195,10 @@ public class OrderService : IOrderService
                 OrderStatus = OrderStatus.Pending,
                 PaymentMethod = PaymentMethod.QR,
                 MemberId = request.MemberId,
+                KioskId = responsibility?.KioskId ?? request.KioskId,
+                EmployeeShiftAssignmentId = responsibility?.AssignmentId,
+                EmployeeCodeAtTime = responsibility?.EmployeeCode,
+                EmployeeNameAtTime = responsibility?.EmployeeName,
                 PromotionId = selectedPromo?.PromotionId,
                 PromotionNameAtTime = selectedPromo?.Name,
                 PromotionTypeAtTime = selectedPromo?.PromotionType,
@@ -370,6 +380,8 @@ public class OrderService : IOrderService
             OrderCode = order.OrderCode,
             CreatedAt = order.CreatedAt,
             CompletedAt = order.CompletedAt.Value,
+            EmployeeCode = order.EmployeeCodeAtTime,
+            EmployeeName = order.EmployeeNameAtTime,
             SubTotal = order.SubTotal,
             PromotionId = order.PromotionId,
             PromotionName = promotionName,
@@ -445,9 +457,12 @@ public class OrderService : IOrderService
             ? PaymentMethod.QR
             : PaymentMethod.Cash;
 
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
+            var responsibility = _employeeResponsibilityService is null
+                ? null
+                : await _employeeResponsibilityService.ResolvePosAsync(request.AssignmentId);
             var books = await _orderRepository.GetBooksByIdsAsync(bookIds);
 
             decimal subTotal = 0;
@@ -550,6 +565,9 @@ public class OrderService : IOrderService
                 TotalAmount = totalAmount,
                 MemberId = request.MemberId,
                 UserId = cashierUserId > 0 ? cashierUserId : null,
+                EmployeeShiftAssignmentId = responsibility?.AssignmentId,
+                EmployeeCodeAtTime = responsibility?.EmployeeCode,
+                EmployeeNameAtTime = responsibility?.EmployeeName,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -833,7 +851,9 @@ public class OrderService : IOrderService
             PointsUsed = order.PointsUsed,
             PointsUsedAmount = order.PointsUsedAmountAtTime ?? (order.PointsUsed * 1000m),
             TotalAmount = order.TotalAmount,
-            CashierName = order.CreatedByUser?.FullName,
+            CashierName = order.EmployeeNameAtTime ?? order.CreatedByUser?.FullName,
+            EmployeeCode = order.EmployeeCodeAtTime,
+            EmployeeName = order.EmployeeNameAtTime,
             MemberName = order.Member?.FullName,
             MemberPhone = order.Member?.PhoneNumber,
             ServerTime = DateTime.UtcNow,
@@ -884,7 +904,9 @@ public class OrderService : IOrderService
             DiscountAmount = o.DiscountAmount,
             PointsUsed = o.PointsUsed,
             TotalAmount = o.TotalAmount,
-            CashierName = o.CreatedByUser?.FullName,
+            CashierName = o.EmployeeNameAtTime ?? o.CreatedByUser?.FullName,
+            EmployeeCode = o.EmployeeCodeAtTime,
+            EmployeeName = o.EmployeeNameAtTime,
             HasMember = o.MemberId.HasValue,
             NeedsSupport = o.OrderStatus != OrderStatus.Paid && o.PaymentTransactions.Any(pt => pt.Amount > 0)
         }).ToList();
@@ -921,7 +943,9 @@ public class OrderService : IOrderService
             OrderCode = order.OrderCode,
             CreatedAt = order.CreatedAt,
             CompletedAt = order.CompletedAt ?? DateTime.UtcNow,
-            CashierName = order.CreatedByUser?.FullName ?? "Thu ngân",
+            CashierName = order.EmployeeNameAtTime ?? order.CreatedByUser?.FullName ?? "Thu ngân",
+            EmployeeCode = order.EmployeeCodeAtTime,
+            EmployeeName = order.EmployeeNameAtTime,
             MemberDisplayName = !string.IsNullOrWhiteSpace(order.Member?.FullName) ? order.Member.FullName : "Thành viên",
             SubTotal = order.SubTotal,
             PromotionId = order.PromotionId,

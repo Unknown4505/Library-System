@@ -27,7 +27,9 @@ public class OrdersController : ControllerBase
 
         try
         {
-            var response = await _orderService.CheckoutKioskAsync(request);
+            var response = await _orderService.CheckoutKioskAsync(
+                request,
+                Request.Headers["X-KIOSK-SECRET"].FirstOrDefault());
             return Ok(ApiResponseDto<CheckoutResponseDto>.Ok(response));
         }
         catch (ArgumentException ex)
