@@ -1,4 +1,5 @@
 @{
+    var live = ViewData["MiniHrLive"] is true;
     var isAdmin = User.IsInRole("Admin");
     ViewData["Title"] = isAdmin ? "Lương" : "Phiếu lương của tôi";
 }
@@ -7,7 +8,7 @@
     <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
 }
 
-<div class="mini-hr-page">
+<div class="mini-hr-page" data-mini-hr-page="salary" data-mini-hr-admin="@(isAdmin ? "true" : "false")">
 <div class="mb-4">
     <h1 class="h3">@ViewData["Title"]</h1>
     <p class="text-muted mb-0">@(isAdmin ? "Quản lý phiếu nháp và lịch sử ghi nhận trả lương." : "Xem phiếu đã trả của tài khoản cá nhân được liên kết với hồ sơ nhân viên.")</p>
@@ -18,7 +19,7 @@
 <section class="card mb-4" aria-labelledby="salary-list">
     <div class="card-body">
         <h2 class="h5 mb-3" id="salary-list">@(isAdmin ? "Danh sách phiếu lương" : "Lịch sử phiếu đã trả")</h2>
-        <fieldset disabled class="row g-3">
+        <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-6 col-md-3">
                 <label class="form-label" for="salary-month">Tháng</label>
                 <input id="salary-month" class="form-control" type="number" min="1" max="12" />
@@ -41,16 +42,38 @@
                 </div>
             }
         </fieldset>
+        @if (live)
+        {
+            <button id="mini-hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
+            <div id="mini-hr-paging" class="d-flex flex-wrap gap-2 mt-3" aria-label="Phân trang" hidden>
+                <button id="mini-hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
+                <span id="mini-hr-page-number" class="align-self-center"></span>
+                <button id="mini-hr-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button>
+            </div>
+        }
+        @if (live)
+        {
+            <div id="mini-hr-list" class="mt-3"></div>
+            @if (isAdmin)
+            {
+                <button id="mini-hr-new" class="btn btn-outline-primary mt-3" type="button">Tạo phiếu nháp</button>
+            }
+            @if (live && !isAdmin)
+            {
+                <div id="salary-detail" class="mt-3" aria-live="polite"></div>
+            }
+        }
     </div>
 </section>
 
 @if (isAdmin)
 {
-    <details class="card mb-4">
+    <details class="card mb-4" id="mini-hr-editor">
         <summary class="card-header bg-white fw-semibold">Mẫu phiếu lương nháp</summary>
         <div class="card-body">
             <p class="text-muted">Hệ thống tính số tiền thực nhận. Phiếu đã trả chỉ được xem.</p>
-            <fieldset disabled class="row g-3">
+            @if (live) { <div id="salary-detail" class="mb-3" aria-live="polite"></div> }
+            <fieldset disabled="@(!live)" class="row g-3">
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="salary-employee">Nhân viên</label>
                     <select id="salary-employee" class="form-select"><option>Chọn nhân viên</option></select>
@@ -71,12 +94,30 @@
                     <label class="form-label" for="salary-deduction">Khấu trừ (VNĐ)</label>
                     <input id="salary-deduction" class="form-control" inputmode="numeric" />
                 </div>
+                @if (live)
+                {
+                    <div class="col-12">
+                        <label class="form-label" for="salary-note">Ghi chú</label>
+                        <textarea id="salary-note" class="form-control" maxlength="1000"></textarea>
+                    </div>
+                }
                 <div class="col-12 d-flex flex-wrap gap-2">
-                    <button class="btn btn-primary" type="button">Lưu nháp</button>
-                    <button class="btn btn-outline-dark" type="button">Ghi nhận đã trả</button>
+                    <button id="salary-save" class="btn btn-primary" type="button">Lưu nháp</button>
+                    <button id="salary-pay" class="btn btn-outline-dark" type="button">Ghi nhận đã trả</button>
                 </div>
             </fieldset>
+            @if (live)
+            {
+                <button id="mini-hr-cancel" class="btn btn-outline-secondary mt-3" type="button">Hủy</button>
+            }
         </div>
     </details>
 }
 </div>
+
+@section Scripts {
+    @if (live)
+    {
+        <script src="~/js/mini-hr-live.js" asp-append-version="true" defer></script>
+    }
+}

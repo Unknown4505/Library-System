@@ -1,4 +1,5 @@
 @{
+    var live = ViewData["MiniHrLive"] is true;
     ViewData["Title"] = "Ca làm";
 }
 
@@ -6,7 +7,7 @@
     <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
 }
 
-<div class="mini-hr-page">
+<div class="mini-hr-page" data-mini-hr-page="shifts">
 <div class="mb-4">
     <h1 class="h3">Ca làm</h1>
     <p class="text-muted mb-0">Lập ca, phân công và ghi nhận giờ thực tế.</p>
@@ -17,7 +18,7 @@
 <section class="card mb-4" aria-labelledby="shifts-list">
     <div class="card-body">
         <h2 class="h5 mb-3" id="shifts-list">Danh sách ca</h2>
-        <fieldset disabled class="row g-3">
+        <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-sm-6">
                 <label class="form-label" for="shift-filter-date">Ngày bắt đầu ca</label>
                 <input id="shift-filter-date" class="form-control" type="date" />
@@ -29,13 +30,27 @@
                 </select>
             </div>
         </fieldset>
+        @if (live)
+        {
+            <button id="mini-hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
+            <div id="mini-hr-paging" class="d-flex flex-wrap gap-2 mt-3" aria-label="Phân trang" hidden>
+                <button id="mini-hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
+                <span id="mini-hr-page-number" class="align-self-center"></span>
+                <button id="mini-hr-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button>
+            </div>
+        }
+        @if (live)
+        {
+            <div id="mini-hr-list" class="mt-3"></div>
+            <button id="mini-hr-new" class="btn btn-outline-primary mt-3" type="button">Tạo ca</button>
+        }
     </div>
 </section>
 
-<details class="card mb-4">
+<details class="card mb-4" id="mini-hr-editor">
     <summary class="card-header bg-white fw-semibold">Mẫu ca và phân công</summary>
     <div class="card-body">
-        <fieldset disabled class="row g-3">
+        <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-md-6">
                 <label class="form-label" for="shift-name">Tên ca</label>
                 <input id="shift-name" class="form-control" />
@@ -46,37 +61,63 @@
             </div>
             <div class="col-6">
                 <label class="form-label" for="shift-start">Bắt đầu</label>
-                <input id="shift-start" class="form-control" type="time" />
+                <input id="shift-start" class="form-control" type="time" step="1" />
             </div>
             <div class="col-6">
                 <label class="form-label" for="shift-end">Kết thúc</label>
-                <input id="shift-end" class="form-control" type="time" />
+                <input id="shift-end" class="form-control" type="time" step="1" />
             </div>
             <div class="col-12">
-                <button class="btn btn-primary" type="button">Lưu ca</button>
+                <button id="shift-save" class="btn btn-primary" type="button">Lưu ca</button>
             </div>
         </fieldset>
         <hr />
         <h2 class="h5">Phân công nhân viên</h2>
-        <fieldset disabled class="row g-3">
+        @if (live) { <div id="mini-hr-assignments" class="mb-3"></div> }
+        <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-md-5">
                 <label class="form-label" for="shift-employee">Nhân viên</label>
                 <select id="shift-employee" class="form-select"><option>Chọn nhân viên</option></select>
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label" for="shift-kiosk">Kiosk phụ trách chính</label>
-                <select id="shift-kiosk" class="form-select"><option>Không phân công Kiosk</option></select>
+                @if (live)
+                {
+                    <input id="shift-kiosk" class="form-control" type="number" min="1" placeholder="ID (tùy chọn)" />
+                }
+                else
+                {
+                    <select id="shift-kiosk" class="form-select"><option>Không phân công Kiosk</option></select>
+                }
             </div>
             <div class="col-12 col-md-3">
                 <label class="form-label" for="shift-hours">Giờ thực tế</label>
                 <input id="shift-hours" class="form-control" inputmode="decimal" />
             </div>
+            @if (live)
+            {
+                <div class="col-12">
+                    <label class="form-label" for="assignment-note">Ghi chú phân công</label>
+                    <textarea id="assignment-note" class="form-control" maxlength="1000"></textarea>
+                    <div class="form-check mt-2">
+                        <input id="assignment-active" class="form-check-input" type="checkbox" checked />
+                        <label class="form-check-label" for="assignment-active">Phân công đang hoạt động</label>
+                    </div>
+                </div>
+            }
             <div class="col-12 d-flex flex-wrap gap-2">
-                <button class="btn btn-outline-primary" type="button">Thêm phân công</button>
-                <button class="btn btn-primary" type="button">Lưu phân công</button>
-                <button class="btn btn-outline-dark" type="button">Chốt ca</button>
+                <button id="assignment-add" class="btn btn-outline-primary" type="button">Thêm phân công</button>
+                <button id="assignment-save" class="btn btn-primary" type="button">Lưu phân công</button>
+                <button id="shift-finalize" class="btn btn-outline-dark" type="button">Chốt ca</button>
             </div>
         </fieldset>
     </div>
 </details>
 </div>
+
+@section Scripts {
+    @if (live)
+    {
+        <script src="~/js/mini-hr-live.js" asp-append-version="true" defer></script>
+    }
+}

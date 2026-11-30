@@ -1,5 +1,13 @@
 @model string
 
-<div class="alert alert-info" role="status">
-    <strong>Chưa kết nối API.</strong> @Model
-</div>
+@if (ViewData["MiniHrLive"] is true)
+{
+    @Html.AntiForgeryToken()
+    <p id="mini-hr-feedback" class="mb-3" role="status" tabindex="-1">Đang tải dữ liệu nhân sự…</p>
+}
+else
+{
+    <div class="alert alert-info" role="status">
+        <strong>Chưa kết nối API.</strong> @Model
+    </div>
+}

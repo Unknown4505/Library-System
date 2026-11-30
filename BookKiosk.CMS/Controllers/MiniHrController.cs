@@ -1,21 +1,91 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using System.Text.Json;
+using BookKiosk.CMS.Services;
 
 namespace BookKiosk.CMS.Controllers;
 
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MiniHrController : Controller
+public sealed class MiniHrController(IConfiguration configuration) : Controller
 {
+    private IActionResult RenderPage(string page)
+    {
+        ViewData["MiniHrLive"] = !IsMock;
+        return View(page);
+    }
+
+    private bool IsMock => configuration.GetValue<bool>("Cms:UseMockApi");
+
     [HttpGet("/Employees")]
     [Authorize(Roles = "Admin")]
-    public IActionResult Employees() => View();
+    public IActionResult Employees() => RenderPage(nameof(Employees));
 
     [HttpGet("/WorkShifts")]
     [Authorize(Roles = "Admin")]
-    public IActionResult WorkShifts() => View();
+    public IActionResult WorkShifts() => RenderPage(nameof(WorkShifts));
 
     [HttpGet("/SalaryPayments")]
     [Authorize(Roles = "Admin,Manager,Staff")]
-    public IActionResult SalaryPayments() => View();
+    public IActionResult SalaryPayments() => RenderPage(nameof(SalaryPayments));
+
+    [HttpGet("/MiniHr/Data/{resource}/{id:int?}")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    public async Task<IActionResult> Read(string resource, int? id, [FromServices] MiniHrApi api, CancellationToken cancellationToken)
+    {
+        if (IsMock) return NotFound();
+        if (id is <= 0) return BadRequest();
+        var (path, filters) = resource switch
+        {
+            "employees" => ("/api/employees", new[] { "keyword", "employmentType", "isActive", "page", "pageSize" }),
+            "shifts" => ("/api/work-shifts", new[] { "fromDate", "toDate", "status", "page", "pageSize" }),
+            "salary" => ("/api/salary-payments", new[] { "employeeId", "payMonth", "payYear", "status", "page", "pageSize" }),
+            _ => ("", Array.Empty<string>())
+        };
+        if (path.Length == 0 || (resource == "shifts" && id.HasValue)) return NotFound();
+
+        if (!User.IsInRole("Admin"))
+        {
+            if (resource != "salary" || id.HasValue) return Forbid();
+            return await Forward(api, HttpMethod.Get, path + "/me", null, cancellationToken);
+        }
+
+        var route = id.HasValue ? $"{path}/{id.Value}" : QueryHelpers.AddQueryString(path,
+            filters.Where(Request.Query.ContainsKey).ToDictionary(key => key, key => (string?)Request.Query[key].ToString()));
+        return await Forward(api, HttpMethod.Get, route, null, cancellationToken);
+    }
+
+    [HttpPost("/MiniHr/Write/{resource}/{operation}/{id:int?}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(131072)]
+    public async Task<IActionResult> Write(string resource, string operation, int? id, [FromBody] JsonElement? body,
+        [FromServices] MiniHrApi api, CancellationToken cancellationToken)
+    {
+        if (IsMock) return NotFound();
+        if (id is <= 0 || !ModelState.IsValid) return BadRequest();
+        var (method, route) = (resource, operation, id.HasValue) switch
+        {
+            ("employees", "create", false) => (HttpMethod.Post, "/api/employees"),
+            ("employees", "edit", true) => (HttpMethod.Put, $"/api/employees/{id}"),
+            ("employees", "status", true) => (HttpMethod.Patch, $"/api/employees/{id}/status"),
+            ("shifts", "create", false) => (HttpMethod.Post, "/api/work-shifts"),
+            ("shifts", "edit", true) => (HttpMethod.Put, $"/api/work-shifts/{id}"),
+            ("shifts", "assignments", true) => (HttpMethod.Put, $"/api/work-shifts/{id}/assignments"),
+            ("shifts", "finalize", true) => (HttpMethod.Post, $"/api/work-shifts/{id}/finalize"),
+            ("salary", "create", false) => (HttpMethod.Post, "/api/salary-payments"),
+            ("salary", "edit", true) => (HttpMethod.Put, $"/api/salary-payments/{id}"),
+            ("salary", "pay", true) => (HttpMethod.Post, $"/api/salary-payments/{id}/pay"),
+            _ => (HttpMethod.Post, "")
+        };
+        if (route.Length == 0) return NotFound();
+        return await Forward(api, method, route, operation is "pay" or "finalize" ? null : body, cancellationToken);
+    }
+
+    private async Task<IActionResult> Forward(MiniHrApi api, HttpMethod method, string route, JsonElement? body, CancellationToken cancellationToken)
+    {
+        var (status, data, error) = await api.SendAsync(method, route, body, cancellationToken);
+        return StatusCode(status, new { data, message = error });
+    }
 }
