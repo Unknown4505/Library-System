@@ -92,7 +92,7 @@ public class OrderService : IOrderService
         var sortedItems = request.Items.OrderBy(i => i.BookId).ToList();
         var bookIds = sortedItems.Select(i => i.BookId).ToList();
 
-        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await _unitOfWork.BeginTransactionAsync();
         try
         {
             var responsibility = _employeeResponsibilityService is null
@@ -457,7 +457,7 @@ public class OrderService : IOrderService
             ? PaymentMethod.QR
             : PaymentMethod.Cash;
 
-        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await _unitOfWork.BeginTransactionAsync();
         try
         {
             var responsibility = _employeeResponsibilityService is null
