@@ -1,6 +1,16 @@
 # Kế hoạch kiểm thử End-to-End — BookKiosk
 
-> **Mini HR QA:** Migration mới đã scaffold; SQL runtime NOT VERIFIED. HR-DB-01..08 cần QA disposable; HR-POS-01..07, HR-KIOSK-01..10 và SAL-01..13 là acceptance PLANNED / NOT RUN. [Ma trận Mini HR](13-mini-hr-shift-salary-pos-kiosk-design.md).
+> **Mini HR QA (2026-11-30):** Backend **IMPLEMENTED IN BRANCH**. Targeted Developer QA `MiniHrBackendTests` PASS 12/12 (employee, shift boundary/hours, salary full/part-time + stale Draft, POS/Kiosk identity). Đây không phải independent QA, SQL runtime hoặc FE E2E. `BOOKKIOSK_QA_SQL_MASTER` chưa cấu hình nên HR-DB và SQL concurrency vẫn **BLOCKED — ENV**. [Ma trận](13-mini-hr-shift-salary-pos-kiosk-design.md).
+
+| Targeted test group | Evidence | Status |
+|---|---|---|
+| Employee normalization/null/duplicate | `MiniHrBackendTests` | DEVELOPER QA PASS |
+| Overnight interval, Start=End, duplicate assignment, shift-hour bound | `MiniHrBackendTests` | DEVELOPER QA PASS |
+| Full-time, part-time rounding proposal, stale Draft | `MiniHrBackendTests` | DEVELOPER QA PASS; rounding POLICY APPROVAL PENDING |
+| Kiosk wrong secret/exact assignment; POS strict missing assignment | `MiniHrBackendTests` | DEVELOPER QA PASS |
+| SQL migration/apply/rollback/concurrency | Env variable missing | BLOCKED — ENV / NOT RUN |
+| CMS/WPF integration and full flow | Khang chưa triển khai | FE/INTEGRATION PENDING |
+| Existing automated regression khả dụng | 212 PASS, 28 SKIP (SQL/env); tạm exclude file `BooksUploadSecurityTests.cs` vì project baseline thiếu ImageMagick reference | PASS trong phạm vi khả dụng; upload-security suite NOT COMPILED |
 
 ## 1. Phạm vi và nguyên tắc
 

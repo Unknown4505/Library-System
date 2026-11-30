@@ -1,0 +1,157 @@
+# Mini HR Frontend Handoff — Khang
+
+**Backend base:** `main@b5da888a572b735bd34d02b3540227e9b3df9a72`
+
+**Backend commits:** implementation `3bc830f`, active-actor/privacy hardening `858564a`, checkout regression compatibility `9692abc` trên `feat/leader-mini-hr-backend`
+
+**Owner:** Backend `@Unknown4505`; Frontend `@lehuukhang`
+
+**Status:** Backend **IMPLEMENTED IN BRANCH**; targeted Developer QA 12/12 PASS; SQL runtime NOT VERIFIED; toàn bộ CMS/WPF **FE PENDING**.
+
+## 1. Response và lỗi chung
+
+Tất cả endpoint dùng `ApiResponseDto<T>`. HTTP: `400` input sai; `401` thiếu/sai authentication; `403` sai role/ownership/credential; `404` không tồn tại; `409` duplicate, stale state hoặc concurrency conflict. FE phải hiển thị `message`, không suy luận business rule từ exception text hay tự tính lương.
+
+## 2. Endpoints và role
+
+| Method | Route | Role | Ghi chú |
+|---|---|---|---|
+| GET/POST | `/api/employees` | Admin | Filter `keyword`, `employmentType`, `isActive`, `page`, `pageSize`; POST tạo hồ sơ |
+| GET/PUT | `/api/employees/{id}` | Admin | Detail/update; không hard-delete |
+| PATCH | `/api/employees/{id}/status` | Admin | Body `{ "isActive": false }` |
+| GET/POST | `/api/work-shifts` | Admin | Filter `fromDate`, `toDate`, `status`, paging; POST tạo ca Open |
+| PUT | `/api/work-shifts/{id}` | Admin | Chỉ ca Open chưa khóa lịch sử |
+| PUT | `/api/work-shifts/{id}/assignments` | Admin | Full replacement atomic của danh sách phân công |
+| POST | `/api/work-shifts/{id}/finalize` | Admin | Actor từ JWT; mọi assignment active phải có `workedHours` |
+| GET | `/api/pos/active-shifts` | Admin, Staff | Chỉ ca/assignment/Employee đang hợp lệ; không fallback toàn bộ Employees |
+| GET/POST | `/api/salary-payments` | Admin | Filter hoặc tạo Draft do server tính |
+| GET/PUT | `/api/salary-payments/{id}` | Admin; GET own Paid cho Manager/Staff | PUT chỉ Draft |
+| POST | `/api/salary-payments/{id}/pay` | Admin | Atomic Draft→Paid; stale/concurrent trả 409 |
+| GET | `/api/salary-payments/me` | Manager, Staff | Chỉ Paid của Employee map đúng JWT UserId |
+| POST | `/api/orders/counter/checkout` | Admin, Staff | Thêm `assignmentId` nullable trong rollout legacy |
+| POST | `/api/orders/kiosk/checkout` | API key + device credential khi có `kioskId` | Thêm `kioskId`; header `X-KIOSK-SECRET` |
+
+## 3. JSON contract mẫu
+
+### Employee
+
+```json
+{
+  "employeeCode": "NV-001",
+  "userId": null,
+  "fullName": "Nguyễn Văn An",
+  "phoneNumber": "0900000000",
+  "email": "an@example.com",
+  "position": "Nhân viên bán hàng",
+  "hireDate": "2026-11-30T00:00:00",
+  "currentBaseSalary": null,
+  "employmentType": 2,
+  "hourlyRate": 30000
+}
+```
+
+`EmployeeCode` trim + uppercase, unique; FullTime dùng `currentBaseSalary`, PartTime dùng `hourlyRate`; tiền VNĐ là số nguyên không âm. `UserId` tùy chọn, phải tồn tại và chỉ map một Employee.
+
+### Ca và phân công
+
+```json
+{
+  "shiftName": "Ca tối",
+  "workDate": "2026-11-30",
+  "startTime": "22:00:00",
+  "endTime": "06:00:00"
+}
+```
+
+```json
+{
+  "assignments": [
+    { "employeeId": 12, "assignedKioskId": 1, "workedHours": 8.0, "isActive": true, "note": null },
+    { "employeeId": 13, "assignedKioskId": null, "workedHours": 7.5, "isActive": true, "note": null }
+  ]
+}
+```
+
+Danh sách assignment PUT là full replacement. `workedHours=null` nghĩa chưa nhập, khác `0`. FE không cho finalize khi còn null. Ca qua đêm dùng ngày bắt đầu; interval `[start,end)`. `startTime == endTime` bị từ chối vì policy ca 24 giờ chưa duyệt.
+
+### Salary
+
+```json
+{
+  "employeeId": 12,
+  "payMonth": 11,
+  "payYear": 2026,
+  "allowanceAmount": 500000,
+  "deductionAmount": 100000,
+  "note": "Lương tháng 11"
+}
+```
+
+FE không gửi employment snapshot, giờ, rate, base hoặc net. Backend tính toàn bộ. Khi nguồn giờ/rate thay đổi, Pay trả `409`; Admin phải PUT Draft để server tính lại, review rồi Pay. Paid bất biến.
+
+### POS checkout
+
+```json
+{
+  "assignmentId": 45,
+  "memberId": null,
+  "promotionId": null,
+  "pointsToUse": 0,
+  "paymentMethod": "Cash",
+  "items": [{ "bookId": 10, "quantity": 1 }]
+}
+```
+
+Dropdown bắt buộc lấy từ `/api/pos/active-shifts`, không dùng `/api/employees`. Đổi lựa chọn chỉ áp dụng Order mới. Không gửi employee code/name; Backend snapshot từ DB. `Orders.UserId` vẫn là tài khoản CMS tạo đơn.
+
+### Kiosk checkout
+
+```http
+POST /api/orders/kiosk/checkout
+X-API-KEY: <shared-api-key>
+X-KIOSK-SECRET: <per-device-secret-from-secure-local-config>
+```
+
+```json
+{
+  "kioskId": 1,
+  "memberId": null,
+  "pointsToUse": 0,
+  "items": [{ "bookId": 10, "quantity": 1 }]
+}
+```
+
+WPF lấy `KioskId` từ cấu hình hiện hữu nhưng phải có thêm secret từng máy trong secure local deployment config; không commit secret. Kiosk không có dropdown nhân viên. Backend yêu cầu đúng một assignment hợp lệ cho máy.
+
+## 4. Receipt và legacy
+
+`PosReceiptDto`, `ReceiptDto`, `OrderDetailDto` và list item có thêm:
+
+```json
+{ "employeeCode": "NV-001", "employeeName": "Nguyễn Văn An" }
+```
+
+Hai field nullable cho Order cũ. FE không backfill và không truy Employee hiện tại. CMS POS phải bỏ đoạn ghi đè `CashierName` bằng tên tài khoản đăng nhập khi snapshot có mặt; dùng `employeeName` để hiển thị/in. Kiosk chỉ hiển thị mã/tên, không nhận salary, phone, email, UserId, EmployeeId hoặc credential trong response.
+
+## 5. Rollout strict mode
+
+- `HrIdentity:StrictPosAssignment=false` và `HrIdentity:StrictKioskIdentity=false` là mặc định tương thích client cũ.
+- Dù strict Kiosk tắt, request đã gửi `kioskId` vẫn phải có secret đúng; không fallback khi credential sai.
+- Chỉ bật strict sau khi FE đã gửi identity, lịch ca/phân công được vận hành, secret từng Kiosk đã provision và integration QA PASS.
+- Rollback: đặt gate về `false`; Order Pending đã tạo vẫn thanh toán bình thường và snapshot không bị resolve lại.
+
+## 6. FE tasks / issue drafts — chưa tạo GitHub issue
+
+| Draft | Scope | Acceptance chính |
+|---|---|---|
+| FE-HR-01 Employee Management CMS | CRUD/status qua API thật | Admin-only; filter/paging; validation 400/404/409; không mock |
+| FE-HR-02 WorkShift & Assignment CMS | Ca, nhiều nhân viên, Kiosk primary, giờ, finalize | Full replacement rõ ràng; null khác 0; conflict không persist partial |
+| FE-HR-03 Salary Management CMS | List/detail/create/update/pay + own Paid | Không tính lương FE; review stale Draft; Paid read-only; privacy |
+| FE-HR-04 POS employee selection | Active shifts dropdown + `assignmentId` checkout | Không dùng all Employees; expired/inactive yêu cầu chọn lại |
+| FE-HR-05 POS receipt/reprint | Hiển thị snapshot | Bỏ CashierName override; legacy nullable an toàn |
+| FE-HR-06 Kiosk device + receipt | Gửi KioskId/secret; render snapshot | Không dropdown nhân viên; secret không log/commit; Paid receipt giữ snapshot |
+| FE-HR-07 Integration QA | CMS/WPF với Backend + SQL thật | Legacy/strict; 401/403/404/409; không dùng mock để claim E2E |
+
+## 7. FE acceptance gate
+
+Build Debug/Release; API thật + SQL QA; Employee→Shift→POS/Kiosk→Pending→Paid→Receipt→Salary; không regression stock/points/promotion/SePay/revenue. Backend targeted test không thay thế CMS/WPF E2E. Rounding giờ lẻ, production device credential lifecycle, strict go-live và policy ca chồng/qua đêm vẫn cần Leader nghiệm thu trước production.
