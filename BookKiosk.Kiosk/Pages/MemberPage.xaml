@@ -51,18 +51,37 @@
                         </TextBox.Style>
                     </TextBox>
 
-                    <!-- [MEMBER-01] Thông báo lỗi lookup -->
-                    <TextBlock Grid.Row="3" Text="{Binding ErrorMessage}" Foreground="#e74c3c" FontSize="24" Margin="0,20,0,0" HorizontalAlignment="Center" FontWeight="Bold" TextWrapping="Wrap"/>
+                    <!-- [MEMBER-01] Vùng nội dung dưới SĐT: chừa chỗ bên trái cho bàn phím số, thông báo hiển thị đầy đủ bên phải kế phím số -->
+                    <Grid Grid.Row="3" Margin="0,15,0,0">
+                        <Grid.ColumnDefinitions>
+                            <!-- Chừa khoảng trống 430px cho bàn phím số ảo khi Popup mở bên dưới PhoneTextBox -->
+                            <ColumnDefinition Width="430"/>
+                            <!-- Vùng thông báo nằm ngay kế bên bàn phím số -->
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Thông báo lỗi lookup / điểm thưởng kế phím số -->
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding ErrorMessage}"
+                                   Foreground="#e74c3c"
+                                   FontSize="24"
+                                   FontWeight="Bold"
+                                   Margin="20,15,10,0"
+                                   VerticalAlignment="Top"
+                                   HorizontalAlignment="Left"
+                                   TextWrapping="Wrap"
+                                   LineHeight="36"/>
+                    </Grid>
                 </Grid>
             </Border>
 
             <!-- Phải: Các nút hành động -->
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <!-- Tùy chọn dùng điểm -->
-                <Border Background="#fff3cd" CornerRadius="15" Padding="30" Margin="0,0,0,40">
+                <Border Background="#fff3cd" CornerRadius="15" Padding="20" Margin="0,0,0,20">
                     <StackPanel>
-                        <TextBlock Text="🎁 Dùng điểm tích lũy?" FontSize="32" FontWeight="Bold" Foreground="#856404" Margin="0,0,0,20"/>
-                        <TextBlock Text="Bạn có thể dùng điểm để giảm giá hóa đơn này." FontSize="24" Foreground="#856404" TextWrapping="Wrap" Margin="0,0,0,20"/>
+                        <TextBlock Text="🎁 Dùng điểm tích lũy?" FontSize="30" FontWeight="Bold" Foreground="#856404" Margin="0,0,0,10"/>
+                        <TextBlock Text="Bạn có thể dùng điểm để giảm giá hóa đơn này." FontSize="22" Foreground="#856404" TextWrapping="Wrap" Margin="0,0,0,15"/>
                         
                         <StackPanel>
                             <StackPanel.Style>
@@ -79,8 +98,8 @@
                             <TextBlock Text="{Binding AvailablePoints, StringFormat='Bạn đang có: {0:N0} điểm'}" FontSize="28" FontWeight="Bold" Foreground="#2ecc71" Margin="0,0,0,10"/>
                             <TextBlock Text="Nhập số điểm muốn dùng:" FontSize="24" Foreground="#7f8c8d" Margin="0,0,0,10"/>
                             
-                            <TextBox x:Name="PointsTextBox" Text="{Binding PointsUsedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                     Foreground="Black" FontSize="36" FontWeight="Bold" Padding="15" TextAlignment="Center" Margin="0,0,0,20" 
+                            <TextBox x:Name="PointsTextBox" Text="{Binding PointsUsedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Foreground="Black" FontSize="36" FontWeight="Bold" Padding="15" TextAlignment="Center" Margin="0,0,0,15"
                                      IsReadOnly="False" InputMethod.IsInputMethodEnabled="False" GotFocus="TextBox_GotFocus">
                                 <TextBox.Style>
                                     <Style TargetType="TextBox">
@@ -98,7 +117,7 @@
                             </TextBox>
                         </StackPanel>
 
-                        <Button Content="SỬ DỤNG TỐI ĐA ĐIỂM" Command="{Binding UseMaxPointsCommand}" FontSize="28" FontWeight="Bold" Background="#f1c40f" Foreground="White" Height="80" Focusable="False">
+                        <Button Content="SỬ DỤNG TỐI ĐA ĐIỂM" Command="{Binding UseMaxPointsCommand}" FontSize="26" FontWeight="Bold" Background="#f1c40f" Foreground="White" Height="65" Focusable="False">
                             <Button.Resources>
                                 <Style TargetType="Border"><Setter Property="CornerRadius" Value="10"/></Style>
                             </Button.Resources>
@@ -107,7 +126,7 @@
                 </Border>
 
                 <!-- Tóm tắt thanh toán -->
-                <Border Background="White" CornerRadius="15" Padding="25" Margin="0,0,0,30">
+                <Border Background="White" CornerRadius="15" Padding="20" Margin="0,0,0,20">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.1"/>
                     </Border.Effect>
@@ -117,7 +136,7 @@
                             <TextBlock Text="{Binding SubTotal, StringFormat='{}{0:N0} ₫'}" FontSize="24" FontWeight="Bold" Foreground="#2c3e50" HorizontalAlignment="Right"/>
                         </Grid>
                         
-                        <Grid Margin="0,0,0,15">
+                        <Grid Margin="0,0,0,12">
                             <Grid.Style>
                                 <Style TargetType="Grid">
                                     <Setter Property="Visibility" Value="Visible"/>
@@ -132,7 +151,7 @@
                             <TextBlock Text="{Binding Discount, StringFormat='{}- {0:N0} ₫'}" FontSize="24" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
                         </Grid>
 
-                        <Rectangle Height="2" Fill="#ecf0f1" Margin="0,5,0,15"/>
+                        <Rectangle Height="2" Fill="#ecf0f1" Margin="0,5,0,12"/>
                         
                         <Grid>
                             <TextBlock Text="Cần thanh toán:" FontSize="28" FontWeight="Bold" Foreground="#2c3e50" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -142,7 +161,7 @@
                 </Border>
 
                 <!-- [MEMBER-01] Nút Xác nhận — chỉ active khi Idle(không nhập SĐT)/Verified/Skipped -->
-                <Button Content="XÁC NHẬN" Command="{Binding ConfirmCommand}" FontSize="40" FontWeight="Bold" Background="#3498db" Foreground="White" Height="120" Focusable="False" Margin="0,0,0,20">
+                <Button Content="XÁC NHẬN" Command="{Binding ConfirmCommand}" FontSize="36" FontWeight="Bold" Background="#3498db" Foreground="White" Height="90" Focusable="False" Margin="0,0,0,15">
                     <Button.Resources>
                         <Style TargetType="Border"><Setter Property="CornerRadius" Value="15"/></Style>
                     </Button.Resources>
@@ -151,9 +170,9 @@
                 <!-- [MEMBER-01] Nút Bỏ qua: chỉ hiện khi lookup thất bại (NotFound/Failed) -->
                 <Button Content="➡ Bỏ qua tích điểm &amp; Tiếp tục"
                         Command="{Binding SkipMemberCommand}"
-                        FontSize="28" FontWeight="Bold"
+                        FontSize="26" FontWeight="Bold"
                         Background="#e67e22" Foreground="White"
-                        Height="90" Focusable="False" Margin="0,0,0,20">
+                        Height="75" Focusable="False" Margin="0,0,0,15">
                     <Button.Style>
                         <Style TargetType="Button">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -172,9 +191,9 @@
                 <!-- Nút Quay lại giỏ hàng -->
                 <Button Content="⬅ QUAY LẠI GIỎ HÀNG"
                         Command="{Binding BackCommand}"
-                        FontSize="28" FontWeight="Bold"
+                        FontSize="26" FontWeight="Bold"
                         Background="#95a5a6" Foreground="White"
-                        Height="80" Focusable="False">
+                        Height="70" Focusable="False">
                     <Button.Resources>
                         <Style TargetType="Border"><Setter Property="CornerRadius" Value="15"/></Style>
                     </Button.Resources>
