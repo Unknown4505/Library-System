@@ -1,0 +1,82 @@
+@{
+    ViewData["Title"] = "Ca làm";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
+}
+
+<div class="mini-hr-page">
+<div class="mb-4">
+    <h1 class="h3">Ca làm</h1>
+    <p class="text-muted mb-0">Lập ca, phân công và ghi nhận giờ thực tế.</p>
+</div>
+
+<partial name="_ApiPending" model='"Lịch ca, phân công và thao tác chốt ca sẽ mở khi API ca làm sẵn sàng."' />
+
+<section class="card mb-4" aria-labelledby="shifts-list">
+    <div class="card-body">
+        <h2 class="h5 mb-3" id="shifts-list">Danh sách ca</h2>
+        <fieldset disabled class="row g-3">
+            <div class="col-12 col-sm-6">
+                <label class="form-label" for="shift-filter-date">Ngày bắt đầu ca</label>
+                <input id="shift-filter-date" class="form-control" type="date" />
+            </div>
+            <div class="col-12 col-sm-6">
+                <label class="form-label" for="shift-status">Trạng thái</label>
+                <select id="shift-status" class="form-select">
+                    <option>Tất cả</option><option>Đang mở</option><option>Đã chốt</option><option>Đã hủy</option>
+                </select>
+            </div>
+        </fieldset>
+    </div>
+</section>
+
+<details class="card mb-4">
+    <summary class="card-header bg-white fw-semibold">Mẫu ca và phân công</summary>
+    <div class="card-body">
+        <fieldset disabled class="row g-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="shift-name">Tên ca</label>
+                <input id="shift-name" class="form-control" />
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="shift-date">Ngày bắt đầu ca</label>
+                <input id="shift-date" class="form-control" type="date" />
+            </div>
+            <div class="col-6">
+                <label class="form-label" for="shift-start">Bắt đầu</label>
+                <input id="shift-start" class="form-control" type="time" />
+            </div>
+            <div class="col-6">
+                <label class="form-label" for="shift-end">Kết thúc</label>
+                <input id="shift-end" class="form-control" type="time" />
+            </div>
+            <div class="col-12">
+                <button class="btn btn-primary" type="button">Lưu ca</button>
+            </div>
+        </fieldset>
+        <hr />
+        <h2 class="h5">Phân công nhân viên</h2>
+        <fieldset disabled class="row g-3">
+            <div class="col-12 col-md-5">
+                <label class="form-label" for="shift-employee">Nhân viên</label>
+                <select id="shift-employee" class="form-select"><option>Chọn nhân viên</option></select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="shift-kiosk">Kiosk phụ trách chính</label>
+                <select id="shift-kiosk" class="form-select"><option>Không phân công Kiosk</option></select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="shift-hours">Giờ thực tế</label>
+                <input id="shift-hours" class="form-control" inputmode="decimal" />
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-primary" type="button">Thêm phân công</button>
+                <button class="btn btn-primary" type="button">Lưu phân công</button>
+                <button class="btn btn-outline-dark" type="button">Chốt ca</button>
+            </div>
+        </fieldset>
+    </div>
+</details>
+</div>

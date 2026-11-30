@@ -1,0 +1,82 @@
+@{
+    var isAdmin = User.IsInRole("Admin");
+    ViewData["Title"] = isAdmin ? "Lương" : "Phiếu lương của tôi";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
+}
+
+<div class="mini-hr-page">
+<div class="mb-4">
+    <h1 class="h3">@ViewData["Title"]</h1>
+    <p class="text-muted mb-0">@(isAdmin ? "Quản lý phiếu nháp và lịch sử ghi nhận trả lương." : "Xem phiếu đã trả của tài khoản cá nhân được liên kết với hồ sơ nhân viên.")</p>
+</div>
+
+<partial name="_ApiPending" model='"Phiếu lương sẽ hiển thị khi API lương sẵn sàng."' />
+
+<section class="card mb-4" aria-labelledby="salary-list">
+    <div class="card-body">
+        <h2 class="h5 mb-3" id="salary-list">@(isAdmin ? "Danh sách phiếu lương" : "Lịch sử phiếu đã trả")</h2>
+        <fieldset disabled class="row g-3">
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="salary-month">Tháng</label>
+                <input id="salary-month" class="form-control" type="number" min="1" max="12" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="salary-year">Năm</label>
+                <input id="salary-year" class="form-control" type="number" min="2000" max="2100" />
+            </div>
+            @if (isAdmin)
+            {
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="salary-employee-filter">Nhân viên</label>
+                    <select id="salary-employee-filter" class="form-select"><option>Tất cả</option></select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="salary-status">Trạng thái</label>
+                    <select id="salary-status" class="form-select">
+                        <option>Tất cả</option><option>Nháp</option><option>Đã trả</option>
+                    </select>
+                </div>
+            }
+        </fieldset>
+    </div>
+</section>
+
+@if (isAdmin)
+{
+    <details class="card mb-4">
+        <summary class="card-header bg-white fw-semibold">Mẫu phiếu lương nháp</summary>
+        <div class="card-body">
+            <p class="text-muted">Hệ thống tính số tiền thực nhận. Phiếu đã trả chỉ được xem.</p>
+            <fieldset disabled class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="salary-employee">Nhân viên</label>
+                    <select id="salary-employee" class="form-select"><option>Chọn nhân viên</option></select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="salary-draft-month">Tháng</label>
+                    <input id="salary-draft-month" class="form-control" type="number" min="1" max="12" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="salary-draft-year">Năm</label>
+                    <input id="salary-draft-year" class="form-control" type="number" min="2000" max="2100" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="salary-allowance">Phụ cấp (VNĐ)</label>
+                    <input id="salary-allowance" class="form-control" inputmode="numeric" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="salary-deduction">Khấu trừ (VNĐ)</label>
+                    <input id="salary-deduction" class="form-control" inputmode="numeric" />
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" type="button">Lưu nháp</button>
+                    <button class="btn btn-outline-dark" type="button">Ghi nhận đã trả</button>
+                </div>
+            </fieldset>
+        </div>
+    </details>
+}
+</div>

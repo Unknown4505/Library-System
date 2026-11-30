@@ -1,0 +1,82 @@
+@{
+    ViewData["Title"] = "Nhân viên";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
+}
+
+<div class="mini-hr-page">
+<div class="mb-4">
+    <h1 class="h3">Nhân viên</h1>
+    <p class="text-muted mb-0">Quản lý hồ sơ, loại làm việc và tài khoản liên kết.</p>
+</div>
+
+<partial name="_ApiPending" model='"Danh sách và thao tác quản lý hồ sơ sẽ mở khi API nhân viên sẵn sàng."' />
+
+<section class="card mb-4" aria-labelledby="employees-list">
+    <div class="card-body">
+        <h2 class="h5 mb-3" id="employees-list">Danh sách nhân viên</h2>
+        <fieldset disabled class="row g-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-search">Mã hoặc tên nhân viên</label>
+                <input id="employee-search" class="form-control" type="search" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="employee-type">Loại làm việc</label>
+                <select id="employee-type" class="form-select">
+                    <option>Tất cả</option><option>Toàn thời gian</option><option>Bán thời gian</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="employee-status">Trạng thái</label>
+                <select id="employee-status" class="form-select">
+                    <option>Tất cả</option><option>Đang hoạt động</option><option>Đã vô hiệu hóa</option>
+                </select>
+            </div>
+        </fieldset>
+    </div>
+</section>
+
+<details class="card mb-4">
+    <summary class="card-header bg-white fw-semibold">Mẫu hồ sơ nhân viên</summary>
+    <div class="card-body">
+        <fieldset disabled class="row g-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-code">Mã nhân viên</label>
+                <input id="employee-code" class="form-control" />
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-name">Họ tên</label>
+                <input id="employee-name" class="form-control" />
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-account">Tài khoản cá nhân liên kết</label>
+                <select id="employee-account" class="form-select"><option>Chọn tài khoản</option></select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-hire-date">Ngày vào làm</label>
+                <input id="employee-hire-date" class="form-control" type="date" />
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="employee-form-type">Loại làm việc</label>
+                <select id="employee-form-type" class="form-select">
+                    <option value="">Chọn loại làm việc</option><option>Toàn thời gian</option><option>Bán thời gian</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-base-rate">Lương cơ bản (toàn thời gian)</label>
+                <input id="employee-base-rate" class="form-control" inputmode="numeric" />
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="employee-hourly-rate">Đơn giá giờ (bán thời gian)</label>
+                <input id="employee-hourly-rate" class="form-control" inputmode="numeric" />
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="button">Lưu hồ sơ</button>
+                <button class="btn btn-outline-danger" type="button">Vô hiệu hóa</button>
+            </div>
+        </fieldset>
+    </div>
+</details>
+</div>

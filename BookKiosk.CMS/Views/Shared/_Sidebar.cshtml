@@ -2,6 +2,9 @@
 @{
     var currentPath = Context.Request.Path.Value ?? "";
     bool isAdmin = User.IsInRole("Admin");
+    var hrAction = ViewContext.RouteData.Values["controller"] as string == "MiniHr"
+        ? ViewContext.RouteData.Values["action"] as string
+        : null;
 }
 
 <div class="sidebar d-flex flex-column" id="sidebar">
@@ -113,6 +116,25 @@
             <a href="/Members" class="nav-link @(currentPath.StartsWith("/Members") ? "active" : "")">
                 <i class="fas fa-id-card"></i>
                 <span>Khách hàng thành viên</span>
+            </a>
+        }
+        @if (isAdmin || User.IsInRole("Manager") || User.IsInRole("Staff"))
+        {
+            <div class="sidebar-heading mt-2">Nhân sự</div>
+            @if (isAdmin)
+            {
+                <a asp-controller="MiniHr" asp-action="Employees" class="nav-link @(hrAction == "Employees" ? "active" : "")"
+                   aria-current="@(hrAction == "Employees" ? "page" : null)">
+                    <i class="fas fa-id-card" aria-hidden="true"></i><span>Nhân viên</span>
+                </a>
+                <a asp-controller="MiniHr" asp-action="WorkShifts" class="nav-link @(hrAction == "WorkShifts" ? "active" : "")"
+                   aria-current="@(hrAction == "WorkShifts" ? "page" : null)">
+                    <i class="fas fa-calendar" aria-hidden="true"></i><span>Ca làm</span>
+                </a>
+            }
+            <a asp-controller="MiniHr" asp-action="SalaryPayments" class="nav-link @(hrAction == "SalaryPayments" ? "active" : "")"
+               aria-current="@(hrAction == "SalaryPayments" ? "page" : null)">
+                <i class="fas fa-file-invoice" aria-hidden="true"></i><span>@(isAdmin ? "Lương" : "Phiếu lương của tôi")</span>
             </a>
         }
     </div>
