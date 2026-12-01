@@ -1,5 +1,7 @@
 # Kế hoạch kiểm thử End-to-End — BookKiosk
 
+> **Mini HR CMS remediation evidence (c8, 01/12/2026):** tách CREATE/EDIT/READ-ONLY cho WorkShift, đổi WorkedHours thành giờ/phút, làm rõ dirty/save/finalize guards và đồng bộ giao diện ba trang CMS. Build Debug/Release PASS; `MiniHrBackendTests` **33/33 PASS**; SQL disposable `MiniHrSqlAcceptanceTests` **12/12 PASS**; toàn bộ Backend + SQL **175/175 PASS**. SQL mới chứng minh ba lần create tạo ba WorkShiftId riêng, update ca B không đổi A/C và assignment ca A còn nguyên; fixture tự cleanup database QA. Theo chỉ đạo Leader, browser/visual acceptance và screenshot **NOT RUN / LEADER TO VERIFY**; vì vậy không ghi Browser PASS, UI PASS hay full E2E PASS. Quy tắc rounding tổng quát ngoài minute granularity và production strict rollout vẫn PENDING.
+
 > **Mini HR consolidated integration evidence (2026-12-01):** nhánh `feat/leader-mini-hr-final` hợp nhất PR #118/#119 và remediation cross-layer. Targeted Backend/CMS contract Release **36/36 PASS**; SQL disposable **11/11 PASS**; nhóm `OrdersRazorRenderTests|DashboardIntegrationTests` từng có 8 baseline failure nay **21/21 PASS** khi chạy ngoài sandbox. Full repository Release **258 PASS / 41 SKIP / 0 FAIL**; skip là các suite opt-in cần SQL/Kestrel/config riêng, trong đó SQL Mini HR đã được chạy độc lập. Đây vẫn không phải browser/WPF/physical-device E2E hoặc production acceptance. [Ma trận](13-mini-hr-shift-salary-pos-kiosk-design.md).
 
 | Targeted test group | Evidence | Status |

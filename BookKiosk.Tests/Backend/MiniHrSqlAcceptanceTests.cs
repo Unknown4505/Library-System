@@ -438,6 +438,59 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
         Assert.Equal(SalaryPaymentStatus.Draft,row.Status);Assert.Null(row.PaidAt);Assert.Null(row.PaidByUserId);Assert.Equal(10_000_050m,row.NetSalary);
     }
 
+    [SqlQaFact]
+    public async Task Sequential_shift_create_and_single_update_preserve_distinct_rows_and_assignments()
+    {
+        int employeeId;
+        await using (var setup = db.Context())
+        {
+            var employee = Employee("HR-SQL-SHIFT-FLOW", null);
+            setup.Employees.Add(employee);
+            await setup.SaveChangesAsync();
+            employeeId = employee.EmployeeId;
+        }
+
+        var first = await Shift(db.Context()).CreateAsync(new CreateWorkShiftDto
+        {
+            ShiftName = "SQL flow morning", WorkDate = new(2027, 1, 11),
+            StartTime = new(8, 0), EndTime = new(12, 0)
+        });
+        await Shift(db.Context()).UpdateAssignmentsAsync(first.WorkShiftId, new UpdateShiftAssignmentsDto
+        {
+            Assignments = [new() { EmployeeId = employeeId, WorkedHours = 4m, IsActive = true }]
+        });
+        var second = await Shift(db.Context()).CreateAsync(new CreateWorkShiftDto
+        {
+            ShiftName = "SQL flow afternoon", WorkDate = new(2027, 1, 11),
+            StartTime = new(13, 0), EndTime = new(17, 0)
+        });
+        var third = await Shift(db.Context()).CreateAsync(new CreateWorkShiftDto
+        {
+            ShiftName = "SQL flow evening", WorkDate = new(2027, 1, 11),
+            StartTime = new(18, 0), EndTime = new(22, 0)
+        });
+
+        Assert.Equal(3, new[] { first.WorkShiftId, second.WorkShiftId, third.WorkShiftId }.Distinct().Count());
+        await Shift(db.Context()).UpdateAsync(second.WorkShiftId, new UpdateWorkShiftDto
+        {
+            ShiftName = "SQL flow afternoon updated", WorkDate = new(2027, 1, 11),
+            StartTime = new(13, 30), EndTime = new(17, 30)
+        });
+
+        await using var check = db.Context();
+        var ids = new[] { first.WorkShiftId, second.WorkShiftId, third.WorkShiftId };
+        var shifts = await check.WorkShifts.AsNoTracking().Where(item => ids.Contains(item.WorkShiftId))
+            .OrderBy(item => item.WorkShiftId).ToListAsync();
+        Assert.Equal(3, shifts.Count);
+        Assert.Equal("SQL flow morning", shifts.Single(item => item.WorkShiftId == first.WorkShiftId).ShiftName);
+        Assert.Equal("SQL flow afternoon updated", shifts.Single(item => item.WorkShiftId == second.WorkShiftId).ShiftName);
+        Assert.Equal("SQL flow evening", shifts.Single(item => item.WorkShiftId == third.WorkShiftId).ShiftName);
+        var assignment = await check.EmployeeShiftAssignments.AsNoTracking()
+            .SingleAsync(item => item.WorkShiftId == first.WorkShiftId && item.EmployeeId == employeeId);
+        Assert.True(assignment.IsActive);
+        Assert.Equal(4m, assignment.WorkedHours);
+    }
+
     private async Task<IHost> Host()
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(KeyText));

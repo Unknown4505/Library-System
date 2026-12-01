@@ -11,6 +11,9 @@ public class SalaryPaymentConfiguration : IEntityTypeConfiguration<SalaryPayment
         builder.ToTable("SalaryPayments", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint(
+                "CK_SalaryPayments_SalaryPaymentId_Positive",
+                "[SalaryPaymentId] >= 1");
+            tableBuilder.HasCheckConstraint(
                 "CK_SalaryPayments_PayMonth",
                 "[PayMonth] >= 1 AND [PayMonth] <= 12");
             tableBuilder.HasCheckConstraint(

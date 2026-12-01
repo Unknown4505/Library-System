@@ -11,6 +11,9 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.ToTable("Employees", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint(
+                "CK_Employees_EmployeeId_Positive",
+                "[EmployeeId] >= 1");
+            tableBuilder.HasCheckConstraint(
                 "CK_Employees_CurrentBaseSalary",
                 "[CurrentBaseSalary] IS NULL OR [CurrentBaseSalary] >= 0");
             tableBuilder.HasCheckConstraint("CK_Employees_EmploymentType", "[EmploymentType] IN (1, 2)");

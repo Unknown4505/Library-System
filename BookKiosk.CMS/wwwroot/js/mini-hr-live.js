@@ -22,6 +22,10 @@
     let selected, page = 1, busy = false, mustReload = false, salaryDetailReady = false;
     let snapshot = [];
     let markedField, editorOpener;
+    let shiftMode = 'read', legacyWorkedHours = null;
+
+    const showEditor = () => { editor.hidden = false; editor.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    const hideEditor = () => { editor.hidden = true; };
 
     class FieldError extends Error {
         constructor(fieldId, message) {
@@ -57,12 +61,14 @@
     }
 
     function cancelEdit(resetEditor) {
+        if (resource === 'shifts' && dirtyAssignments &&
+            !window.confirm('Có thay đổi phân công chưa lưu. Đóng và bỏ các thay đổi này?')) return;
         resetEditor(selected);
         if (resource === 'salary' && mustReload) {
             salaryDetailReady = false;
             get('salary-pay').disabled = true;
         }
-        editor.open = false;
+        hideEditor();
         feedback('');
         const opener = editorOpener?.isConnected ? editorOpener :
             Array.from(list.querySelectorAll('[data-edit-record]')).find(button =>
@@ -91,6 +97,7 @@
             busy = false;
             if (cancel) cancel.disabled = false;
             root.removeAttribute('aria-busy');
+            if (resource === 'shifts') updateShiftActions();
         }
     }
 
@@ -146,6 +153,11 @@
         return raw;
     };
     const vnd = amount => amount == null ? '—' : String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' ₫';
+    const displayDate = raw => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw ?? '');
+        return match ? [match[3], match[2], match[1]].join('/') : (raw ?? '—');
+    };
+    const displayTime = raw => (raw ?? '').slice(0, 5) || '—';
     const filterPeriod = () => {
         const month = value('salary-month'), year = value('salary-year');
         if (month && (!/^\d+$/.test(month) || Number(month) < 1 || Number(month) > 12))
@@ -180,7 +192,7 @@
             button.type = 'button';
             button.className = 'btn btn-sm btn-outline-primary';
             button.textContent = actionText(record);
-            if (target === list && cancel) button.dataset.editRecord = String(record.salaryPaymentId ?? record.employeeId);
+            if (target === list && cancel) button.dataset.editRecord = String(record.salaryPaymentId ?? record.employeeId ?? record.workShiftId);
             button.addEventListener('click', () => run(() => action(record, button)));
             row.insertCell().append(button);
         }
@@ -200,14 +212,30 @@
     }
 
     function options(id, title, employees, retained = []) {
-        const all = new Map(retained.map(item => [item.employeeId, item.employeeName]));
-        const selectable = new Set(employees.map(item => item.employeeId));
-        for (const item of employees) all.set(item.employeeId, item.fullName);
-        get(id).replaceChildren(new Option(title, ''), ...Array.from(all, ([key, label]) => {
-            const option = new Option(label || ('#' + key), key);
-            option.disabled = !selectable.has(key);
-            return option;
-        }));
+        const all = new Map();
+        for (const item of retained) {
+            const employeeId = Number(item.employeeId);
+            if (Number.isInteger(employeeId) && employeeId > 0)
+                all.set(employeeId, { label: [item.employeeCode, item.employeeName].filter(Boolean).join(' — ') || ('#' + employeeId), enabled: false });
+        }
+        for (const item of employees) {
+            const employeeId = Number(item.employeeId);
+            if (!Number.isInteger(employeeId) || employeeId < 1)
+                throw new Error('API nhân viên trả dữ liệu thiếu EmployeeId hợp lệ. Hãy tải lại trang hoặc kiểm tra Backend.');
+            all.set(employeeId, {
+                label: [item.employeeCode, item.fullName].filter(Boolean).join(' — ') || ('#' + employeeId),
+                enabled: true
+            });
+        }
+        const select = get(id);
+        select.replaceChildren(new Option(title, ''));
+        for (const [employeeId, item] of all) {
+            const option = document.createElement('option');
+            option.value = String(employeeId);
+            option.textContent = item.label;
+            option.disabled = !item.enabled;
+            select.append(option);
+        }
     }
 
     function toggleRate() {
@@ -227,7 +255,8 @@
         get('employee-disable').disabled = !item;
         get('employee-disable').textContent = item?.isActive === false ? 'Kích hoạt lại' : 'Vô hiệu hóa';
         toggleRate();
-        editor.open = true;
+        get('employee-editor-title').textContent = item ? 'Chỉnh sửa nhân viên' : 'Thêm nhân viên';
+        showEditor();
     }
 
     function employees() {
@@ -290,7 +319,11 @@
 
     async function loadKiosks() {
         const status = get('shift-kiosk-status');
+        const retry = get('shift-kiosk-retry');
         status.textContent = 'Đang tải danh sách Kiosk…';
+        retry.hidden = true;
+        kiosksReady = false;
+        updateShiftActions();
         try {
             const records = await read('kiosks');
             if (!Array.isArray(records) || records.some(item =>
@@ -303,7 +336,22 @@
             status.textContent = kiosks.size ? '' : 'Chưa có Kiosk. Bạn vẫn có thể phân công nhân viên mà không chọn máy.';
         } catch (error) {
             status.textContent = 'Không tải được danh sách Kiosk. Mở lại ca để thử lại. ' + error.message;
+            retry.hidden = false;
+        } finally {
+            updateShiftActions();
         }
+    }
+
+    const timeSeconds = time => {
+        const parts = time?.match(/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d(?:\.\d{1,7})?))?$/);
+        return parts ? Number(parts[1]) * 3600 + Number(parts[2]) * 60 + Number(parts[3] ?? 0) : NaN;
+    };
+
+    function durationSeconds(shift) {
+        const start = timeSeconds(shift?.startTime), end = timeSeconds(shift?.endTime);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start === end)
+            throw new Error('Không xác định được thời lượng ca. Hãy tải lại ca trước khi lưu phân công.');
+        return end - start + (end < start ? 86400 : 0);
     }
 
     function validateWorkedHours(hours, shift, fieldId) {
@@ -314,84 +362,171 @@
         if (!amount || Number(hours) > 744)
             throw hoursError('Giờ thực tế phải từ 0 đến 744, tối đa hai chữ số thập phân. Để trống nếu chưa nhập.');
 
-        const seconds = time => {
-            const parts = time?.match(/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d(?:\.\d{1,7})?))?$/);
-            return parts ? Number(parts[1]) * 3600 + Number(parts[2]) * 60 + Number(parts[3] ?? 0) : NaN;
-        };
-        const start = seconds(shift.startTime), end = seconds(shift.endTime);
-        if (!Number.isFinite(start) || !Number.isFinite(end) || start === end)
-            throw new Error('Không xác định được thời lượng ca. Hãy tải lại ca trước khi lưu phân công.');
-
-        const duration = end - start + (end < start ? 86400 : 0);
+        const duration = durationSeconds(shift);
         const hundredths = Number(amount[1]) * 100 + Number((amount[2] ?? '').padEnd(2, '0'));
         if (hundredths * 36 > duration)
             throw hoursError('Giờ thực tế không được vượt quá thời lượng ca (' + shift.startTime + ' – ' + shift.endTime + ').');
     }
 
+    function humanDuration(totalMinutes) {
+        const hours = Math.floor(totalMinutes / 60), minutes = totalMinutes % 60;
+        return hours + ' giờ' + (minutes ? ' ' + minutes + ' phút' : '');
+    }
+
+    function updateShiftDuration() {
+        const start = value('shift-start'), end = value('shift-end');
+        if (!start || !end || start === end) { get('shift-duration').textContent = '—'; return; }
+        try { get('shift-duration').textContent = humanDuration(Math.round(durationSeconds({ startTime: start, endTime: end }) / 60)); }
+        catch { get('shift-duration').textContent = 'Không hợp lệ'; }
+    }
+
+    function setWorkedHoursInput(workedHours) {
+        legacyWorkedHours = null;
+        set('shift-hours', '');
+        set('shift-minutes', '');
+        if (workedHours == null) { updateWorkedHoursSummary(); return; }
+        const totalMinutes = Number(workedHours) * 60;
+        if (Number.isSafeInteger(totalMinutes)) {
+            set('shift-hours', Math.floor(totalMinutes / 60));
+            set('shift-minutes', totalMinutes % 60);
+        } else {
+            legacyWorkedHours = workedHours;
+            get('shift-hours-summary').textContent = 'Dữ liệu lịch sử: ' + workedHours + ' giờ. Giá trị được giữ nguyên nếu bạn không nhập thời lượng mới.';
+            return;
+        }
+        updateWorkedHoursSummary();
+    }
+
+    function updateWorkedHoursSummary() {
+        const hours = value('shift-hours'), minutes = value('shift-minutes');
+        if (legacyWorkedHours != null && !hours && !minutes) return;
+        if (!hours && !minutes) { get('shift-hours-summary').textContent = 'Chưa ghi nhận giờ thực tế.'; return; }
+        if (!/^\d*$/.test(hours) || !/^\d*$/.test(minutes)) { get('shift-hours-summary').textContent = 'Chỉ nhập số nguyên không âm.'; return; }
+        const total = Number(hours || 0) * 60 + Number(minutes || 0);
+        get('shift-hours-summary').textContent = 'Tổng thời gian: ' + humanDuration(total) + '.';
+    }
+
+    function readWorkedHours() {
+        const hours = value('shift-hours'), minutes = value('shift-minutes');
+        if (legacyWorkedHours != null && !hours && !minutes) return legacyWorkedHours;
+        if (!hours && !minutes) return null;
+        if (!/^\d+$/.test(hours || '0')) throw new FieldError('shift-hours', 'Giờ phải là số nguyên không âm.');
+        if (!/^\d+$/.test(minutes || '0')) throw new FieldError('shift-minutes', 'Phút phải là số nguyên không âm.');
+        const hourValue = Number(hours || 0), minuteValue = Number(minutes || 0);
+        if (hourValue > 744) throw new FieldError('shift-hours', 'Giờ thực tế không được vượt quá 744 giờ.');
+        if (minuteValue > 59) throw new FieldError('shift-minutes', 'Phút phải từ 0 đến 59.');
+        if (minuteValue % 3 !== 0) throw new FieldError('shift-minutes', 'Phút phải theo bước 3 để biểu diễn chính xác đến 0,01 giờ.');
+        const totalMinutes = hourValue * 60 + minuteValue;
+        if (totalMinutes * 60 > durationSeconds(selected))
+            throw new FieldError('shift-hours', 'Thời lượng thực tế không được vượt quá thời lượng ca.');
+        return Number((totalMinutes / 60).toFixed(2));
+    }
+
     function renderAssignments() {
-        table(get('mini-hr-assignments'), ['Nhân viên', 'Kiosk', 'Giờ', 'Trạng thái'], assignments,
+        table(get('mini-hr-assignments'), ['Nhân viên', 'Kiosk phụ trách', 'Giờ thực tế', 'Trạng thái'], assignments,
             item => [[item.employeeCode, item.employeeName].filter(Boolean).join(' · ') || ('#' + item.employeeId),
                 item.assignedKioskId == null ? null : (kiosks.get(item.assignedKioskId) ??
                     ((item.assignedKioskName || '#' + item.assignedKioskId) +
-                        (kiosksReady ? ' (không còn trong danh sách)' : ''))), item.workedHours,
+                        (kiosksReady ? ' (không còn trong danh sách)' : ''))),
+                item.workedHours == null ? 'Chưa nhập' : item.workedHours + ' giờ',
                 item.isActive ? 'Đang hoạt động' : 'Đã vô hiệu hóa'], item => {
                 set('shift-employee', item.employeeId);
                 showKioskOptions(item);
-                set('shift-hours', item.workedHours);
+                setWorkedHoursInput(item.workedHours);
                 set('assignment-note', item.note);
                 get('assignment-active').checked = item.isActive;
                 setAssignmentHistoryLock(!item.isActive);
             }, () => selected?.status === 1 ? 'Chọn để sửa' : 'Xem');
-        get('assignment-save').disabled = selected?.status !== 1 || !dirtyAssignments || !kiosksReady;
-        get('shift-finalize').disabled = selected?.status !== 1 || dirtyAssignments;
+        updateShiftActions();
+    }
+
+    function updateShiftActions() {
+        if (resource !== 'shifts') return;
+        const open = selected?.status === 1 && shiftMode === 'edit';
+        const active = assignments.filter(item => item.isActive);
+        const missingHours = active.filter(item => item.workedHours == null).length;
+        get('assignment-save').disabled = busy || !open || !dirtyAssignments || !kiosksReady || mustReload;
+        get('assignment-save-reason').textContent = !open ? 'Chỉ ca đang mở mới được sửa phân công.' :
+            !kiosksReady ? 'Chưa xác minh được danh sách Kiosk. Tải lại để bảo vệ dữ liệu đã lưu.' :
+            !dirtyAssignments ? 'Chưa có thay đổi phân công.' : mustReload ?
+                'Dữ liệu có thể đã thay đổi. Áp dụng lại bộ lọc trước khi lưu.' : 'Có thay đổi chưa lưu.';
+        get('assignment-dirty-state').textContent = dirtyAssignments ? 'Chưa lưu' : 'Đã đồng bộ';
+        get('assignment-dirty-state').className = dirtyAssignments ? 'badge text-bg-warning' : 'badge text-bg-light';
+
+        let finalizeReason;
+        if (!open) finalizeReason = selected ? 'Ca đã chốt hoặc đang ở chế độ chỉ xem.' : 'Hãy tạo hoặc chọn một ca đang mở.';
+        else if (dirtyAssignments) finalizeReason = 'Có thay đổi phân công chưa lưu.';
+        else if (!active.length) finalizeReason = 'Chưa phân công nhân viên đang hoạt động.';
+        else if (missingHours) finalizeReason = 'Còn ' + missingHours + ' nhân viên chưa ghi nhận giờ thực tế.';
+        else if (mustReload) finalizeReason = 'Cần tải lại dữ liệu do request trước chưa xác định kết quả.';
+        else finalizeReason = 'Đủ điều kiện chốt ca. Dữ liệu giờ công sẽ được khóa theo nghiệp vụ.';
+        get('shift-finalize').disabled = busy || !open || dirtyAssignments || !active.length || missingHours > 0 || mustReload;
+        get('shift-finalize-reason').textContent = finalizeReason;
+        get('assignment-add').disabled = busy || !open || !kiosksReady;
+        get('shift-save').disabled = busy || shiftMode === 'read' || (shiftMode === 'edit' && selected?.status !== 1) || dirtyAssignments || mustReload;
     }
 
     function setAssignmentHistoryLock(locked) {
         const editable = selected?.status === 1 && !locked;
-        for (const id of ['shift-kiosk', 'shift-hours', 'assignment-note', 'assignment-active', 'assignment-add'])
+        for (const id of ['shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-add', 'assignment-clear-hours'])
             get(id).disabled = !editable || (id === 'shift-kiosk' && !kiosksReady);
         get('assignment-history-status').textContent = locked
             ? 'Phân công lịch sử đã inactive được giữ nguyên và chỉ đọc. Chọn nhân viên đang hoạt động khác để cập nhật.'
             : '';
     }
 
-    async function editShift(item = null) {
+    async function editShift(item = null, mode = item ? (item.status === 1 ? 'edit' : 'read') : 'create') {
+        if (dirtyAssignments && item?.workShiftId !== selected?.workShiftId &&
+            !window.confirm('Có thay đổi phân công chưa lưu. Chuyển ca và bỏ các thay đổi này?')) return;
+        shiftMode = mode;
         selected = item;
         assignments = (item?.assignments ?? []).map(row => ({ ...row }));
         dirtyAssignments = false;
         kiosks = new Map();
         kiosksReady = false;
         get('shift-kiosk-status').textContent = '';
+        get('shift-kiosk-retry').hidden = true;
         set('shift-name', item?.shiftName);
         set('shift-date', item?.workDate);
         set('shift-start', item?.startTime);
         set('shift-end', item?.endTime);
-        set('shift-hours', '');
+        setWorkedHoursInput(null);
         showKioskOptions();
         set('assignment-note', '');
         get('assignment-active').checked = true;
         get('assignment-history-status').textContent = '';
-        const locked = !!item && item.status !== 1;
+        const locked = mode === 'read' || (!!item && item.status !== 1);
         for (const id of ['shift-name', 'shift-date', 'shift-start', 'shift-end', 'shift-save']) get(id).disabled = locked;
-        for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'assignment-note', 'assignment-active', 'assignment-add'])
+        for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-add', 'assignment-clear-hours'])
             get(id).disabled = !item || locked;
         get('shift-kiosk').disabled = true;
         get('assignment-add').disabled = true;
         options('shift-employee', 'Chọn nhân viên', [], assignments);
+        get('shift-editor-title').textContent = mode === 'create' ? 'Tạo ca mới' : (locked ? 'Chi tiết ca' : 'Chỉnh sửa ca');
+        get('shift-editor-mode').textContent = mode === 'create' ? 'Tạo mới' : (locked ? 'Chỉ xem' : 'Đang chỉnh sửa');
+        get('shift-editor-mode').className = mode === 'create' ? 'badge text-bg-primary' : (locked ? 'badge text-bg-secondary' : 'badge text-bg-success');
+        get('shift-save').textContent = mode === 'create' ? 'Tạo ca' : 'Lưu thay đổi';
+        get('shift-editor-subtitle').textContent = item ? item.workDate + ' · ' + item.startTime + ' – ' + item.endTime :
+            'Form trống, không chứa WorkShiftId của ca đã chọn trước đó.';
+        updateShiftDuration();
         renderAssignments();
-        editor.open = true;
+        showEditor();
         if (item && !locked) {
             await loadKiosks();
             const employees = await employeeOptions(true);
             options('shift-employee', 'Chọn nhân viên', employees, assignments);
             get('shift-kiosk').disabled = !kiosksReady;
-            get('assignment-add').disabled = !kiosksReady;
             renderAssignments();
         }
+        updateShiftActions();
     }
 
     function shifts() {
-        on('mini-hr-new', () => editShift());
+        on('mini-hr-new', button => { editorOpener = button; return editShift(null, 'create'); });
+        on('mini-hr-cancel', () => {
+            if (dirtyAssignments && !window.confirm('Có thay đổi phân công chưa lưu. Đóng và bỏ các thay đổi này?')) return;
+            selected = null; assignments = []; dirtyAssignments = false; shiftMode = 'read'; hideEditor(); feedback('');
+        });
         on('shift-save', async () => {
             const shiftName = value('shift-name'), workDate = value('shift-date');
             const start = value('shift-start'), end = value('shift-end');
@@ -400,29 +535,42 @@
             if (!start) throw new FieldError('shift-start', 'Nhập giờ bắt đầu.');
             if (!end || start === end) throw new FieldError('shift-end', 'Nhập giờ kết thúc khác giờ bắt đầu.');
             if (dirtyAssignments) throw new Error('Lưu phân công trước khi cập nhật ca.');
-            const item = await write(selected ? 'edit' : 'create', selected?.workShiftId,
+            if (shiftMode === 'read') return;
+            if (shiftMode === 'edit' && !selected?.workShiftId) throw new Error('Không xác định được ca cần cập nhật. Hãy tải lại danh sách.');
+            const operation = shiftMode === 'create' ? 'create' : 'edit';
+            const item = await write(operation, shiftMode === 'edit' ? selected.workShiftId : null,
                 { shiftName, workDate, startTime: start.length === 5 ? start + ':00' : start, endTime: end.length === 5 ? end + ':00' : end });
-            await editShift(item);
+            await editShift(item, 'edit');
             await load();
-            feedback('Đã lưu ca.');
+            const hiddenByFilter = !snapshot.some(row => row.workShiftId === item.workShiftId);
+            feedback(operation === 'create' ? ('Đã tạo ca #' + item.workShiftId + (hiddenByFilter ? '. Ca đang bị ẩn bởi bộ lọc hiện tại.' : '.')) : 'Đã lưu thay đổi ca #' + item.workShiftId + '.');
         });
-        get('assignment-add').textContent = 'Thêm / cập nhật dòng';
+        for (const id of ['shift-start', 'shift-end']) get(id).addEventListener('input', updateShiftDuration);
+        for (const id of ['shift-hours', 'shift-minutes']) get(id).addEventListener('input', () => { legacyWorkedHours = null; updateWorkedHoursSummary(); });
+        on('assignment-clear-hours', () => { legacyWorkedHours = null; set('shift-hours', ''); set('shift-minutes', ''); updateWorkedHoursSummary(); });
+        on('shift-kiosk-retry', async () => { await loadKiosks(); });
+        on('shift-filter-clear', async () => { set('shift-filter-date', ''); set('shift-status', 'Tất cả'); page = 1; await reload(); });
+        get('assignment-add').textContent = 'Đưa vào danh sách chưa lưu';
         get('shift-employee').addEventListener('change', () => {
-            const employeeId = int('shift-employee');
+            const raw = value('shift-employee');
+            const employeeId = /^\d+$/.test(raw) ? Number(raw) : null;
             const existing = assignments.find(item => item.employeeId === employeeId);
             setAssignmentHistoryLock(!!existing && !existing.isActive);
         });
         on('assignment-add', () => {
             if (selected?.status !== 1 || !kiosksReady) return;
-            const employeeId = int('shift-employee'), raw = value('shift-hours').replace(',', '.');
-            if (!employeeId || get('shift-employee').selectedOptions[0]?.disabled)
-                throw new FieldError('shift-employee', 'Chọn nhân viên đang hoạt động để phân công.');
+            const rawEmployeeId = value('shift-employee');
+            if (!/^\d+$/.test(rawEmployeeId) || Number(rawEmployeeId) < 1 ||
+                get('shift-employee').selectedOptions[0]?.disabled)
+                throw new FieldError('shift-employee', 'Hãy chọn một nhân viên hợp lệ trong danh sách để phân công vào ca.');
+            const employeeId = Number(rawEmployeeId);
             const assignedKioskId = int('shift-kiosk');
             if (assignedKioskId != null && !kiosks.has(assignedKioskId))
                 throw new FieldError('shift-kiosk', 'Kiosk đã lưu không còn trong danh sách. Chọn Kiosk khác hoặc bỏ phân công Kiosk.');
-            validateWorkedHours(raw || null, selected, 'shift-hours');
+            const workedHours = readWorkedHours();
+            validateWorkedHours(workedHours, selected, 'shift-hours');
             const row = {
-                employeeId, assignedKioskId, workedHours: raw ? Number(raw) : null,
+                employeeId, assignedKioskId, workedHours,
                 isActive: get('assignment-active').checked, note: optional('assignment-note'),
                 employeeName: get('shift-employee').selectedOptions[0].textContent
             };
@@ -434,7 +582,7 @@
             if (i < 0) assignments.push(row); else assignments[i] = row;
             dirtyAssignments = true;
             renderAssignments();
-            feedback('Đã cập nhật dòng. Bấm Lưu phân công để gửi toàn bộ danh sách.');
+            feedback('Đã đưa nhân viên vào danh sách chưa lưu. Kiểm tra bảng rồi bấm “Lưu phân công vào ca” để ghi dữ liệu.');
         });
         on('assignment-save', async () => {
             if (!dirtyAssignments || selected?.status !== 1 || !kiosksReady) return;
@@ -447,23 +595,27 @@
             const item = await write('assignments', selected.workShiftId, { assignments: assignments.map(
                 ({ employeeId, assignedKioskId, workedHours, isActive, note }) => ({ employeeId, assignedKioskId, workedHours, isActive, note })
             ) });
-            await editShift(item);
+            await editShift(item, 'edit');
             await load();
-            feedback('Đã lưu phân công.');
+            feedback('Đã lưu danh sách phân công vào ca.');
         });
         on('shift-finalize', async () => {
             if (selected?.status !== 1 || dirtyAssignments) return;
             const active = assignments.filter(item => item.isActive);
             if (!active.length || active.some(item => item.workedHours == null))
                 throw new Error('Mọi phân công đang hoạt động phải có giờ thực tế trước khi chốt.');
-            if (!window.confirm('Chốt ca ' + selected.shiftName + '?')) return;
+            const total = active.reduce((sum, item) => sum + Number(item.workedHours), 0);
+            const message = 'Chốt ca ' + selected.shiftName + ' ngày ' + selected.workDate + ', ' + selected.startTime + ' – ' + selected.endTime + '?\n' +
+                active.length + ' nhân viên · tổng ' + total.toFixed(2) + ' giờ. Dữ liệu giờ công sẽ được khóa theo nghiệp vụ.';
+            if (!window.confirm(message)) return;
             const item = await write('finalize', selected.workShiftId, {});
-            await editShift(item);
+            await editShift(item, 'read');
             await load();
-            feedback('Đã chốt ca.');
+            feedback('Đã chốt ca. Dữ liệu chuyển sang chỉ đọc.');
         });
-        for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'assignment-note', 'assignment-active', 'assignment-add', 'assignment-save', 'shift-finalize'])
+        for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-add', 'assignment-clear-hours', 'assignment-save', 'shift-finalize'])
             get(id).disabled = true;
+        window.addEventListener('beforeunload', event => { if (!dirtyAssignments) return; event.preventDefault(); event.returnValue = ''; });
     }
 
     function salaryDetail(item) {
@@ -509,7 +661,8 @@
         get('salary-pay').disabled = !salaryDetailReady || paid;
         if (requiresUpdate && !paid)
             feedback('Lưu lại phiếu nháp để Backend tính lại, rồi kiểm tra số thực nhận trước khi ghi nhận đã trả.');
-        editor.open = true;
+        get('salary-editor-title').textContent = item ? 'Chi tiết phiếu lương' : 'Tạo phiếu lương nháp';
+        showEditor();
     }
 
     async function salary() {
@@ -586,17 +739,33 @@
             (!query.payMonth || item.payMonth === Number(query.payMonth)) && (!query.payYear || item.payYear === Number(query.payYear))) : data.items;
         if (!Array.isArray(items)) throw new Error('API nhân sự không trả danh sách hợp lệ.');
         snapshot = items;
-        if (resource === 'employees') table(list, ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Trạng thái'], items,
-            item => [item.employeeCode, item.fullName, item.position, name(types, item.employmentType), item.isActive ? 'Đang hoạt động' : 'Đã vô hiệu hóa'],
+        if (resource === 'employees') table(list, ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Tài khoản', 'Trạng thái'], items,
+            item => [item.employeeCode, item.fullName, item.position, name(types, item.employmentType),
+                item.userId == null ? 'Chưa liên kết' : ('#' + item.userId), item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'],
             async (item, button) => {
                 const record = await read(resource, {}, item.employeeId);
                 editorOpener = button;
                 editEmployee(record);
             });
-        else if (resource === 'shifts') table(list, ['Ca', 'Ngày', 'Giờ', 'Trạng thái'], items,
-            item => [item.shiftName, item.workDate, item.startTime + ' – ' + item.endTime, name(shiftStatuses, item.status)], editShift);
-        else table(list, ['Kỳ', 'Nhân viên', 'Thực nhận', 'Trạng thái'], items,
-            item => [item.payMonth + '/' + item.payYear, item.employeeName, vnd(item.netSalary), name(salaryStatuses, item.status)],
+        else if (resource === 'shifts') {
+            get('shift-total-count').textContent = data.totalCount;
+            get('shift-open-count').textContent = items.filter(item => item.status === 1).length;
+            get('shift-final-count').textContent = items.filter(item => item.status === 2).length;
+            get('shift-incomplete-count').textContent = items.filter(item => item.status === 1 &&
+                item.assignments?.some(assignment => assignment.isActive && assignment.workedHours == null)).length;
+            table(list, ['Ca', 'Ngày', 'Thời gian', 'Thời lượng', 'Nhân viên', 'Trạng thái'], items,
+                item => [item.shiftName, displayDate(item.workDate), displayTime(item.startTime) + ' – ' + displayTime(item.endTime),
+                    humanDuration(Math.round(durationSeconds(item) / 60)),
+                    String(item.assignments?.filter(assignment => assignment.isActive).length ?? 0), name(shiftStatuses, item.status)],
+                async (item, button) => {
+                    editorOpener = button;
+                    await editShift(item, item.status === 1 ? 'edit' : 'read');
+                }, item => item.status === 1 ? 'Xem / sửa' : 'Xem');
+        }
+        else table(list, ['Kỳ', 'Mã NV', 'Họ tên', 'Loại', 'Lương cơ bản', 'Phụ cấp', 'Khấu trừ', 'Thực nhận', 'Trạng thái'], items,
+            item => [item.payMonth + '/' + item.payYear, item.employeeCode, item.employeeName,
+                name(types, item.employmentTypeSnapshot), vnd(item.baseSalarySnapshot), vnd(item.allowanceAmount),
+                vnd(item.deductionAmount), vnd(item.netSalary), name(salaryStatuses, item.status)],
             async (item, button) => {
                 if (!admin) { salaryDetail(item); return; }
                 const record = await read(resource, {}, item.salaryPaymentId);
