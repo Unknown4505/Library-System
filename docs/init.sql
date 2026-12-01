@@ -53,11 +53,20 @@ BEGIN
         [CategoryId]  INT            NOT NULL IDENTITY(1,1),
         [Name]        NVARCHAR(255)  NOT NULL,
         [Description] NVARCHAR(MAX)  NULL,
+        [IsActive]    BIT            NOT NULL DEFAULT (1),
         [CreatedAt]   DATETIME2      NOT NULL DEFAULT GETUTCDATE(),
         [UpdatedAt]   DATETIME2      NULL,
 
         CONSTRAINT [PK_Categories] PRIMARY KEY ([CategoryId])
     );
+END
+GO
+
+IF COL_LENGTH('dbo.Categories', 'IsActive') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Categories]
+        ADD [IsActive] BIT NOT NULL
+            CONSTRAINT [DF_Categories_IsActive] DEFAULT (1) WITH VALUES;
 END
 GO
 
@@ -71,11 +80,20 @@ BEGIN
         [AreaId]         INT           NOT NULL IDENTITY(1,1),
         [Name]           NVARCHAR(255) NOT NULL,
         [MapCoordinates] VARCHAR(500)  NULL,       -- JSON {x, y} tọa độ trên UI map
+        [IsActive]       BIT           NOT NULL DEFAULT (1),
         [CreatedAt]      DATETIME2     NOT NULL DEFAULT GETUTCDATE(),
         [UpdatedAt]      DATETIME2     NULL,
 
         CONSTRAINT [PK_Areas] PRIMARY KEY ([AreaId])
     );
+END
+GO
+
+IF COL_LENGTH('dbo.Areas', 'IsActive') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Areas]
+        ADD [IsActive] BIT NOT NULL
+            CONSTRAINT [DF_Areas_IsActive] DEFAULT (1) WITH VALUES;
 END
 GO
 

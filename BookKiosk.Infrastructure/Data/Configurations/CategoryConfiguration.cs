@@ -12,6 +12,7 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
         builder.HasKey(c => c.CategoryId);
 
         builder.Property(c => c.Name).HasMaxLength(255).IsRequired();
+        builder.Property(c => c.IsActive).HasDefaultValue(true).IsRequired();
         
         // Description có thể null, default là nvarchar(max)
     }

@@ -164,3 +164,22 @@ Khách ra Kiosk tạo đơn hàng (đã giữ chỗ kho) nhưng đứng ngó r�
 3. Khi chốt, chuyển một chiều `Draft → Paid`, ghi `PaidByUserId` và `PaidAt` UTC. Bản ghi Paid là immutable; sửa sai phải có quy trình điều chỉnh riêng, không update âm thầm.
 
 Đây là **PLANNED**: chưa có service/API/CMS và không bao gồm thuế, chuyển khoản ngân hàng hay payroll đầy đủ.
+
+---
+
+## 5. CMS Soft Delete / Restore — APPROVED / NOT IMPLEMENTED
+
+Luồng chuẩn theo [CMS-SOFT-DELETE-01](15-cms-soft-delete-contract.md):
+
+1. CMS Admin tải management list có `isActive`, `page` và `pageSize=10`; Kiosk/POS/public vẫn chỉ nhận dữ liệu active.
+2. Admin xác nhận vô hiệu hóa/khôi phục; FE gửi PATCH status và không tự đổi UI trước kết quả Backend.
+3. Backend mở transaction phù hợp, đọc trạng thái hiện tại và kiểm tra guard:
+   - Book disable: chặn khi có Order `Pending` liên quan hoặc `ReservedQuantity > 0`; không tự hủy Order. Book còn tồn kho vẫn có thể disable và tiếp tục được quản lý kho, nhưng không bán mới.
+   - Category disable: chặn khi còn Book active tham chiếu.
+   - Area disable: chặn khi còn bất kỳ Book nào tham chiếu; không tự `SET NULL`.
+   - Supplier disable: luôn soft delete; Supplier inactive không được dùng cho phiếu nhập mới.
+   - Book restore: Category phải active và Area (nếu có) phải active.
+4. Cùng trạng thái thì trả kết quả idempotent; vi phạm nghiệp vụ trả `409` với message an toàn. Legacy DELETE và Create/PUT có field trạng thái/FK phải đi qua cùng guard.
+5. Sau success, FE tải lại trang hiện tại từ API; nếu trang rỗng thì chuyển về trang hợp lệ gần nhất. Sau failure, FE giữ trạng thái cũ và hiển thị lý do từ Backend.
+
+Backend phải xử lý race với checkout/reservation, tạo phiếu nhập, gán FK và restore; pre-check không thay thế transaction/constraint. Trạng thái hiện tại là **QA PENDING**, chưa có HTTP/SQL/browser evidence.
