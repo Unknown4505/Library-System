@@ -164,7 +164,13 @@ public sealed class SalaryPaymentRepository(ApplicationDbContext context) : ISal
         .SumAsync(a => a.WorkedHours!.Value);
     public Task<bool> HasOpenAssignedShiftInPeriodAsync(int employeeId, int month, int year) => context.EmployeeShiftAssignments.AnyAsync(a => a.EmployeeId == employeeId && a.IsActive && a.WorkShift.Status == WorkShiftStatus.Open && a.WorkShift.WorkDate.Month == month && a.WorkShift.WorkDate.Year == year);
     public async Task AddAsync(SalaryPayment payment) => await context.SalaryPayments.AddAsync(payment);
-    public async Task<bool> TryPayAsync(int id, EmploymentType expectedType, decimal expectedBase, decimal? expectedHours, decimal? expectedRate, int actorUserId, DateTime paidAtUtc) =>
-        await context.SalaryPayments.Where(s => s.SalaryPaymentId == id && s.Status == SalaryPaymentStatus.Draft && s.EmploymentTypeSnapshot == expectedType && s.BaseSalarySnapshot == expectedBase && s.WorkedHoursSnapshot == expectedHours && s.HourlyRateSnapshot == expectedRate)
-            .ExecuteUpdateAsync(u => u.SetProperty(s => s.Status, SalaryPaymentStatus.Paid).SetProperty(s => s.PaidByUserId, actorUserId).SetProperty(s => s.PaidAt, paidAtUtc)) == 1;
+    public async Task<bool> TryPayAsync(SalaryPayment expected, int actorUserId, DateTime paidAtUtc) =>
+        await context.SalaryPayments.Where(s => s.SalaryPaymentId == expected.SalaryPaymentId && s.Status == SalaryPaymentStatus.Draft &&
+                s.EmploymentTypeSnapshot == expected.EmploymentTypeSnapshot && s.BaseSalarySnapshot == expected.BaseSalarySnapshot &&
+                s.WorkedHoursSnapshot == expected.WorkedHoursSnapshot && s.HourlyRateSnapshot == expected.HourlyRateSnapshot &&
+                s.AllowanceAmount == expected.AllowanceAmount && s.DeductionAmount == expected.DeductionAmount &&
+                s.NetSalary == expected.NetSalary && s.Note == expected.Note && s.UpdatedAt == expected.UpdatedAt)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.Status, SalaryPaymentStatus.Paid)
+                .SetProperty(s => s.PaidByUserId, actorUserId).SetProperty(s => s.PaidAt, paidAtUtc)
+                .SetProperty(s => s.UpdatedAt, paidAtUtc)) == 1;
 }

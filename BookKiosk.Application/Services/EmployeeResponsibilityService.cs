@@ -17,6 +17,7 @@ public interface IEmployeeResponsibilityService
 {
     Task<EmployeeResponsibility?> ResolvePosAsync(int? assignmentId);
     Task<EmployeeResponsibility?> ResolveKioskAsync(int? kioskId, string? credential);
+    bool IsStrictPosAssignmentRequired();
 }
 
 public sealed class EmployeeResponsibilityService(
@@ -24,9 +25,11 @@ public sealed class EmployeeResponsibilityService(
     IConfiguration configuration,
     TimeProvider timeProvider) : IEmployeeResponsibilityService
 {
+    public bool IsStrictPosAssignmentRequired() => IsEnabled("HrIdentity:StrictPosAssignment");
+
     public async Task<EmployeeResponsibility?> ResolvePosAsync(int? assignmentId)
     {
-        var strict = IsEnabled("HrIdentity:StrictPosAssignment");
+        var strict = IsStrictPosAssignmentRequired();
         if (!assignmentId.HasValue)
         {
             if (strict) throw new ConflictException("POS phải chọn nhân viên đang trực ca trước khi thanh toán.");

@@ -44,5 +44,5 @@ public interface ISalaryPaymentRepository
     Task<decimal> SumFinalizedHoursAsync(int employeeId, int month, int year);
     Task<bool> HasOpenAssignedShiftInPeriodAsync(int employeeId, int month, int year);
     Task AddAsync(SalaryPayment payment);
-    Task<bool> TryPayAsync(int id, EmploymentType expectedType, decimal expectedBase, decimal? expectedHours, decimal? expectedRate, int actorUserId, DateTime paidAtUtc);
+    Task<bool> TryPayAsync(SalaryPayment expected, int actorUserId, DateTime paidAtUtc);
 }

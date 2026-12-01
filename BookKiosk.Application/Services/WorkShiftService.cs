@@ -73,28 +73,40 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
             var shift=await repository.GetByIdAsync(id)??throw new KeyNotFoundException("Không tìm thấy ca làm.");
             if(shift.Status!=WorkShiftStatus.Open)throw new ConflictException("Chỉ ca Open mới được sửa phân công.");
             var duration=HrTimePolicy.DurationHours(shift.WorkDate,shift.StartTime,shift.EndTime);
-            foreach(var item in dto.Assignments)
-            {
-                if(!await repository.EmployeeExistsAndActiveAsync(item.EmployeeId))throw new ArgumentException($"Nhân viên {item.EmployeeId} không tồn tại hoặc đã inactive.");
-                if(item.WorkedHours is < 0 || item.WorkedHours>duration || (item.WorkedHours.HasValue && decimal.Round(item.WorkedHours.Value,2)!=item.WorkedHours.Value))throw new ArgumentException($"Giờ làm của nhân viên {item.EmployeeId} phải từ 0 đến {duration:0.##} và tối đa hai số lẻ.");
-                if(item.AssignedKioskId.HasValue&&!await repository.KioskExistsAsync(item.AssignedKioskId.Value))throw new ArgumentException($"Kiosk {item.AssignedKioskId} không tồn tại.");
-                if(item.IsActive&&await repository.HasOverlappingAssignmentAsync(item.EmployeeId,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Nhân viên {item.EmployeeId} đã được phân vào ca trùng thời gian.");
-                if(item.IsActive&&item.AssignedKioskId.HasValue&&await repository.HasOverlappingKioskAssignmentAsync(item.AssignedKioskId.Value,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Kiosk {item.AssignedKioskId} đã có người phụ trách ở ca trùng thời gian.");
-            }
             var requested=dto.Assignments.ToDictionary(a=>a.EmployeeId);
             foreach(var existing in shift.Assignments)
             {
                 if(!requested.TryGetValue(existing.EmployeeId,out var item))
                 {
-                    if(existing.IsActive&&await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được xóa phân công thuộc kỳ lương đã Paid.");
+                    if(!existing.IsActive)continue;
+                    if(await repository.AssignmentHasOrdersAsync(existing.AssignmentId))throw new ConflictException("Không được vô hiệu hóa phân công đã phát sinh Order.");
+                    if(await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được xóa phân công thuộc kỳ lương đã Paid.");
                     existing.IsActive=false;existing.UpdatedAt=DateTime.UtcNow;continue;
                 }
-                if(existing.AssignedKioskId!=item.AssignedKioskId&&await repository.AssignmentHasOrdersAsync(existing.AssignmentId))throw new ConflictException("Không được đổi Kiosk của phân công đã phát sinh Order.");
-                if((existing.WorkedHours!=item.WorkedHours||existing.IsActive!=item.IsActive)&&await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Giờ làm hoặc trạng thái phân công thuộc kỳ lương Paid không được sửa.");
-                Apply(existing,item);
+                var historicalUnchanged=HistoricalAssignmentUnchanged(existing,item);
+                if(!existing.IsActive&&!item.IsActive)
+                {
+                    if(!historicalUnchanged)throw new ConflictException("Phân công lịch sử đã inactive chỉ được giữ nguyên, không được sửa Kiosk, giờ làm hoặc ghi chú.");
+                    continue;
+                }
+                if(!await repository.EmployeeExistsAndActiveAsync(item.EmployeeId))throw new ConflictException($"Nhân viên {item.EmployeeId} đã inactive nên không thể được phân công hoặc kích hoạt lại.");
+                ValidateWorkedHours(item.WorkedHours,duration,item.EmployeeId,false);
+                if(item.AssignedKioskId.HasValue&&!await repository.KioskExistsAsync(item.AssignedKioskId.Value))throw new ArgumentException($"Kiosk {item.AssignedKioskId} không tồn tại.");
+                var statusChanged=existing.IsActive!=item.IsActive;
+                if((existing.AssignedKioskId!=item.AssignedKioskId||statusChanged)&&await repository.AssignmentHasOrdersAsync(existing.AssignmentId))throw new ConflictException("Không được đổi Kiosk hoặc trạng thái của phân công đã phát sinh Order.");
+                if((existing.WorkedHours!=item.WorkedHours||statusChanged)&&await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Giờ làm hoặc trạng thái phân công thuộc kỳ lương Paid không được sửa.");
+                if(!existing.IsActive&&!historicalUnchanged)throw new ConflictException("Không được sửa dữ liệu lịch sử khi kích hoạt lại phân công.");
+                if(item.IsActive&&await repository.HasOverlappingAssignmentAsync(item.EmployeeId,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Nhân viên {item.EmployeeId} đã được phân vào ca trùng thời gian.");
+                if(item.IsActive&&item.AssignedKioskId.HasValue&&await repository.HasOverlappingKioskAssignmentAsync(item.AssignedKioskId.Value,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Kiosk {item.AssignedKioskId} đã có người phụ trách ở ca trùng thời gian.");
+                if(!AssignmentUnchanged(existing,item))Apply(existing,item);
             }
             foreach(var item in dto.Assignments.Where(i=>shift.Assignments.All(a=>a.EmployeeId!=i.EmployeeId)))
             {
+                if(!await repository.EmployeeExistsAndActiveAsync(item.EmployeeId))throw new ConflictException($"Nhân viên {item.EmployeeId} không tồn tại hoặc đã inactive.");
+                ValidateWorkedHours(item.WorkedHours,duration,item.EmployeeId,false);
+                if(item.AssignedKioskId.HasValue&&!await repository.KioskExistsAsync(item.AssignedKioskId.Value))throw new ArgumentException($"Kiosk {item.AssignedKioskId} không tồn tại.");
+                if(item.IsActive&&await repository.HasOverlappingAssignmentAsync(item.EmployeeId,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Nhân viên {item.EmployeeId} đã được phân vào ca trùng thời gian.");
+                if(item.IsActive&&item.AssignedKioskId.HasValue&&await repository.HasOverlappingKioskAssignmentAsync(item.AssignedKioskId.Value,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Kiosk {item.AssignedKioskId} đã có người phụ trách ở ca trùng thời gian.");
                 if(item.IsActive&&await repository.PeriodHasPaidSalaryAsync(item.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được thêm phân công active vào kỳ lương đã Paid.");
                 shift.Assignments.Add(new EmployeeShiftAssignment{EmployeeId=item.EmployeeId,AssignedKioskId=item.AssignedKioskId,WorkedHours=item.WorkedHours,IsActive=item.IsActive,Note=Clean(item.Note)});
             }
@@ -141,6 +153,8 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
     private static void ValidateWorkedHours(decimal? hours,decimal duration,int employeeId,bool required){if(required&&!hours.HasValue)throw new ConflictException($"Nhân viên {employeeId} chưa có giờ làm thực tế.");if(hours is <0||hours>duration||(hours.HasValue&&decimal.Round(hours.Value,2)!=hours.Value))throw new ArgumentException($"Giờ làm của nhân viên {employeeId} phải từ 0 đến {duration:0.##} và tối đa hai số lẻ.");}
     private static void NormalizeValidate(CreateWorkShiftDto dto){dto.ShiftName=(dto.ShiftName??string.Empty).Trim();if(dto.ShiftName.Length is <1 or >100)throw new ArgumentException("Tên ca bắt buộc và tối đa 100 ký tự.");if(dto.StartTime==dto.EndTime)throw new ArgumentException("StartTime và EndTime không được bằng nhau; ca 24 giờ chưa được phê duyệt.");}
     private static void Apply(EmployeeShiftAssignment a,UpdateShiftAssignmentItemDto i){a.AssignedKioskId=i.AssignedKioskId;a.WorkedHours=i.WorkedHours;a.IsActive=i.IsActive;a.Note=Clean(i.Note);a.UpdatedAt=DateTime.UtcNow;}
+    private static bool AssignmentUnchanged(EmployeeShiftAssignment a,UpdateShiftAssignmentItemDto i)=>a.AssignedKioskId==i.AssignedKioskId&&a.WorkedHours==i.WorkedHours&&a.IsActive==i.IsActive&&a.Note==Clean(i.Note);
+    private static bool HistoricalAssignmentUnchanged(EmployeeShiftAssignment a,UpdateShiftAssignmentItemDto i)=>a.AssignedKioskId==i.AssignedKioskId&&a.WorkedHours==i.WorkedHours&&a.Note==Clean(i.Note);
     private static string? Clean(string? v)=>string.IsNullOrWhiteSpace(v)?null:v.Trim();
     private static WorkShiftDto Map(WorkShift s)=>new(){WorkShiftId=s.WorkShiftId,ShiftName=s.ShiftName,WorkDate=s.WorkDate,StartTime=s.StartTime,EndTime=s.EndTime,Status=s.Status,FinalizedAt=s.FinalizedAt,FinalizedByUserId=s.FinalizedByUserId,Assignments=s.Assignments.Select(a=>new ShiftAssignmentDto{AssignmentId=a.AssignmentId,EmployeeId=a.EmployeeId,EmployeeCode=a.Employee?.EmployeeCode??string.Empty,EmployeeName=a.Employee?.FullName??string.Empty,AssignedKioskId=a.AssignedKioskId,AssignedKioskName=a.AssignedKiosk?.KioskName,WorkedHours=a.WorkedHours,IsActive=a.IsActive,Note=a.Note}).ToList()};
 }

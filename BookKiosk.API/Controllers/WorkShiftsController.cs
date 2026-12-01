@@ -20,8 +20,9 @@ public sealed class WorkShiftsController(IWorkShiftService service):ControllerBa
     private bool TryActor(out int id){var value=User.FindFirstValue(ClaimTypes.NameIdentifier)??User.FindFirstValue(JwtRegisteredClaimNames.Sub)??User.FindFirstValue("sub");return int.TryParse(value,out id)&&id>0;}
 }
 
-[ApiController,Route("api/pos/active-shifts"),Authorize(Roles="Admin,Staff"),ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
-public sealed class PosActiveShiftsController(IWorkShiftService service):ControllerBase
+[ApiController,Route("api/pos"),Authorize(Roles="Admin,Staff"),ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
+public sealed class PosActiveShiftsController(IWorkShiftService service,IEmployeeResponsibilityService responsibility):ControllerBase
 {
-    [HttpGet]public async Task<IActionResult> Get()=>Ok(ApiResponseDto<IReadOnlyList<ActivePosShiftDto>>.Ok(await service.GetActivePosShiftsAsync()));
+    [HttpGet("active-shifts")]public async Task<IActionResult> Get()=>Ok(ApiResponseDto<IReadOnlyList<ActivePosShiftDto>>.Ok(await service.GetActivePosShiftsAsync()));
+    [HttpGet("assignment-policy")]public IActionResult Policy()=>Ok(ApiResponseDto<PosAssignmentPolicyDto>.Ok(new(){StrictAssignmentRequired=responsibility.IsStrictPosAssignmentRequired()}));
 }

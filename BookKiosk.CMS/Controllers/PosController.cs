@@ -150,6 +150,15 @@ namespace BookKiosk.CMS.Controllers
             return StatusCode(status, new { data, message = error });
         }
 
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> AssignmentPolicy([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
+        {
+            if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
+            var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/assignment-policy", null, cancellationToken);
+            return StatusCode(status, new { data, message = error });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Checkout([FromBody] CounterCheckoutRequestDto dto)
@@ -171,9 +180,6 @@ namespace BookKiosk.CMS.Controllers
             {
                 return Json(new { success = false, message = "Số điểm sử dụng phải từ 0 đến 100 điểm." });
             }
-
-            if (!_configuration.GetValue<bool>("Cms:UseMockApi") && dto.AssignmentId is not > 0)
-                return Json(new { success = false, message = "Vui lòng chọn nhân viên đang trực ca." });
 
             var result = await _posApi.CheckoutCounterAsync(dto);
             return FormatApiResponse(result);

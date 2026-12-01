@@ -32,6 +32,7 @@ public sealed class SalaryPaymentDto
     public int? PaidByUserId { get; set; }
     public DateTime? PaidAt { get; set; }
     public string? Note { get; set; }
+    public string? ConfirmationRevision { get; set; }
 }
 
 public sealed class CreateSalaryPaymentDto
@@ -49,4 +50,10 @@ public sealed class UpdateSalaryPaymentDto
     [Range(typeof(decimal), "0", "999999999999999999")] public decimal AllowanceAmount { get; set; }
     [Range(typeof(decimal), "0", "999999999999999999")] public decimal DeductionAmount { get; set; }
     [MaxLength(1000)] public string? Note { get; set; }
+}
+
+public sealed class PaySalaryPaymentDto
+{
+    [Required, RegularExpression("^[0-9A-F]{64}$")]
+    public string ConfirmationRevision { get; set; } = string.Empty;
 }

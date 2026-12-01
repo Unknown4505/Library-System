@@ -82,7 +82,7 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
             _ => (HttpMethod.Post, "")
         };
         if (route.Length == 0) return NotFound();
-        return await Forward(api, method, route, operation is "pay" or "finalize" ? null : body, cancellationToken);
+        return await Forward(api, method, route, operation is "finalize" ? null : body, cancellationToken);
     }
 
     private async Task<IActionResult> Forward(MiniHrApi api, HttpMethod method, string route, JsonElement? body, CancellationToken cancellationToken)

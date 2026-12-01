@@ -15,6 +15,9 @@ public sealed class ReceiptDto
     public DateTime CompletedAt { get; set; }
     public string? EmployeeCode { get; set; }
     public string? EmployeeName { get; set; }
+    [JsonIgnore]
+    public string EmployeeDisplay => string.Join(" · ",
+        new[] { EmployeeName, EmployeeCode }.Where(value => !string.IsNullOrWhiteSpace(value)));
     public List<ReceiptLineDto> Items { get; set; } = new();
     public decimal SubTotal { get; set; }
     public int? PromotionId { get; set; }

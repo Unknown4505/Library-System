@@ -340,9 +340,19 @@
                 set('shift-hours', item.workedHours);
                 set('assignment-note', item.note);
                 get('assignment-active').checked = item.isActive;
+                setAssignmentHistoryLock(!item.isActive);
             }, () => selected?.status === 1 ? 'Chọn để sửa' : 'Xem');
         get('assignment-save').disabled = selected?.status !== 1 || !dirtyAssignments || !kiosksReady;
         get('shift-finalize').disabled = selected?.status !== 1 || dirtyAssignments;
+    }
+
+    function setAssignmentHistoryLock(locked) {
+        const editable = selected?.status === 1 && !locked;
+        for (const id of ['shift-kiosk', 'shift-hours', 'assignment-note', 'assignment-active', 'assignment-add'])
+            get(id).disabled = !editable || (id === 'shift-kiosk' && !kiosksReady);
+        get('assignment-history-status').textContent = locked
+            ? 'Phân công lịch sử đã inactive được giữ nguyên và chỉ đọc. Chọn nhân viên đang hoạt động khác để cập nhật.'
+            : '';
     }
 
     async function editShift(item = null) {
@@ -360,6 +370,7 @@
         showKioskOptions();
         set('assignment-note', '');
         get('assignment-active').checked = true;
+        get('assignment-history-status').textContent = '';
         const locked = !!item && item.status !== 1;
         for (const id of ['shift-name', 'shift-date', 'shift-start', 'shift-end', 'shift-save']) get(id).disabled = locked;
         for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'assignment-note', 'assignment-active', 'assignment-add'])
@@ -396,6 +407,11 @@
             feedback('Đã lưu ca.');
         });
         get('assignment-add').textContent = 'Thêm / cập nhật dòng';
+        get('shift-employee').addEventListener('change', () => {
+            const employeeId = int('shift-employee');
+            const existing = assignments.find(item => item.employeeId === employeeId);
+            setAssignmentHistoryLock(!!existing && !existing.isActive);
+        });
         on('assignment-add', () => {
             if (selected?.status !== 1 || !kiosksReady) return;
             const employeeId = int('shift-employee'), raw = value('shift-hours').replace(',', '.');
@@ -424,7 +440,7 @@
             if (!dirtyAssignments || selected?.status !== 1 || !kiosksReady) return;
             for (const item of assignments) {
                 validateWorkedHours(item.workedHours, selected);
-                if (item.assignedKioskId != null && !kiosks.has(item.assignedKioskId))
+                if (item.isActive && item.assignedKioskId != null && !kiosks.has(item.assignedKioskId))
                     throw new Error('Kiosk của ' + (item.employeeName || '#' + item.employeeId) +
                         ' không còn trong danh sách. Chọn dòng đó để cập nhật Kiosk trước khi lưu phân công.');
             }
@@ -525,11 +541,16 @@
         });
         on('salary-pay', async () => {
             if (selected?.status !== 1 || !salaryDetailReady) return;
+            if (typeof selected.confirmationRevision !== 'string' || !/^[0-9A-F]{64}$/.test(selected.confirmationRevision)) {
+                salaryDetailReady = false;
+                get('salary-pay').disabled = true;
+                throw new Error('Phiếu nháp thiếu phiên bản xác nhận. Tải lại dữ liệu và rà soát trước khi ghi nhận đã trả.');
+            }
             if (!window.confirm('Ghi nhận đã trả cho ' + selected.employeeName + ', kỳ ' +
                 selected.payMonth + '/' + selected.payYear + ', số tiền ' + vnd(selected.netSalary) + '?')) return;
             let item;
             try {
-                item = await write('pay', selected.salaryPaymentId, {});
+                item = await write('pay', selected.salaryPaymentId, { confirmationRevision: selected.confirmationRevision });
             } catch (error) {
                 if (error.status === 409) {
                     draftsRequiringUpdate.add(selected.salaryPaymentId);

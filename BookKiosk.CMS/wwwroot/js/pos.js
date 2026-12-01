@@ -1176,8 +1176,8 @@
             try {
                 if (document.getElementById('posActiveShift')) {
                     const assignmentId = await PosApp.AssignmentModule.validate();
-                    if (!assignmentId) return;
-                    payload.assignmentId = assignmentId;
+                    if (assignmentId === null) return;
+                    if (assignmentId > 0) payload.assignmentId = assignmentId;
                 }
                 const response = await fetch('/Pos/Checkout', {
                     method: 'POST',
@@ -2036,6 +2036,7 @@
     PosApp.AssignmentModule = (() => {
         const get = id => document.getElementById(id);
         let shifts = [];
+        let strictAssignmentRequired = null;
         let loading;
 
         function renderEmployees(assignmentId = '') {
@@ -2061,9 +2062,15 @@
             status.textContent = 'Đang tải ca đang hoạt động…';
             loading = (async () => {
                 try {
-                    const response = await fetch('/Pos/ActiveShifts', { cache: 'no-store', headers: { Accept: 'application/json' } });
-                    const result = await response.json();
-                    if (!response.ok || response.redirected || !Array.isArray(result.data)) throw new Error();
+                    const [policyResponse, response] = await Promise.all([
+                        fetch('/Pos/AssignmentPolicy', { cache: 'no-store', headers: { Accept: 'application/json' } }),
+                        fetch('/Pos/ActiveShifts', { cache: 'no-store', headers: { Accept: 'application/json' } })
+                    ]);
+                    const [policy, result] = await Promise.all([policyResponse.json(), response.json()]);
+                    if (!policyResponse.ok || policyResponse.redirected ||
+                        typeof policy.data?.strictAssignmentRequired !== 'boolean' ||
+                        !response.ok || response.redirected || !Array.isArray(result.data)) throw new Error();
+                    strictAssignmentRequired = policy.data.strictAssignmentRequired;
                     shifts = result.data.filter(item => Number.isInteger(item?.workShiftId) &&
                         Array.isArray(item.employees) && item.employees.length &&
                         item.employees.every(person => Number.isInteger(person?.assignmentId) && person.assignmentId > 0));
@@ -2072,13 +2079,16 @@
                     shift.value = shifts.some(item => String(item.workShiftId) === oldShift) ? oldShift : '';
                     shift.disabled = !shifts.length;
                     renderEmployees(oldEmployee);
-                    status.textContent = !shifts.length ? 'Không có ca và nhân viên đủ điều kiện.' :
+                    status.textContent = !shifts.length ? (strictAssignmentRequired ?
+                        'Không có ca và nhân viên đủ điều kiện. Không thể tạo đơn khi chế độ bắt buộc phân công đang bật.' :
+                        'Chưa có ca hợp lệ. Hệ thống đang cho phép bán hàng theo chế độ tương thích, không ghi nhận nhân viên phụ trách.') :
                         (clear || (oldEmployee && !employee.value) ? 'Phân công cần xác nhận lại. Chọn nhân viên trước khi tạo đơn.' : '');
                 } catch {
                     shifts = [];
+                    strictAssignmentRequired = null;
                     shift.replaceChildren(new Option('Chọn ca', ''));
                     renderEmployees();
-                    status.textContent = 'Không tải được ca đang hoạt động. Hãy tải lại danh sách ca.';
+                    status.textContent = 'Không xác minh được chính sách phân công hoặc ca đang hoạt động. Hãy tải lại; hệ thống không tự chuyển sang chế độ tương thích.';
                 } finally {
                     retry.disabled = false;
                     loading = null;
@@ -2100,6 +2110,7 @@
                 await refresh();
                 const employee = get('posActiveEmployee');
                 if (employee.value) return Number(employee.value);
+                if (strictAssignmentRequired === false) return 0;
                 const status = get('posAssignmentStatus');
                 if (!status.textContent) status.textContent = 'Chọn ca và nhân viên trước khi tạo đơn.';
                 const shift = get('posActiveShift');

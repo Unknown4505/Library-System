@@ -4,6 +4,9 @@ using BookKiosk.Application.Exceptions;
 using BookKiosk.Application.Interfaces.Repositories;
 using BookKiosk.Domain.Entities;
 using BookKiosk.Domain.Enums;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace BookKiosk.Application.Services;
 
@@ -14,7 +17,7 @@ public interface ISalaryPaymentService
     Task<IReadOnlyList<SalaryPaymentDto>> GetMineAsync(int actorUserId);
     Task<SalaryPaymentDto> CreateAsync(CreateSalaryPaymentDto dto);
     Task<SalaryPaymentDto> UpdateDraftAsync(int id, UpdateSalaryPaymentDto dto);
-    Task<SalaryPaymentDto> PayAsync(int id, int actorUserId);
+    Task<SalaryPaymentDto> PayAsync(int id, int actorUserId, string confirmationRevision);
 }
 
 public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IUserRepository users, IUnitOfWork unitOfWork, TimeProvider timeProvider) : ISalaryPaymentService
@@ -72,7 +75,7 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         }catch{await unitOfWork.RollbackAsync();throw;}
     }
 
-    public async Task<SalaryPaymentDto> PayAsync(int id,int actorUserId)
+    public async Task<SalaryPaymentDto> PayAsync(int id,int actorUserId,string confirmationRevision)
     {
         await EnsureActiveAdmin(actorUserId);
         await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
@@ -80,10 +83,11 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         {
             var payment=await repository.GetByIdAsync(id,false)??throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
             if(payment.Status!=SalaryPaymentStatus.Draft)throw new ConflictException("Phiếu lương đã Paid hoặc không còn ở trạng thái Draft.");
+            if(!RevisionMatches(payment,confirmationRevision))throw new ConflictException("Phiếu lương đã thay đổi từ lần xác nhận gần nhất. Hãy tải lại và rà soát trước khi ghi nhận Paid.");
             var current=await Calculate(payment.EmployeeId,payment.PayMonth,payment.PayYear,payment.AllowanceAmount,payment.DeductionAmount,true);
             if(current.Type!=payment.EmploymentTypeSnapshot||current.Hours!=payment.WorkedHoursSnapshot||current.Rate!=payment.HourlyRateSnapshot||current.Base!=payment.BaseSalarySnapshot||current.Net!=payment.NetSalary)
                 throw new ConflictException("Nguồn lương đã thay đổi. Hãy cập nhật Draft và rà soát trước khi xác nhận Paid.");
-            if(!await repository.TryPayAsync(id,payment.EmploymentTypeSnapshot,payment.BaseSalarySnapshot,payment.WorkedHoursSnapshot,payment.HourlyRateSnapshot,actorUserId,timeProvider.GetUtcNow().UtcDateTime))throw new ConflictException("Phiếu lương đã được xử lý bởi request khác.");
+            if(!await repository.TryPayAsync(payment,actorUserId,timeProvider.GetUtcNow().UtcDateTime))throw new ConflictException("Phiếu lương đã thay đổi hoặc được xử lý bởi request khác. Hãy tải lại trước khi xác nhận.");
             await unitOfWork.CommitAsync();return Map((await repository.GetByIdAsync(id,false))!);
         }catch{await unitOfWork.RollbackAsync();throw;}
     }
@@ -117,6 +121,20 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
     private static void ValidateAmounts(decimal allowance,decimal deduction){ValidateMoney(allowance,"Phụ cấp");ValidateMoney(deduction,"Khấu trừ");}
     private static void ValidateMoney(decimal value,string name){if(value<0||decimal.Truncate(value)!=value||value>999999999999999999m)throw new ArgumentException($"{name} phải là số nguyên VNĐ không âm trong phạm vi decimal(18,0).");}
     private static string? Clean(string? v)=>string.IsNullOrWhiteSpace(v)?null:v.Trim();
-    private static SalaryPaymentDto Map(SalaryPayment s)=>new(){SalaryPaymentId=s.SalaryPaymentId,EmployeeId=s.EmployeeId,EmployeeCode=s.Employee?.EmployeeCode??string.Empty,EmployeeName=s.Employee?.FullName??string.Empty,PayMonth=s.PayMonth,PayYear=s.PayYear,EmploymentTypeSnapshot=s.EmploymentTypeSnapshot,WorkedHoursSnapshot=s.WorkedHoursSnapshot,HourlyRateSnapshot=s.HourlyRateSnapshot,BaseSalarySnapshot=s.BaseSalarySnapshot,AllowanceAmount=s.AllowanceAmount,DeductionAmount=s.DeductionAmount,NetSalary=s.NetSalary,Status=s.Status,PaidByUserId=s.PaidByUserId,PaidAt=s.PaidAt,Note=s.Note};
+    private static SalaryPaymentDto Map(SalaryPayment s)=>new(){SalaryPaymentId=s.SalaryPaymentId,EmployeeId=s.EmployeeId,EmployeeCode=s.Employee?.EmployeeCode??string.Empty,EmployeeName=s.Employee?.FullName??string.Empty,PayMonth=s.PayMonth,PayYear=s.PayYear,EmploymentTypeSnapshot=s.EmploymentTypeSnapshot,WorkedHoursSnapshot=s.WorkedHoursSnapshot,HourlyRateSnapshot=s.HourlyRateSnapshot,BaseSalarySnapshot=s.BaseSalarySnapshot,AllowanceAmount=s.AllowanceAmount,DeductionAmount=s.DeductionAmount,NetSalary=s.NetSalary,Status=s.Status,PaidByUserId=s.PaidByUserId,PaidAt=s.PaidAt,Note=s.Note,ConfirmationRevision=s.Status==SalaryPaymentStatus.Draft?CreateRevision(s):null};
+    private static string CreateRevision(SalaryPayment s)
+    {
+        static string Decimal(decimal? value)=>value?.ToString("G29",CultureInfo.InvariantCulture)??"";
+        var canonical=string.Join('\u001f',s.SalaryPaymentId,s.CreatedAt.ToUniversalTime().Ticks,s.UpdatedAt?.ToUniversalTime().Ticks??0,
+            (int)s.EmploymentTypeSnapshot,Decimal(s.WorkedHoursSnapshot),Decimal(s.HourlyRateSnapshot),Decimal(s.BaseSalarySnapshot),
+            Decimal(s.AllowanceAmount),Decimal(s.DeductionAmount),Decimal(s.NetSalary),s.Note??"");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+    }
+    private static bool RevisionMatches(SalaryPayment payment,string supplied)
+    {
+        if(string.IsNullOrWhiteSpace(supplied)||supplied.Length!=64)return false;
+        try{return CryptographicOperations.FixedTimeEquals(Convert.FromHexString(CreateRevision(payment)),Convert.FromHexString(supplied));}
+        catch(FormatException){return false;}
+    }
     private sealed record SalaryCalculation(EmploymentType Type,decimal? Hours,decimal? Rate,decimal Base,decimal Net);
 }

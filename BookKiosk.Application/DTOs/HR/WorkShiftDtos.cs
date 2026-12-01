@@ -79,6 +79,11 @@ public sealed class ActivePosEmployeeDto
     public string EmployeeName { get; set; } = string.Empty;
 }
 
+public sealed class PosAssignmentPolicyDto
+{
+    public bool StrictAssignmentRequired { get; set; }
+}
+
 public sealed class HrKioskLookupDto
 {
     public int KioskId { get; set; }
