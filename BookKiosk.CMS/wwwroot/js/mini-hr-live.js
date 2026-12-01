@@ -5,7 +5,11 @@
     const resource = root.dataset.miniHrPage;
     const admin = root.dataset.miniHrAdmin !== 'false';
     const get = id => document.getElementById(id);
-    const set = (id, value) => { get(id).value = value ?? ''; };
+    const set = (id, value) => {
+        const input = get(id);
+        input.value = value ?? '';
+        window.BookKioskDateTimePicker?.sync(input);
+    };
     const value = id => get(id).value.trim();
     const on = (id, handler) => get(id)?.addEventListener('click', event => {
         const button = event.currentTarget;
@@ -496,7 +500,11 @@
         get('assignment-active').checked = true;
         get('assignment-history-status').textContent = '';
         const locked = mode === 'read' || (!!item && item.status !== 1);
-        for (const id of ['shift-name', 'shift-date', 'shift-start', 'shift-end', 'shift-save']) get(id).disabled = locked;
+        for (const id of ['shift-name', 'shift-date', 'shift-start', 'shift-end', 'shift-save']) {
+            const input = get(id);
+            if (input?.dataset.datetimePickerType) window.BookKioskDateTimePicker?.setDisabled(input, locked);
+            else input.disabled = locked;
+        }
         for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-add', 'assignment-clear-hours'])
             get(id).disabled = !item || locked;
         get('shift-kiosk').disabled = true;
