@@ -81,14 +81,10 @@
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label" for="shift-kiosk">Kiosk phụ trách chính</label>
-                @if (live)
-                {
-                    <input id="shift-kiosk" class="form-control" type="number" min="1" placeholder="ID (tùy chọn)" />
-                }
-                else
-                {
-                    <select id="shift-kiosk" class="form-select"><option>Không phân công Kiosk</option></select>
-                }
+                <select id="shift-kiosk" class="form-select" aria-describedby="shift-kiosk-status" disabled>
+                    <option value="">Không phân công Kiosk</option>
+                </select>
+                <p id="shift-kiosk-status" class="form-text mb-0" role="status"></p>
             </div>
             <div class="col-12 col-md-3">
                 <label class="form-label" for="shift-hours">Giờ thực tế</label>

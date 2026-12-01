@@ -181,6 +181,7 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="{Binding Receipt.OrderCode, StringFormat='MÃ ĐƠN HÀNG: #{0}'}" FontSize="22" FontWeight="Bold" Foreground="#2c3e50"/>
                             <TextBlock Text="{Binding Receipt.PaymentMethod, StringFormat='Phương thức: {0}'}" FontSize="18" Foreground="#7f8c8d" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding Receipt.EmployeeDisplay}" ToolTip="Nhân viên phụ trách" TextWrapping="Wrap" Foreground="#7f8c8d"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <TextBlock Text="ĐÃ IN HÓA ĐƠN" FontSize="18" FontWeight="Bold" Foreground="#27ae60"

@@ -46,6 +46,9 @@ public partial class App : System.Windows.Application
                         client.BaseAddress = new Uri(configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7111/");
                         client.Timeout = TimeSpan.FromSeconds(30);
                         client.DefaultRequestHeaders.Add("X-Api-Key", configuration["ApiSettings:ApiKey"] ?? "kiosk-secret-key");
+                    }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.HttpClientHandler
+                    {
+                        AllowAutoRedirect = false
                     });
                 }
 

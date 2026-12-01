@@ -105,7 +105,7 @@ else if (Model.State == DetailsState.Found && order != null)
                 <div class="mt-1"><span class="text-muted">Hoàn thành:</span> @(order.CompletedAt.HasValue ? DateTimeHelper.FormatVietnamDateTime(order.CompletedAt.Value) : "--")</div>
             </div>
             <div class="col-sm-6">
-                <div><span class="text-muted">Thu ngân:</span> <strong>@(order.CashierName ?? "Thu ngân")</strong></div>
+                <div><span class="text-muted">Thu ngân:</span> <strong>@(string.IsNullOrWhiteSpace(order.EmployeeName) ? order.CashierName ?? "Thu ngân" : order.EmployeeName)@(!string.IsNullOrWhiteSpace(order.EmployeeCode) ? $" · {order.EmployeeCode}" : "")</strong></div>
                 <div class="mt-1"><span class="text-muted">Phương thức thanh toán:</span> <strong>@(order.PaymentMethod == PaymentMethod.QR ? "Chuyển khoản QR" : "Tiền mặt")</strong></div>
                 <div class="mt-1"><span class="text-muted">Khách hàng thành viên:</span> 
                     @if (!string.IsNullOrWhiteSpace(order.MemberName))

@@ -17,6 +17,7 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
     }
 
     private bool IsMock => configuration.GetValue<bool>("Cms:UseMockApi");
+    private static readonly string[] NoFilters = [];
 
     [HttpGet("/Employees")]
     [Authorize(Roles = "Admin")]
@@ -40,10 +41,11 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         {
             "employees" => ("/api/employees", new[] { "keyword", "employmentType", "isActive", "page", "pageSize" }),
             "shifts" => ("/api/work-shifts", new[] { "fromDate", "toDate", "status", "page", "pageSize" }),
+            "kiosks" => ("/api/hr/kiosks", NoFilters),
             "salary" => ("/api/salary-payments", new[] { "employeeId", "payMonth", "payYear", "status", "page", "pageSize" }),
             _ => ("", Array.Empty<string>())
         };
-        if (path.Length == 0 || (resource == "shifts" && id.HasValue)) return NotFound();
+        if (path.Length == 0 || (id.HasValue && resource is "shifts" or "kiosks")) return NotFound();
 
         if (!User.IsInRole("Admin"))
         {
