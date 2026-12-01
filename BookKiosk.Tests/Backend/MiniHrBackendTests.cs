@@ -189,6 +189,45 @@ public sealed class MiniHrBackendTests
         await action.Should().ThrowAsync<ArgumentException>();
     }
 
+    [Fact]
+    public async Task Full_replacement_preserves_inactive_history_while_updating_active_employee()
+    {
+        var historical = new EmployeeShiftAssignment
+        {
+            AssignmentId=10,EmployeeId=1,AssignedKioskId=2,WorkedHours=3m,IsActive=false,Note="history",
+            UpdatedAt=new DateTime(2026,11,1,0,0,0,DateTimeKind.Utc),Employee=Employee(1,EmploymentType.PartTime,hourlyRate:1m)
+        };
+        historical.Employee.IsActive=false;
+        var active = new EmployeeShiftAssignment { AssignmentId=11,EmployeeId=2,WorkedHours=2m,IsActive=true,Employee=Employee(2,EmploymentType.PartTime,hourlyRate:1m) };
+        var shift = new WorkShift { WorkShiftId=1,ShiftName="Ca",WorkDate=new(2026,12,1),StartTime=new(8,0),EndTime=new(12,0),Status=WorkShiftStatus.Open,Assignments=[historical,active] };
+        var repo = new Mock<IWorkShiftRepository>();
+        repo.Setup(r=>r.GetByIdAsync(1,true)).ReturnsAsync(shift);
+        repo.Setup(r=>r.GetByIdAsync(1,false)).ReturnsAsync(shift);
+        repo.Setup(r=>r.EmployeeExistsAndActiveAsync(2)).ReturnsAsync(true);
+
+        await ShiftService(repo).UpdateAssignmentsAsync(1,new UpdateShiftAssignmentsDto{Assignments=
+        [
+            new(){EmployeeId=1,AssignedKioskId=2,WorkedHours=3m,IsActive=false,Note="history"},
+            new(){EmployeeId=2,WorkedHours=4m,IsActive=true}
+        ]});
+
+        historical.UpdatedAt.Should().Be(new DateTime(2026,11,1,0,0,0,DateTimeKind.Utc));
+        historical.WorkedHours.Should().Be(3m);
+        active.WorkedHours.Should().Be(4m);
+        repo.Verify(r=>r.EmployeeExistsAndActiveAsync(1),Times.Never);
+    }
+
+    [Fact]
+    public async Task Full_replacement_rejects_mutation_of_inactive_history()
+    {
+        var historical=new EmployeeShiftAssignment{AssignmentId=10,EmployeeId=1,WorkedHours=3m,IsActive=false,Employee=Employee(1,EmploymentType.PartTime,hourlyRate:1m)};
+        historical.Employee.IsActive=false;
+        var shift=new WorkShift{WorkShiftId=1,ShiftName="Ca",WorkDate=new(2026,12,1),StartTime=new(8,0),EndTime=new(12,0),Status=WorkShiftStatus.Open,Assignments=[historical]};
+        var repo=new Mock<IWorkShiftRepository>();repo.Setup(r=>r.GetByIdAsync(1,true)).ReturnsAsync(shift);
+        var action=()=>ShiftService(repo).UpdateAssignmentsAsync(1,new UpdateShiftAssignmentsDto{Assignments=[new(){EmployeeId=1,WorkedHours=4m,IsActive=false}]});
+        await action.Should().ThrowAsync<ConflictException>().WithMessage("*lịch sử*");
+    }
+
     [Theory]
     [InlineData(int.MaxValue,100)]
     [InlineData(int.MaxValue,int.MaxValue)]
@@ -317,7 +356,8 @@ public sealed class MiniHrBackendTests
         users.Setup(r => r.GetByIdAsync(99)).ReturnsAsync(new User { UserId = 99, IsActive = true, Role = UserRole.Admin });
         var service = new SalaryPaymentService(repo.Object, users.Object, UnitOfWork().Object, TimeProvider.System);
 
-        Func<Task> action = () => service.PayAsync(9, 99);
+        var revision=(await service.GetByIdAsync(9,99,true)).ConfirmationRevision!;
+        Func<Task> action = () => service.PayAsync(9, 99, revision);
         await action.Should().ThrowAsync<ConflictException>();
     }
 
@@ -353,15 +393,47 @@ public sealed class MiniHrBackendTests
             EmploymentTypeSnapshot = EmploymentType.FullTime, BaseSalarySnapshot = 10_000_000m,
             NetSalary = 10_000_000m, Employee = employee
         };
-        repo.SetupSequence(r => r.GetByIdAsync(9, false)).ReturnsAsync(draft).ReturnsAsync(paid);
+        repo.SetupSequence(r => r.GetByIdAsync(9, false)).ReturnsAsync(draft).ReturnsAsync(draft).ReturnsAsync(paid);
         repo.Setup(r => r.GetEmployeeAsync(1)).ReturnsAsync(employee);
-        repo.Setup(r => r.TryPayAsync(9, EmploymentType.FullTime, 10_000_000m, null, null, 99, It.IsAny<DateTime>())).ReturnsAsync(true);
+        repo.Setup(r => r.TryPayAsync(draft, 99, It.IsAny<DateTime>())).ReturnsAsync(true);
         var users = new Mock<IUserRepository>();
         users.Setup(r => r.GetByIdAsync(99)).ReturnsAsync(new User { UserId = 99, IsActive = true, Role = UserRole.Admin });
 
-        var result = await new SalaryPaymentService(repo.Object, users.Object, UnitOfWork().Object, TimeProvider.System).PayAsync(9, 99);
+        var service = new SalaryPaymentService(repo.Object, users.Object, UnitOfWork().Object, TimeProvider.System);
+        var revision=(await service.GetByIdAsync(9,99,true)).ConfirmationRevision!;
+        var result = await service.PayAsync(9, 99, revision);
 
         result.Status.Should().Be(SalaryPaymentStatus.Paid);
+    }
+
+    [Fact]
+    public async Task Salary_pay_rejects_stale_revision_when_components_change_but_net_is_same()
+    {
+        var employee=Employee(1,EmploymentType.FullTime,baseSalary:10_000_000m);
+        var draft=new SalaryPayment{SalaryPaymentId=9,EmployeeId=1,Status=SalaryPaymentStatus.Draft,EmploymentTypeSnapshot=EmploymentType.FullTime,
+            BaseSalarySnapshot=10_000_000m,AllowanceAmount=100m,DeductionAmount=50m,NetSalary=10_000_050m,Employee=employee};
+        var repo=new Mock<ISalaryPaymentRepository>();repo.Setup(r=>r.GetByIdAsync(9,false)).ReturnsAsync(draft);repo.Setup(r=>r.GetEmployeeAsync(1)).ReturnsAsync(employee);
+        var users=new Mock<IUserRepository>();users.Setup(r=>r.GetByIdAsync(99)).ReturnsAsync(new User{UserId=99,IsActive=true,Role=UserRole.Admin});
+        var service=new SalaryPaymentService(repo.Object,users.Object,UnitOfWork().Object,TimeProvider.System);
+        var stale=(await service.GetByIdAsync(9,99,true)).ConfirmationRevision!;
+        draft.AllowanceAmount=200m;draft.DeductionAmount=150m;draft.UpdatedAt=DateTime.UtcNow;
+
+        var action=()=>service.PayAsync(9,99,stale);
+        await action.Should().ThrowAsync<ConflictException>().WithMessage("*thay đổi*");
+        repo.Verify(r=>r.TryPayAsync(It.IsAny<SalaryPayment>(),It.IsAny<int>(),It.IsAny<DateTime>()),Times.Never);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("NOT-A-REVISION")]
+    public async Task Salary_pay_rejects_missing_or_malformed_revision(string revision)
+    {
+        var employee=Employee(1,EmploymentType.FullTime,baseSalary:10_000_000m);
+        var draft=new SalaryPayment{SalaryPaymentId=9,EmployeeId=1,Status=SalaryPaymentStatus.Draft,EmploymentTypeSnapshot=EmploymentType.FullTime,BaseSalarySnapshot=10_000_000m,NetSalary=10_000_000m,Employee=employee};
+        var repo=new Mock<ISalaryPaymentRepository>();repo.Setup(r=>r.GetByIdAsync(9,false)).ReturnsAsync(draft);
+        var users=new Mock<IUserRepository>();users.Setup(r=>r.GetByIdAsync(99)).ReturnsAsync(new User{UserId=99,IsActive=true,Role=UserRole.Admin});
+        var action=()=>new SalaryPaymentService(repo.Object,users.Object,UnitOfWork().Object,TimeProvider.System).PayAsync(9,99,revision);
+        await action.Should().ThrowAsync<ConflictException>();
     }
 
     [Fact]
@@ -403,6 +475,17 @@ public sealed class MiniHrBackendTests
         var service = Responsibility(new Mock<IWorkShiftRepository>(), new Dictionary<string, string?>
         { ["HrIdentity:StrictPosAssignment"] = "true" });
         Func<Task> action = () => service.ResolvePosAsync(null);
+        await action.Should().ThrowAsync<ConflictException>();
+    }
+
+    [Fact]
+    public async Task Legacy_pos_mode_allows_missing_assignment_but_rejects_supplied_invalid_assignment()
+    {
+        var repo=new Mock<IWorkShiftRepository>();
+        var service=Responsibility(repo,new Dictionary<string,string?>{{"HrIdentity:StrictPosAssignment","false"}});
+        service.IsStrictPosAssignmentRequired().Should().BeFalse();
+        (await service.ResolvePosAsync(null)).Should().BeNull();
+        var action=()=>service.ResolvePosAsync(123);
         await action.Should().ThrowAsync<ConflictException>();
     }
 

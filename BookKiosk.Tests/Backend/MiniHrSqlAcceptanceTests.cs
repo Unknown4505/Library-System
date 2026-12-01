@@ -83,7 +83,8 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
             setup.AddRange(salary,shift); await setup.SaveChangesAsync(); salaryId=salary.SalaryPaymentId;shiftId=shift.WorkShiftId;
         }
 
-        var payResults = await Task.WhenAll(Capture(() => Salary(db.Context()).PayAsync(salaryId,adminId)), Capture(() => Salary(db.Context()).PayAsync(salaryId,adminId)));
+        var revision = await Revision(salaryId, adminId);
+        var payResults = await Task.WhenAll(Capture(() => Salary(db.Context()).PayAsync(salaryId,adminId,revision)), Capture(() => Salary(db.Context()).PayAsync(salaryId,adminId,revision)));
         Assert.Single(payResults, result => result.Success);
         Assert.Single(payResults, result => !result.Success);
 
@@ -146,7 +147,7 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
             await legacy.SaveChangesAsync();
         }
 
-        var paid = await Salary(db.Context()).PayAsync(draftId, adminId);
+        var paid = await Salary(db.Context()).PayAsync(draftId, adminId, await Revision(draftId, adminId));
         Assert.Equal(SalaryPaymentStatus.Paid, paid.Status);
         await Assert.ThrowsAsync<ConflictException>(() => Salary(db.Context()).CreateAsync(new CreateSalaryPaymentDto
         { EmployeeId = employeeId, PayMonth = 1, PayYear = 2027 }));
@@ -255,16 +256,25 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
             salaryId = draft.SalaryPaymentId;
         }
 
+        var staleRevision = await Revision(salaryId, adminId);
         var results = await Task.WhenAll(
-            Capture(() => Salary(db.Context()).PayAsync(salaryId, adminId)),
+            Capture(() => Salary(db.Context()).PayAsync(salaryId, adminId, staleRevision)),
             Capture(() => Salary(db.Context()).UpdateDraftAsync(salaryId, new UpdateSalaryPaymentDto { AllowanceAmount = 1m })));
 
         await using var check = db.Context();
         var final = await check.SalaryPayments.AsNoTracking().SingleAsync(s => s.SalaryPaymentId == salaryId);
-        Assert.Equal(SalaryPaymentStatus.Paid, final.Status);
-        Assert.Contains(final.NetSalary, new[] { 10_000_000m, 10_000_001m });
-        Assert.True(results[0].Success, results[0].Error?.ToString());
-        if (results[1].Success) Assert.Equal(10_000_001m, final.NetSalary);
+        if (results[1].Success)
+        {
+            Assert.Equal(SalaryPaymentStatus.Draft, final.Status);
+            Assert.Equal(10_000_001m, final.NetSalary);
+            Assert.False(results[0].Success);
+        }
+        else
+        {
+            Assert.True(results[0].Success, results[0].Error?.ToString());
+            Assert.Equal(SalaryPaymentStatus.Paid, final.Status);
+            Assert.Equal(10_000_000m, final.NetSalary);
+        }
     }
 
     [SqlQaFact]
@@ -326,8 +336,9 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
             setup.SalaryPayments.Add(draft); await setup.SaveChangesAsync(); salaryId = draft.SalaryPaymentId;
         }
 
+        var revision = await Revision(salaryId, adminId);
         var race = await Task.WhenAll(
-            Capture(() => Salary(db.Context()).PayAsync(salaryId, adminId)),
+            Capture(() => Salary(db.Context()).PayAsync(salaryId, adminId, revision)),
             Capture(() => Shift(db.Context()).UpdateAssignmentsAsync(openShiftId, new UpdateShiftAssignmentsDto())));
 
         if (!race[1].Success)
@@ -335,7 +346,7 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
         await using (var state = db.Context())
             Assert.False((await state.EmployeeShiftAssignments.AsNoTracking().SingleAsync(a => a.AssignmentId == openAssignmentId)).IsActive);
         if (!race[0].Success)
-            await Salary(db.Context()).PayAsync(salaryId, adminId);
+            await Salary(db.Context()).PayAsync(salaryId, adminId, await Revision(salaryId, adminId));
         await using var check = db.Context();
         Assert.Equal(SalaryPaymentStatus.Paid, (await check.SalaryPayments.AsNoTracking().SingleAsync(s => s.SalaryPaymentId == salaryId)).Status);
     }
@@ -383,6 +394,50 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
         }
     }
 
+    [SqlQaFact]
+    public async Task Full_replacement_preserves_inactive_employee_history_and_updates_other_assignment()
+    {
+        int shiftId, historicalId, activeEmployeeId;
+        DateTime? historicalUpdatedAt;
+        await using(var setup=db.Context())
+        {
+            var inactive=Employee("HR-SQL-HISTORY-A",null);inactive.IsActive=false;
+            var active=Employee("HR-SQL-HISTORY-B",null);
+            var shift=new WorkShift{ShiftName="History replacement",WorkDate=new(2026,12,3),StartTime=new(8,0),EndTime=new(12,0),Status=WorkShiftStatus.Open};
+            var history=new EmployeeShiftAssignment{Employee=inactive,WorkedHours=2m,IsActive=false,Note="locked"};
+            shift.Assignments.Add(history);shift.Assignments.Add(new EmployeeShiftAssignment{Employee=active,WorkedHours=1m,IsActive=true});
+            setup.WorkShifts.Add(shift);await setup.SaveChangesAsync();
+            shiftId=shift.WorkShiftId;historicalId=history.AssignmentId;historicalUpdatedAt=history.UpdatedAt;activeEmployeeId=active.EmployeeId;
+        }
+
+        await Shift(db.Context()).UpdateAssignmentsAsync(shiftId,new UpdateShiftAssignmentsDto{Assignments=
+        [new(){EmployeeId=(await Assignment(historicalId)).EmployeeId,WorkedHours=2m,IsActive=false,Note="locked"},
+         new(){EmployeeId=activeEmployeeId,WorkedHours=3m,IsActive=true}]});
+
+        await using var check=db.Context();
+        var rows=await check.EmployeeShiftAssignments.AsNoTracking().Where(a=>a.WorkShiftId==shiftId).OrderBy(a=>a.AssignmentId).ToListAsync();
+        Assert.Single(rows,a=>a.AssignmentId==historicalId&&a.WorkedHours==2m&&!a.IsActive&&a.Note=="locked"&&a.UpdatedAt==historicalUpdatedAt);
+        Assert.Single(rows,a=>a.EmployeeId==activeEmployeeId&&a.WorkedHours==3m&&a.IsActive);
+    }
+
+    [SqlQaFact]
+    public async Task Stale_salary_revision_rejects_same_net_with_different_components()
+    {
+        int adminId,salaryId;
+        await using(var setup=db.Context())
+        {
+            var admin=User("hr_revision_admin",UserRole.Admin);var employee=Employee("HR-SQL-REV",null);setup.AddRange(admin,employee);await setup.SaveChangesAsync();
+            var draft=new SalaryPayment{EmployeeId=employee.EmployeeId,PayMonth=8,PayYear=2026,EmploymentTypeSnapshot=EmploymentType.FullTime,
+                BaseSalarySnapshot=10_000_000m,AllowanceAmount=100m,DeductionAmount=50m,NetSalary=10_000_050m,Status=SalaryPaymentStatus.Draft};
+            setup.SalaryPayments.Add(draft);await setup.SaveChangesAsync();adminId=admin.UserId;salaryId=draft.SalaryPaymentId;
+        }
+        var stale=await Revision(salaryId,adminId);
+        await Salary(db.Context()).UpdateDraftAsync(salaryId,new UpdateSalaryPaymentDto{AllowanceAmount=200m,DeductionAmount=150m});
+        await Assert.ThrowsAsync<ConflictException>(()=>Salary(db.Context()).PayAsync(salaryId,adminId,stale));
+        await using var check=db.Context();var row=await check.SalaryPayments.AsNoTracking().SingleAsync(s=>s.SalaryPaymentId==salaryId);
+        Assert.Equal(SalaryPaymentStatus.Draft,row.Status);Assert.Null(row.PaidAt);Assert.Null(row.PaidByUserId);Assert.Equal(10_000_050m,row.NetSalary);
+    }
+
     private async Task<IHost> Host()
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(KeyText));
@@ -400,6 +455,16 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
     }
 
     private static SalaryPaymentService Salary(BookKiosk.Infrastructure.Data.ApplicationDbContext context)=>new(new SalaryPaymentRepository(context),new UserRepository(context),new UnitOfWork(context),TimeProvider.System);
+    private async Task<string> Revision(int salaryId,int adminId)
+    {
+        await using var context=db.Context();
+        return (await Salary(context).GetByIdAsync(salaryId,adminId,true)).ConfirmationRevision!;
+    }
+    private async Task<EmployeeShiftAssignment> Assignment(int assignmentId)
+    {
+        await using var context=db.Context();
+        return await context.EmployeeShiftAssignments.AsNoTracking().SingleAsync(a=>a.AssignmentId==assignmentId);
+    }
     private static WorkShiftService Shift(BookKiosk.Infrastructure.Data.ApplicationDbContext context)=>new(new WorkShiftRepository(context),new UserRepository(context),new UnitOfWork(context),TimeProvider.System);
     private static BookKiosk.Application.Services.EmployeeService EmployeeService(BookKiosk.Infrastructure.Data.ApplicationDbContext context)=>new(new EmployeeRepository(context),new UnitOfWork(context));
     private static OrderService Order(BookKiosk.Infrastructure.Data.ApplicationDbContext context)
