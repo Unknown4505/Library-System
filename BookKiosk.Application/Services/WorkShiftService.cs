@@ -15,6 +15,7 @@ public interface IWorkShiftService
     Task<WorkShiftDto> UpdateAssignmentsAsync(int id, UpdateShiftAssignmentsDto dto);
     Task<WorkShiftDto> FinalizeAsync(int id, int actorUserId);
     Task<IReadOnlyList<ActivePosShiftDto>> GetActivePosShiftsAsync();
+    Task<IReadOnlyList<HrKioskLookupDto>> GetKioskLookupAsync();
 }
 
 public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepository users, IUnitOfWork unitOfWork, TimeProvider timeProvider) : IWorkShiftService
@@ -23,7 +24,7 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
     {
         if (filter.Status.HasValue && !Enum.IsDefined(filter.Status.Value)) throw new ArgumentException("Trạng thái ca không hợp lệ.");
         if (filter.FromDate > filter.ToDate) throw new ArgumentException("Khoảng ngày không hợp lệ.");
-        var page=Math.Max(1,filter.Page);var size=Math.Clamp(filter.PageSize,1,100);
+        var(page,size)=PaginationGuard.Normalize(filter.Page,filter.PageSize);
         var (items,count)=await repository.GetPagedAsync(page,size,filter.FromDate,filter.ToDate,filter.Status);
         return new(){Items=items.Select(Map).ToList(),TotalCount=count,Page=page,PageSize=size};
     }
@@ -43,19 +44,27 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
         {
             var shift=await repository.GetByIdAsync(id)??throw new KeyNotFoundException("Không tìm thấy ca làm.");
             if(shift.Status!=WorkShiftStatus.Open)throw new ConflictException("Chỉ ca Open mới được sửa.");
-            foreach(var assignment in shift.Assignments)
+            var scheduleChanged=shift.WorkDate!=dto.WorkDate||shift.StartTime!=dto.StartTime||shift.EndTime!=dto.EndTime;
+            var duration=HrTimePolicy.DurationHours(dto.WorkDate,dto.StartTime,dto.EndTime);
+            foreach(var assignment in shift.Assignments.Where(a=>a.IsActive))
             {
-                if(await repository.AssignmentHasOrdersAsync(assignment.AssignmentId))throw new ConflictException("Ca đã phát sinh đơn hàng nên không được sửa thời gian hoặc danh tính ca.");
-                if(await repository.PeriodHasPaidSalaryAsync(assignment.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Ca thuộc kỳ lương đã Paid nên không được sửa.");
+                ValidateWorkedHours(assignment.WorkedHours,duration,assignment.EmployeeId,false);
+                if(await repository.HasOverlappingAssignmentAsync(assignment.EmployeeId,dto.WorkDate,dto.StartTime,dto.EndTime,id))throw new ConflictException($"Nhân viên {assignment.EmployeeId} sẽ bị trùng ca sau khi cập nhật thời gian.");
+                if(assignment.AssignedKioskId.HasValue&&await repository.HasOverlappingKioskAssignmentAsync(assignment.AssignedKioskId.Value,dto.WorkDate,dto.StartTime,dto.EndTime,id))throw new ConflictException($"Kiosk {assignment.AssignedKioskId} sẽ có nhiều người phụ trách trong thời gian trùng nhau.");
+                if(!scheduleChanged)continue;
+                if(await repository.AssignmentHasOrdersAsync(assignment.AssignmentId))throw new ConflictException("Ca đã phát sinh đơn hàng nên không được đổi ngày hoặc thời gian.");
+                if(await repository.PeriodHasPaidSalaryAsync(assignment.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Ca thuộc kỳ lương đã Paid nên không được đổi ngày hoặc thời gian.");
+                if(await repository.PeriodHasPaidSalaryAsync(assignment.EmployeeId,dto.WorkDate.Month,dto.WorkDate.Year))throw new ConflictException("Không được chuyển ca vào kỳ lương đã Paid của nhân viên.");
             }
             shift.ShiftName=dto.ShiftName;shift.WorkDate=dto.WorkDate;shift.StartTime=dto.StartTime;shift.EndTime=dto.EndTime;shift.UpdatedAt=DateTime.UtcNow;
-            await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();return Map(shift);
+            await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();return Map((await repository.GetByIdAsync(id,false))!);
         }catch{await unitOfWork.RollbackAsync();throw;}
     }
 
     public async Task<WorkShiftDto> UpdateAssignmentsAsync(int id, UpdateShiftAssignmentsDto dto)
     {
         if(dto.Assignments==null)throw new ArgumentException("Danh sách phân công là bắt buộc.");
+        if(dto.Assignments.Any(item=>item is null))throw new ArgumentException("Danh sách phân công chứa phần tử null không hợp lệ.");
         if(dto.Assignments.Select(a=>a.EmployeeId).Distinct().Count()!=dto.Assignments.Count)throw new ArgumentException("Một nhân viên không được lặp trong cùng ca.");
         if(dto.Assignments.Where(a=>a.IsActive&&a.AssignedKioskId.HasValue).Select(a=>a.AssignedKioskId).Distinct().Count()!=dto.Assignments.Count(a=>a.IsActive&&a.AssignedKioskId.HasValue))throw new ConflictException("Một Kiosk chỉ có một người phụ trách chính trong cùng ca.");
         await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
@@ -77,16 +86,19 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
             {
                 if(!requested.TryGetValue(existing.EmployeeId,out var item))
                 {
-                    if(await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được xóa phân công thuộc kỳ lương đã Paid.");
+                    if(existing.IsActive&&await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được xóa phân công thuộc kỳ lương đã Paid.");
                     existing.IsActive=false;existing.UpdatedAt=DateTime.UtcNow;continue;
                 }
                 if(existing.AssignedKioskId!=item.AssignedKioskId&&await repository.AssignmentHasOrdersAsync(existing.AssignmentId))throw new ConflictException("Không được đổi Kiosk của phân công đã phát sinh Order.");
-                if(existing.WorkedHours!=item.WorkedHours&&await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Giờ làm thuộc kỳ lương Paid không được sửa.");
+                if((existing.WorkedHours!=item.WorkedHours||existing.IsActive!=item.IsActive)&&await repository.PeriodHasPaidSalaryAsync(existing.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Giờ làm hoặc trạng thái phân công thuộc kỳ lương Paid không được sửa.");
                 Apply(existing,item);
             }
             foreach(var item in dto.Assignments.Where(i=>shift.Assignments.All(a=>a.EmployeeId!=i.EmployeeId)))
+            {
+                if(item.IsActive&&await repository.PeriodHasPaidSalaryAsync(item.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được thêm phân công active vào kỳ lương đã Paid.");
                 shift.Assignments.Add(new EmployeeShiftAssignment{EmployeeId=item.EmployeeId,AssignedKioskId=item.AssignedKioskId,WorkedHours=item.WorkedHours,IsActive=item.IsActive,Note=Clean(item.Note)});
-            await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();return Map(shift);
+            }
+            await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();return Map((await repository.GetByIdAsync(id,false))!);
         }
         catch(Exception ex)when(UserService.IsUniqueConstraintViolation(ex)){await unitOfWork.RollbackAsync();throw new ConflictException("Phân công nhân viên hoặc Kiosk bị trùng.");}
         catch{await unitOfWork.RollbackAsync();throw;}
@@ -102,6 +114,14 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
             if(shift.Status!=WorkShiftStatus.Open)throw new ConflictException("Ca không còn ở trạng thái Open.");
             var active=shift.Assignments.Where(a=>a.IsActive).ToList();
             if(active.Count==0||active.Any(a=>!a.WorkedHours.HasValue))throw new ConflictException("Mọi phân công active phải có giờ làm trước khi chốt ca.");
+            var duration=HrTimePolicy.DurationHours(shift.WorkDate,shift.StartTime,shift.EndTime);
+            foreach(var assignment in active)
+            {
+                ValidateWorkedHours(assignment.WorkedHours,duration,assignment.EmployeeId,true);
+                if(await repository.PeriodHasPaidSalaryAsync(assignment.EmployeeId,shift.WorkDate.Month,shift.WorkDate.Year))throw new ConflictException("Không được chốt thêm giờ công vào kỳ lương đã Paid.");
+                if(await repository.HasOverlappingAssignmentAsync(assignment.EmployeeId,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Nhân viên {assignment.EmployeeId} đang có ca trùng thời gian.");
+                if(assignment.AssignedKioskId.HasValue&&await repository.HasOverlappingKioskAssignmentAsync(assignment.AssignedKioskId.Value,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Kiosk {assignment.AssignedKioskId} đang có phân công trùng thời gian.");
+            }
             if(!await repository.TryFinalizeAsync(id,actorUserId,timeProvider.GetUtcNow().UtcDateTime))throw new ConflictException("Ca đã được chốt hoặc thay đổi bởi request khác.");
             await unitOfWork.CommitAsync();return Map((await repository.GetByIdAsync(id,false))!);
         }catch{await unitOfWork.RollbackAsync();throw;}
@@ -114,7 +134,11 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
             Employees=s.Assignments.Where(a=>a.IsActive&&a.Employee.IsActive).OrderBy(a=>a.Employee.EmployeeCode).Select(a=>new ActivePosEmployeeDto{AssignmentId=a.AssignmentId,EmployeeCode=a.Employee.EmployeeCode,EmployeeName=a.Employee.FullName}).ToList()}).Where(s=>s.Employees.Count>0).ToList();
     }
 
+    public async Task<IReadOnlyList<HrKioskLookupDto>> GetKioskLookupAsync() =>
+        (await repository.GetKioskLookupAsync()).Select(k=>new HrKioskLookupDto{KioskId=k.KioskId,KioskName=k.KioskName,Status=k.Status,AreaName=k.Area?.Name}).ToList();
+
     private async Task EnsureActiveAdmin(int id){var user=await users.GetByIdAsync(id);if(user is null||!user.IsActive||user.Role!=UserRole.Admin)throw new UnauthorizedAccessException("Tài khoản Admin không còn hợp lệ.");}
+    private static void ValidateWorkedHours(decimal? hours,decimal duration,int employeeId,bool required){if(required&&!hours.HasValue)throw new ConflictException($"Nhân viên {employeeId} chưa có giờ làm thực tế.");if(hours is <0||hours>duration||(hours.HasValue&&decimal.Round(hours.Value,2)!=hours.Value))throw new ArgumentException($"Giờ làm của nhân viên {employeeId} phải từ 0 đến {duration:0.##} và tối đa hai số lẻ.");}
     private static void NormalizeValidate(CreateWorkShiftDto dto){dto.ShiftName=(dto.ShiftName??string.Empty).Trim();if(dto.ShiftName.Length is <1 or >100)throw new ArgumentException("Tên ca bắt buộc và tối đa 100 ký tự.");if(dto.StartTime==dto.EndTime)throw new ArgumentException("StartTime và EndTime không được bằng nhau; ca 24 giờ chưa được phê duyệt.");}
     private static void Apply(EmployeeShiftAssignment a,UpdateShiftAssignmentItemDto i){a.AssignedKioskId=i.AssignedKioskId;a.WorkedHours=i.WorkedHours;a.IsActive=i.IsActive;a.Note=Clean(i.Note);a.UpdatedAt=DateTime.UtcNow;}
     private static string? Clean(string? v)=>string.IsNullOrWhiteSpace(v)?null:v.Trim();

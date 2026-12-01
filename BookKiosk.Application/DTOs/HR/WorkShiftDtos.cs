@@ -78,3 +78,11 @@ public sealed class ActivePosEmployeeDto
     public string EmployeeCode { get; set; } = string.Empty;
     public string EmployeeName { get; set; } = string.Empty;
 }
+
+public sealed class HrKioskLookupDto
+{
+    public int KioskId { get; set; }
+    public string KioskName { get; set; } = string.Empty;
+    public KioskStatus Status { get; set; }
+    public string? AreaName { get; set; }
+}

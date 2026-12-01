@@ -1,6 +1,6 @@
 # API Reference & Contracts — BookKiosk
 
-> **Mini HR API — IMPLEMENTED IN BRANCH (2026-11-30):** Employee/Shift/Salary API, POS/Kiosk responsibility resolver và employee receipt snapshots đã được Leader triển khai trên `feat/leader-mini-hr-backend`. Chưa MERGED; SQL runtime/full E2E chưa xác minh; CMS/WPF **FE PENDING**. [Contract](13-mini-hr-shift-salary-pos-kiosk-design.md) · [FE handoff](14-mini-hr-frontend-handoff.md).
+> **Mini HR API — IMPLEMENTED IN PR #118 (remediation 2026-12-01):** Employee/Shift/Salary API, POS/Kiosk responsibility resolver, safe HR Kiosk lookup và employee receipt snapshots đã có independent targeted 27/27 + SQL disposable 9/9 evidence. Chưa MERGED; CMS/WPF full E2E vẫn **FE PENDING**. [Contract](13-mini-hr-shift-salary-pos-kiosk-design.md) · [FE handoff](14-mini-hr-frontend-handoff.md).
 
 <!-- AI_REVIEW_INSTRUCTION
 Nếu bạn là AI agent đọc file này:
@@ -469,6 +469,7 @@ Trạng thái phải tách riêng giữa authentication hiện hữu và các AP
 - **CMS dependency [#91](https://github.com/Unknown4505/Library-System/issues/91), owner `@lehuukhang`, P0 — IMPLEMENTED / MERGED VIA PR #100:** baseline `9bfe52d` từng dùng mock/empty-state và mô tả sai rằng `/api/users` chưa tồn tại. PR #100 exact HEAD `22915901264a0fdb0c4b1dfe588621ef530bd3ce` đã merge vào `main` qua `322a9f5eeec2532211b928389b6519d8197acb1b`; targeted QA xác nhận validation mật khẩu/form, role badges, phân biệt empty/unavailable và API binding trong phạm vi thay đổi (**28/28 PASS**). Backend/SQL integration smoke và full CMS E2E chưa chạy, nên không suy rộng targeted QA thành E2E PASS hoặc tự động đóng Issue #91. Backend #66 giữ nguyên **MERGED/CLOSED**.
 - `/api/employees`: Admin-only CRUD/status, filter/paging; không hard-delete và không tự tạo User.
 - `/api/work-shifts`: Admin quản lý ca/phân công/finalize; `/api/pos/active-shifts` cho Admin/Staff.
+- `GET /api/hr/kiosks`: Admin-only lookup cho phân công, chỉ trả ID/tên/status/khu vực; không trả device secret hoặc biến thành CMS monitoring.
 - `/api/salary-payments`: Admin quản lý Draft/Paid; Manager/Staff chỉ đọc own Paid qua JWT→Employee.
 - POS checkout nhận `assignmentId`; Kiosk checkout nhận `kioskId` và header `X-KIOSK-SECRET`. Hai gate `HrIdentity:StrictPosAssignment` và `HrIdentity:StrictKioskIdentity` mặc định `false` để rollout tương thích. Khi client chủ động gửi KioskId thì credential đúng vẫn bắt buộc.
 - `ReceiptDto`, `PosReceiptDto`, `OrderDetailDto` và order list trả `employeeCode`/`employeeName` nullable từ Order snapshot; legacy Order không bị backfill.
@@ -480,6 +481,7 @@ Trạng thái phải tách riêng giữa authentication hiện hữu và các AP
 - Các khoản tiền không âm; Backend tính và kiểm `NetSalary = BaseSalarySnapshot + AllowanceAmount - DeductionAmount`, kết quả không âm.
 - Phải xác định `BaseSalarySnapshot` hợp lệ. Nếu `CurrentBaseSalary` null thì trả validation error hoặc áp dụng quy tắc riêng đã được Leader duyệt; không ngầm đổi thành 0.
 - Draft phải có `Status=Draft`, `PaidByUserId=null`, `PaidAt=null`.
+- Employee inactive không được tạo Draft mới. Theo `HR-QA-04` đã duyệt ngày 2026-12-01, PATCH inactive trả `409` nếu còn assignment active thuộc ca Open hoặc Salary Draft; Draft hợp lệ đã tồn tại trong dữ liệu lịch sử vẫn được update/Pay để hoàn tất quyết toán, không tự sinh lương mới.
 
 **Contract xác nhận Paid — IMPLEMENTED IN BRANCH:**
 
@@ -495,7 +497,7 @@ Trạng thái phải tách riêng giữa authentication hiện hữu và các AP
 - Manager/Staff không có Employee liên kết thì deny. Backend lấy identity từ JWT và enforce row ownership; không tin EmployeeId/UserId do client gửi và không cho đổi ID trong URL để đọc lương người khác.
 - Manager không được xác nhận Paid. Quyền xác nhận Paid chỉ thuộc Admin dù Manager có quyền quản lý vận hành.
 
-**DB ENFORCED hiện tại:** unique kỳ lương, tháng 1..12, tiền không âm, status 1/2 và FK/RESTRICT. Backend branch enforce PayYear 2000..2100, công thức `NetSalary`, actor/time theo status, stale Draft, atomic Pay và JWT row authorization. Leader giữ migration hiện tại, không thêm SQL CHECK. Validation trùng `EmployeeCode`, trùng kỳ lương hoặc input sai trả `409`/`400`; không trả password hash hoặc lương người khác. Đây là ledger ghi nhận trả lương, không phải API chuyển tiền ngân hàng. Trạng thái: **IMPLEMENTED IN BRANCH / TARGETED DEVELOPER QA 12/12 / SQL RUNTIME NOT VERIFIED / FE PENDING**.
+**DB ENFORCED hiện tại:** unique kỳ lương, tháng 1..12, tiền không âm, status 1/2 và FK/RESTRICT. Backend branch enforce PayYear 2000..2100, công thức `NetSalary`, actor/time theo status, stale Draft, atomic Pay và current-DB-role/JWT row authorization. Leader giữ migration hiện tại, không thêm SQL CHECK. Validation trùng `EmployeeCode`, trùng kỳ lương hoặc input sai trả `409`/`400`; không trả password hash hoặc lương người khác. Đây là ledger ghi nhận trả lương, không phải API chuyển tiền ngân hàng. Trạng thái: **IMPLEMENTED IN PR #118 / TARGETED 27/27 / SQL DISPOSABLE 9/9 / FE PENDING**.
 
 ### 3.9 Kiosk Idle Advertising API — Approved Contract V1
 

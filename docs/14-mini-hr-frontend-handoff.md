@@ -6,7 +6,7 @@
 
 **Owner:** Backend `@Unknown4505`; Frontend `@lehuukhang`
 
-**Status:** Backend **IMPLEMENTED IN BRANCH**; targeted Developer QA 12/12 PASS; SQL runtime NOT VERIFIED; toàn bộ CMS/WPF **FE PENDING**.
+**Status:** Backend **IMPLEMENTED IN PR #118**; independent targeted 27/27 và SQL disposable 9/9 PASS ngày 2026-12-01; toàn bộ CMS/WPF vẫn **FE PENDING**.
 
 ## 1. Response và lỗi chung
 
@@ -24,6 +24,7 @@ Tất cả endpoint dùng `ApiResponseDto<T>`. HTTP: `400` input sai; `401` thi�
 | PUT | `/api/work-shifts/{id}/assignments` | Admin | Full replacement atomic của danh sách phân công |
 | POST | `/api/work-shifts/{id}/finalize` | Admin | Actor từ JWT; mọi assignment active phải có `workedHours` |
 | GET | `/api/pos/active-shifts` | Admin, Staff | Chỉ ca/assignment/Employee đang hợp lệ; không fallback toàn bộ Employees |
+| GET | `/api/hr/kiosks` | Admin | Nguồn lookup an toàn khi phân công; chỉ `kioskId`, `kioskName`, `status`, `areaName` |
 | GET/POST | `/api/salary-payments` | Admin | Filter hoặc tạo Draft do server tính |
 | GET/PUT | `/api/salary-payments/{id}` | Admin; GET own Paid cho Manager/Staff | PUT chỉ Draft |
 | POST | `/api/salary-payments/{id}/pay` | Admin | Atomic Draft→Paid; stale/concurrent trả 409 |
@@ -52,6 +53,8 @@ Tất cả endpoint dùng `ApiResponseDto<T>`. HTTP: `400` input sai; `401` thi�
 
 `EmployeeCode` trim + uppercase, unique; FullTime dùng `currentBaseSalary`, PartTime dùng `hourlyRate`; tiền VNĐ là số nguyên không âm. `UserId` tùy chọn, phải tồn tại và chỉ map một Employee.
 
+Khi PATCH status sang inactive, Backend trả `409` nếu Employee còn assignment active trong ca Open hoặc Salary Draft chưa thanh toán. FE phải hướng Admin chốt/gỡ ca và Pay Draft trước; không tự bỏ qua cảnh báo. Employee inactive không xuất hiện trong nguồn chọn ca/checkout và không được tạo Salary Draft mới. Draft hợp lệ đã tồn tại do dữ liệu lịch sử vẫn có thể update/Pay; không tạo module quyết toán riêng.
+
 ### Ca và phân công
 
 ```json
@@ -73,6 +76,8 @@ Tất cả endpoint dùng `ApiResponseDto<T>`. HTTP: `400` input sai; `401` thi�
 ```
 
 Danh sách assignment PUT là full replacement. `workedHours=null` nghĩa chưa nhập, khác `0`. FE không cho finalize khi còn null. Ca qua đêm dùng ngày bắt đầu; interval `[start,end)`. `startTime == endTime` bị từ chối vì policy ca 24 giờ chưa duyệt.
+
+Response sau PUT assignment được Backend reload và trả đủ `employeeCode`/`employeeName`. Dropdown Kiosk phải dùng `/api/hr/kiosks`, không dùng endpoint monitoring hoặc nhúng danh sách tĩnh.
 
 ### Salary
 

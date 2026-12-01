@@ -22,7 +22,7 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
     public async Task<PaginatedResultDto<SalaryPaymentDto>> GetAsync(SalaryPaymentFilterDto filter)
     {
         ValidatePeriod(filter.PayMonth,filter.PayYear);if(filter.Status.HasValue&&!Enum.IsDefined(filter.Status.Value))throw new ArgumentException("Trạng thái lương không hợp lệ.");
-        var page=Math.Max(1,filter.Page);var size=Math.Clamp(filter.PageSize,1,100);var(items,count)=await repository.GetPagedAsync(page,size,filter.EmployeeId,filter.PayMonth,filter.PayYear,filter.Status);
+        var(page,size)=PaginationGuard.Normalize(filter.Page,filter.PageSize);var(items,count)=await repository.GetPagedAsync(page,size,filter.EmployeeId,filter.PayMonth,filter.PayYear,filter.Status);
         return new(){Items=items.Select(Map).ToList(),TotalCount=count,Page=page,PageSize=size};
     }
 
@@ -49,7 +49,7 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
-            var calculation=await Calculate(dto.EmployeeId,dto.PayMonth,dto.PayYear,dto.AllowanceAmount,dto.DeductionAmount);
+            var calculation=await Calculate(dto.EmployeeId,dto.PayMonth,dto.PayYear,dto.AllowanceAmount,dto.DeductionAmount,false);
             var payment=new SalaryPayment{EmployeeId=dto.EmployeeId,PayMonth=dto.PayMonth,PayYear=dto.PayYear,EmploymentTypeSnapshot=calculation.Type,WorkedHoursSnapshot=calculation.Hours,HourlyRateSnapshot=calculation.Rate,BaseSalarySnapshot=calculation.Base,AllowanceAmount=dto.AllowanceAmount,DeductionAmount=dto.DeductionAmount,NetSalary=calculation.Net,Status=SalaryPaymentStatus.Draft,Note=Clean(dto.Note)};
             await repository.AddAsync(payment);await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();
             return Map((await repository.GetByIdAsync(payment.SalaryPaymentId,false))!);
@@ -66,7 +66,7 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         {
             var payment=await repository.GetByIdAsync(id)??throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
             if(payment.Status!=SalaryPaymentStatus.Draft)throw new ConflictException("Phiếu Paid không được sửa.");
-            var calculation=await Calculate(payment.EmployeeId,payment.PayMonth,payment.PayYear,dto.AllowanceAmount,dto.DeductionAmount);
+            var calculation=await Calculate(payment.EmployeeId,payment.PayMonth,payment.PayYear,dto.AllowanceAmount,dto.DeductionAmount,true);
             payment.EmploymentTypeSnapshot=calculation.Type;payment.WorkedHoursSnapshot=calculation.Hours;payment.HourlyRateSnapshot=calculation.Rate;payment.BaseSalarySnapshot=calculation.Base;payment.AllowanceAmount=dto.AllowanceAmount;payment.DeductionAmount=dto.DeductionAmount;payment.NetSalary=calculation.Net;payment.Note=Clean(dto.Note);payment.PaidByUserId=null;payment.PaidAt=null;payment.UpdatedAt=DateTime.UtcNow;
             await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();return Map(payment);
         }catch{await unitOfWork.RollbackAsync();throw;}
@@ -80,7 +80,7 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         {
             var payment=await repository.GetByIdAsync(id,false)??throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
             if(payment.Status!=SalaryPaymentStatus.Draft)throw new ConflictException("Phiếu lương đã Paid hoặc không còn ở trạng thái Draft.");
-            var current=await Calculate(payment.EmployeeId,payment.PayMonth,payment.PayYear,payment.AllowanceAmount,payment.DeductionAmount);
+            var current=await Calculate(payment.EmployeeId,payment.PayMonth,payment.PayYear,payment.AllowanceAmount,payment.DeductionAmount,true);
             if(current.Type!=payment.EmploymentTypeSnapshot||current.Hours!=payment.WorkedHoursSnapshot||current.Rate!=payment.HourlyRateSnapshot||current.Base!=payment.BaseSalarySnapshot||current.Net!=payment.NetSalary)
                 throw new ConflictException("Nguồn lương đã thay đổi. Hãy cập nhật Draft và rà soát trước khi xác nhận Paid.");
             if(!await repository.TryPayAsync(id,payment.EmploymentTypeSnapshot,payment.BaseSalarySnapshot,payment.WorkedHoursSnapshot,payment.HourlyRateSnapshot,actorUserId,timeProvider.GetUtcNow().UtcDateTime))throw new ConflictException("Phiếu lương đã được xử lý bởi request khác.");
@@ -88,10 +88,10 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         }catch{await unitOfWork.RollbackAsync();throw;}
     }
 
-    private async Task<SalaryCalculation> Calculate(int employeeId,int month,int year,decimal allowance,decimal deduction)
+    private async Task<SalaryCalculation> Calculate(int employeeId,int month,int year,decimal allowance,decimal deduction,bool allowInactiveExistingDraft)
     {
         var employee=await repository.GetEmployeeAsync(employeeId)??throw new KeyNotFoundException("Không tìm thấy nhân viên.");
-        if(!employee.IsActive)throw new ConflictException("Nhân viên inactive không thể tạo hoặc trả phiếu lương mới.");
+        if(!employee.IsActive&&!allowInactiveExistingDraft)throw new ConflictException("Nhân viên inactive không thể phát sinh phiếu lương mới.");
         decimal baseAmount;decimal? hours=null;decimal? rate=null;
         if(employee.EmploymentType==EmploymentType.FullTime)
         {

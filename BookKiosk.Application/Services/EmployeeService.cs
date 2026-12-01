@@ -21,7 +21,7 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
     public async Task<PaginatedResultDto<EmployeeDto>> GetAsync(EmployeeFilterDto filter)
     {
         if (filter.EmploymentType.HasValue && !Enum.IsDefined(filter.EmploymentType.Value)) throw new ArgumentException("Loại nhân viên không hợp lệ.");
-        var page = Math.Max(1, filter.Page); var size = Math.Clamp(filter.PageSize, 1, 100);
+        var (page, size) = PaginationGuard.Normalize(filter.Page, filter.PageSize);
         var (items, count) = await repository.GetPagedAsync(page, size, filter.Keyword, filter.EmploymentType, filter.IsActive);
         return new() { Items = items.Select(Map).ToList(), TotalCount = count, Page = page, PageSize = size };
     }
@@ -54,11 +54,27 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
 
     public async Task<EmployeeDto> UpdateStatusAsync(int id, bool isActive)
     {
-        var employee = await repository.GetByIdAsync(id) ?? throw new KeyNotFoundException("Không tìm thấy nhân viên.");
-        if (!isActive && employee.IsActive && await repository.HasActiveAssignmentsAsync(id))
-            throw new ConflictException("Nhân viên đang có phân công trong ca Open. Hãy cập nhật phân công trước khi vô hiệu hóa.");
-        employee.IsActive = isActive; employee.UpdatedAt = DateTime.UtcNow;
-        await unitOfWork.SaveChangesAsync(); return Map(employee);
+        await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var employee = await repository.GetByIdAsync(id) ?? throw new KeyNotFoundException("Không tìm thấy nhân viên.");
+            if (!isActive && employee.IsActive)
+            {
+                if (await repository.HasActiveAssignmentsAsync(id))
+                    throw new ConflictException("Nhân viên đang có phân công active thuộc ca Open. Hãy chốt ca hoặc gỡ phân công trước khi vô hiệu hóa.");
+                if (await repository.HasDraftSalaryPaymentAsync(id))
+                    throw new ConflictException("Nhân viên còn phiếu lương Draft chưa thanh toán. Hãy hoàn tất phiếu lương trước khi vô hiệu hóa.");
+            }
+            employee.IsActive = isActive; employee.UpdatedAt = DateTime.UtcNow;
+            await unitOfWork.SaveChangesAsync();
+            await unitOfWork.CommitAsync();
+            return Map(employee);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     private async Task ValidateUserLink(int? userId, int? employeeId)

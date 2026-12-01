@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Data.SqlClient;
 
 namespace BookKiosk.API.Middleware;
 
@@ -26,7 +27,10 @@ public class GlobalExceptionHandlerMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Lỗi Server (Uncaught Exception): {Message}", ex.Message);
+            if (IsDatabaseConcurrency(ex))
+                _logger.LogWarning("Database concurrency conflict at {Path}; provider details are intentionally omitted.", context.Request.Path);
+            else
+                _logger.LogError(ex, "Lỗi Server (Uncaught Exception): {Message}", ex.Message);
             await HandleExceptionAsync(context, ex);
         }
     }
@@ -36,7 +40,8 @@ public class GlobalExceptionHandlerMiddleware
         context.Response.ContentType = "application/json";
 
         // Tùy theo loại Exception mà trả về Status Code khác nhau cho tường minh
-        context.Response.StatusCode = exception switch
+        var databaseConcurrency = IsDatabaseConcurrency(exception);
+        context.Response.StatusCode = databaseConcurrency ? (int)HttpStatusCode.Conflict : exception switch
         {
             KeyNotFoundException => (int)HttpStatusCode.NotFound, // 404
             UnauthorizedAccessException => (int)HttpStatusCode.Forbidden, // 403
@@ -55,7 +60,9 @@ public class GlobalExceptionHandlerMiddleware
             _ => "INTERNAL_ERROR"
         };
 
-        var message = context.Response.StatusCode == 500
+        var message = databaseConcurrency
+            ? "Dữ liệu vừa được xử lý bởi giao dịch khác. Vui lòng tải lại và thử lại."
+            : context.Response.StatusCode == 500
             ? "Hệ thống đang gặp sự cố nội bộ. Vui lòng thử lại sau!"
             : exception.Message;
 
@@ -67,5 +74,15 @@ public class GlobalExceptionHandlerMiddleware
         });
 
         return context.Response.WriteAsync(result);
+    }
+
+    private static bool IsDatabaseConcurrency(Exception exception)
+    {
+        for (var current = exception; current != null; current = current.InnerException!)
+        {
+            if (current is SqlException { Number: 1205 or 1222 or 3960 }) return true;
+            if (current.InnerException is null) break;
+        }
+        return false;
     }
 }

@@ -12,6 +12,7 @@ public interface IEmployeeRepository
     Task<bool> UserExistsAsync(int userId);
     Task<bool> UserAlreadyLinkedAsync(int userId, int? excludeEmployeeId = null);
     Task<bool> HasActiveAssignmentsAsync(int employeeId);
+    Task<bool> HasDraftSalaryPaymentAsync(int employeeId);
 }
 
 public interface IWorkShiftRepository
@@ -24,6 +25,7 @@ public interface IWorkShiftRepository
     Task<IReadOnlyList<EmployeeShiftAssignment>> GetValidKioskAssignmentsAsync(int kioskId, DateTime localNow);
     Task<bool> EmployeeExistsAndActiveAsync(int employeeId);
     Task<bool> KioskExistsAsync(int kioskId);
+    Task<IReadOnlyList<Kiosk>> GetKioskLookupAsync();
     Task<bool> HasOverlappingAssignmentAsync(int employeeId, DateOnly date, TimeOnly start, TimeOnly end, int excludeShiftId);
     Task<bool> HasOverlappingKioskAssignmentAsync(int kioskId, DateOnly date, TimeOnly start, TimeOnly end, int excludeShiftId);
     Task<bool> AssignmentHasOrdersAsync(int assignmentId);

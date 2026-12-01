@@ -19,7 +19,7 @@ public sealed class EmployeeRepository(ApplicationDbContext context) : IEmployee
         if (type.HasValue) query = query.Where(e => e.EmploymentType == type.Value);
         if (isActive.HasValue) query = query.Where(e => e.IsActive == isActive.Value);
         var count = await query.CountAsync();
-        var items = await query.OrderBy(e => e.EmployeeCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderBy(e => e.EmployeeCode).Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
         return (items, count);
     }
 
@@ -31,6 +31,7 @@ public sealed class EmployeeRepository(ApplicationDbContext context) : IEmployee
     public Task<bool> UserExistsAsync(int userId) => context.Users.AnyAsync(u => u.UserId == userId);
     public Task<bool> UserAlreadyLinkedAsync(int userId, int? excludeEmployeeId = null) => context.Employees.AnyAsync(e => e.UserId == userId && (!excludeEmployeeId.HasValue || e.EmployeeId != excludeEmployeeId));
     public Task<bool> HasActiveAssignmentsAsync(int employeeId) => context.EmployeeShiftAssignments.AnyAsync(a => a.EmployeeId == employeeId && a.IsActive && a.WorkShift.Status == WorkShiftStatus.Open);
+    public Task<bool> HasDraftSalaryPaymentAsync(int employeeId) => context.SalaryPayments.AnyAsync(s => s.EmployeeId == employeeId && s.Status == SalaryPaymentStatus.Draft);
 }
 
 public sealed class WorkShiftRepository(ApplicationDbContext context) : IWorkShiftRepository
@@ -42,7 +43,7 @@ public sealed class WorkShiftRepository(ApplicationDbContext context) : IWorkShi
         if (toDate.HasValue) query = query.Where(s => s.WorkDate <= toDate.Value);
         if (status.HasValue) query = query.Where(s => s.Status == status.Value);
         var count = await query.CountAsync();
-        var items = await query.OrderByDescending(s => s.WorkDate).ThenBy(s => s.StartTime).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(s => s.WorkDate).ThenBy(s => s.StartTime).Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
         return (items, count);
     }
 
@@ -79,6 +80,7 @@ public sealed class WorkShiftRepository(ApplicationDbContext context) : IWorkShi
 
     public Task<bool> EmployeeExistsAndActiveAsync(int employeeId) => context.Employees.AnyAsync(e => e.EmployeeId == employeeId && e.IsActive);
     public Task<bool> KioskExistsAsync(int kioskId) => context.Kiosks.AnyAsync(k => k.KioskId == kioskId);
+    public async Task<IReadOnlyList<Kiosk>> GetKioskLookupAsync() => await context.Kiosks.AsNoTracking().Include(k => k.Area).OrderBy(k => k.KioskName).ToListAsync();
 
     public async Task<bool> HasOverlappingAssignmentAsync(int employeeId, DateOnly date, TimeOnly start, TimeOnly end, int excludeShiftId)
     {
@@ -143,7 +145,7 @@ public sealed class SalaryPaymentRepository(ApplicationDbContext context) : ISal
         if (year.HasValue) query = query.Where(s => s.PayYear == year);
         if (status.HasValue) query = query.Where(s => s.Status == status);
         var count = await query.CountAsync();
-        var items = await query.OrderByDescending(s => s.PayYear).ThenByDescending(s => s.PayMonth).ThenBy(s => s.Employee!.EmployeeCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(s => s.PayYear).ThenByDescending(s => s.PayMonth).ThenBy(s => s.Employee!.EmployeeCode).Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
         return (items, count);
     }
 
