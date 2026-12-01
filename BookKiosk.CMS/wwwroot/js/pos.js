@@ -133,6 +133,7 @@
     // ====================================================================
     PosApp.CartModule = (function () {
         let cartItems = [];
+        let searchPagination;
 
         function init() {
             const btnClear = document.getElementById('btnClearCart');
@@ -155,7 +156,28 @@
             const btnCloseSearchResults = document.getElementById('btnCloseSearchResults');
 
             if (btnSearch && searchKeyword) {
+                searchPagination = window.CmsPagination.create(document.getElementById('posSearchPagination'), {
+                    async loadPage(query, signal) {
+                        const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== ''));
+                        const response = await fetch('/Pos/SearchBooks?' + params, {
+                            signal, headers: { Accept: 'application/json' }
+                        });
+                        if (response.redirected || response.status === 401 || response.status === 403)
+                            throw new Error('Phiên đăng nhập đã hết hạn hoặc bạn không có quyền tìm sách.');
+                        if (!response.ok) throw new Error('Không tải được kết quả tìm kiếm sách.');
+                        const result = await response.json();
+                        if (!result.success) throw new Error(result.message || 'Không tải được kết quả tìm kiếm sách.');
+                        return result.data;
+                    },
+                    render(data) {
+                        renderSearchResults(data.items, data.totalCount);
+                    }
+                });
                 btnSearch.addEventListener('click', performBookSearch);
+                searchCategory.addEventListener('change', () => {
+                    if (searchCategory.value || searchKeyword.value.trim()) performBookSearch();
+                    else hideSearchResults();
+                });
                 searchKeyword.addEventListener('keydown', function (e) {
                     if (e.key === 'Enter') {
                         e.preventDefault();
@@ -430,33 +452,13 @@
                 return;
             }
 
-            if (typeof showLoading === 'function') showLoading('Đang tìm kiếm sách...');
-
-            try {
-                let url = `/Pos/SearchBooks?keyword=${encodeURIComponent(keyword)}&page=1&pageSize=12`;
-                if (categoryId) url += `&categoryId=${encodeURIComponent(categoryId)}`;
-
-                const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                const result = await response.json();
-
-                if (result.success && result.data && result.data.items) {
-                    renderSearchResults(result.data.items);
-                } else {
-                    if (typeof showToast === 'function') {
-                        showToast(result.message || 'Không tìm thấy sách phù hợp.', 'info');
-                    }
-                }
-            } catch (err) {
-                console.error('Lỗi tìm kiếm sách:', err);
-                if (typeof showToast === 'function') {
-                    showToast('Lỗi kết nối khi tìm kiếm sách.', 'danger');
-                }
-            } finally {
-                if (typeof hideLoading === 'function') hideLoading();
-            }
+            document.getElementById('posSearchResultsContainer').classList.remove('d-none');
+            document.getElementById('posSearchResultsList').replaceChildren();
+            document.getElementById('searchResultCount').textContent = '…';
+            await searchPagination.reset({ keyword, categoryId });
         }
 
-        function renderSearchResults(books) {
+        function renderSearchResults(books, totalCount) {
             const container = document.getElementById('posSearchResultsContainer');
             const list = document.getElementById('posSearchResultsList');
             const countSpan = document.getElementById('searchResultCount');
@@ -464,7 +466,7 @@
             if (!container || !list) return;
 
             list.innerHTML = '';
-            if (countSpan) countSpan.textContent = books.length.toString();
+            if (countSpan) countSpan.textContent = totalCount.toString();
 
             if (books.length === 0) {
                 list.innerHTML = '<div class="col-12 text-center py-3 text-muted small">Không tìm thấy sách nào phù hợp.</div>';
@@ -521,6 +523,7 @@
         }
 
         function hideSearchResults() {
+            searchPagination?.cancel();
             const container = document.getElementById('posSearchResultsContainer');
             if (container) container.classList.add('d-none');
         }

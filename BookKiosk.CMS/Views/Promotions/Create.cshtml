@@ -326,11 +326,6 @@
                     </button>
                 </div>
 
-                <div id="modalSearchLoading" class="text-center py-4 d-none">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <div class="small text-muted mt-2">Đang tải danh sách sách...</div>
-                </div>
-
                 <div id="modalSearchResultsWrapper">
                     <div class="table-responsive">
                         <table class="table table-sm table-hover align-middle mb-0" id="modalResultsTable">
@@ -351,14 +346,7 @@
                         </table>
                     </div>
 
-                    <!-- Phân trang modal -->
-                    <div class="d-flex align-items-center justify-content-between mt-3">
-                        <small class="text-muted" id="modalPaginationInfo">Trang 1 / 1</small>
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-secondary" id="btnModalPrevPage" disabled>Trang trước</button>
-                            <button type="button" class="btn btn-outline-secondary" id="btnModalNextPage" disabled>Trang sau</button>
-                        </div>
-                    </div>
+                    <div id="modalBookPagination"></div>
                 </div>
             </div>
             <div class="modal-footer bg-light">
@@ -395,11 +383,7 @@
             const btnOpenBookSearchModal = document.getElementById('btnOpenBookSearchModal');
             const modalSearchKeyword = document.getElementById('modalSearchKeyword');
             const btnExecuteBookSearch = document.getElementById('btnExecuteBookSearch');
-            const modalSearchLoading = document.getElementById('modalSearchLoading');
             const modalResultsTbody = document.getElementById('modalResultsTbody');
-            const modalPaginationInfo = document.getElementById('modalPaginationInfo');
-            const btnModalPrevPage = document.getElementById('btnModalPrevPage');
-            const btnModalNextPage = document.getElementById('btnModalNextPage');
 
             // Preview elements
             const previewCardBox = document.getElementById('previewCardBox');
@@ -411,8 +395,6 @@
             const previewDuration = document.getElementById('previewDuration');
             const previewStatus = document.getElementById('previewStatus');
 
-            let currentModalPage = 1;
-            let totalModalPages = 1;
 
             // Chuyển đổi loại khuyến mãi 1 <-> 2
             function updateTypeToggle(isUserSwitch = false) {
@@ -494,135 +476,95 @@
 
             // Mở modal tìm kiếm sách
             btnOpenBookSearchModal.addEventListener('click', function () {
-                currentModalPage = 1;
                 modalSearchKeyword.value = '';
-                executeBookSearch(1);
+                executeBookSearch();
                 bookSearchModal.show();
             });
 
             btnExecuteBookSearch.addEventListener('click', function () {
-                currentModalPage = 1;
-                executeBookSearch(1);
+                executeBookSearch();
             });
 
             modalSearchKeyword.addEventListener('keypress', function (e) {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    currentModalPage = 1;
-                    executeBookSearch(1);
+                    executeBookSearch();
                 }
             });
 
-            btnModalPrevPage.addEventListener('click', function () {
-                if (currentModalPage > 1) {
-                    executeBookSearch(currentModalPage - 1);
+            const bookPagination = window.CmsPagination.create(document.getElementById('modalBookPagination'), {
+                async loadPage(query, signal) {
+                    const response = await fetch('/Promotions/SearchBooks?' + new URLSearchParams(query), { signal });
+                    if (!response.ok || response.redirected) throw new Error('Không tải được danh sách sách.');
+                    const data = await response.json();
+                    if (!data.success) throw new Error(data.message || 'Không tải được danh sách sách.');
+                    return data;
+                },
+                render(data) {
+                    modalResultsTbody.replaceChildren();
+                    data.items.forEach(book => {
+                        const tr = document.createElement('tr');
+                        const isAdded = isBookAlreadyInTable(book.bookId);
+
+                        const tdInfo = document.createElement('td');
+                        const titleDiv = document.createElement('div');
+                        titleDiv.className = 'fw-bold';
+                        titleDiv.textContent = book.title || '';
+                        tdInfo.appendChild(titleDiv);
+
+                        const metaSmall = document.createElement('small');
+                        metaSmall.className = 'text-muted';
+                        metaSmall.textContent = `Mã: #${book.bookId} ${book.barcode ? '| ' + book.barcode : ''}`;
+                        tdInfo.appendChild(metaSmall);
+                        tr.appendChild(tdInfo);
+
+                        const tdAuthor = document.createElement('td');
+                        const authorSmall = document.createElement('small');
+                        authorSmall.className = 'text-muted';
+                        authorSmall.textContent = book.author || 'N/A';
+                        tdAuthor.appendChild(authorSmall);
+                        tr.appendChild(tdAuthor);
+
+                        const tdPrice = document.createElement('td');
+                        tdPrice.className = 'text-end fw-semibold';
+                        tdPrice.textContent = (book.sellingPrice || 0).toLocaleString('vi-VN') + ' ₫';
+                        tr.appendChild(tdPrice);
+
+                        const tdStock = document.createElement('td');
+                        tdStock.className = 'text-center';
+                        const stockBadge = document.createElement('span');
+                        stockBadge.className = `badge ${book.stockQuantity > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`;
+                        stockBadge.textContent = book.stockQuantity;
+                        tdStock.appendChild(stockBadge);
+                        tr.appendChild(tdStock);
+
+                        const tdAction = document.createElement('td');
+                        tdAction.className = 'text-center';
+                        const btnSelect = document.createElement('button');
+                        btnSelect.type = 'button';
+                        btnSelect.className = `btn btn-sm ${isAdded ? 'btn-secondary' : 'btn-primary'} btn-select-book`;
+                        btnSelect.setAttribute('data-book-id', book.bookId);
+                        btnSelect.setAttribute('data-title', book.title || '');
+                        btnSelect.setAttribute('data-barcode', book.barcode || '');
+                        btnSelect.setAttribute('data-price', book.sellingPrice || 0);
+                        btnSelect.setAttribute('data-stock', book.stockQuantity || 0);
+                        if (isAdded) {
+                            btnSelect.disabled = true;
+                            btnSelect.textContent = 'Đã thêm';
+                        } else {
+                            btnSelect.textContent = '+ Chọn';
+                        }
+                        tdAction.appendChild(btnSelect);
+                        tr.appendChild(tdAction);
+                        modalResultsTbody.appendChild(tr);
+                    });
                 }
             });
+            bookSearchModalEl.addEventListener('hide.bs.modal', () => bookPagination.cancel());
 
-            btnModalNextPage.addEventListener('click', function () {
-                if (currentModalPage < totalModalPages) {
-                    executeBookSearch(currentModalPage + 1);
-                }
-            });
-
-            // Gọi API SearchBooks
-            async function executeBookSearch(page) {
-                modalSearchLoading.classList.remove('d-none');
-                modalResultsTbody.innerHTML = '';
-                const keyword = encodeURIComponent(modalSearchKeyword.value.trim());
-
-                try {
-                    const res = await fetch(`/Promotions/SearchBooks?keyword=${keyword}&page=${page}&pageSize=6`);
-                    const data = await res.json();
-                    modalSearchLoading.classList.add('d-none');
-
-                    if (data.success && data.items && data.items.length > 0) {
-                        currentModalPage = data.page;
-                        totalModalPages = data.totalPages || 1;
-                        modalPaginationInfo.textContent = `Trang ${data.page} / ${totalModalPages} (${data.totalCount} sách)`;
-                        btnModalPrevPage.disabled = currentModalPage <= 1;
-                        btnModalNextPage.disabled = currentModalPage >= totalModalPages;
-
-                        data.items.forEach(book => {
-                            const tr = document.createElement('tr');
-                            const isAdded = isBookAlreadyInTable(book.bookId);
-
-                            const tdInfo = document.createElement('td');
-                            const titleDiv = document.createElement('div');
-                            titleDiv.className = 'fw-bold';
-                            titleDiv.textContent = book.title || '';
-                            tdInfo.appendChild(titleDiv);
-
-                            const metaSmall = document.createElement('small');
-                            metaSmall.className = 'text-muted';
-                            metaSmall.textContent = `Mã: #${book.bookId} ${book.barcode ? '| ' + book.barcode : ''}`;
-                            tdInfo.appendChild(metaSmall);
-                            tr.appendChild(tdInfo);
-
-                            const tdAuthor = document.createElement('td');
-                            const authorSmall = document.createElement('small');
-                            authorSmall.className = 'text-muted';
-                            authorSmall.textContent = book.author || 'N/A';
-                            tdAuthor.appendChild(authorSmall);
-                            tr.appendChild(tdAuthor);
-
-                            const tdPrice = document.createElement('td');
-                            tdPrice.className = 'text-end fw-semibold';
-                            tdPrice.textContent = (book.sellingPrice || 0).toLocaleString('vi-VN') + ' ₫';
-                            tr.appendChild(tdPrice);
-
-                            const tdStock = document.createElement('td');
-                            tdStock.className = 'text-center';
-                            const stockBadge = document.createElement('span');
-                            stockBadge.className = `badge ${book.stockQuantity > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`;
-                            stockBadge.textContent = book.stockQuantity;
-                            tdStock.appendChild(stockBadge);
-                            tr.appendChild(tdStock);
-
-                            const tdAction = document.createElement('td');
-                            tdAction.className = 'text-center';
-                            const btnSelect = document.createElement('button');
-                            btnSelect.type = 'button';
-                            btnSelect.className = `btn btn-sm ${isAdded ? 'btn-secondary' : 'btn-primary'} btn-select-book`;
-                            btnSelect.setAttribute('data-book-id', book.bookId);
-                            btnSelect.setAttribute('data-title', book.title || '');
-                            btnSelect.setAttribute('data-barcode', book.barcode || '');
-                            btnSelect.setAttribute('data-price', book.sellingPrice || 0);
-                            btnSelect.setAttribute('data-stock', book.stockQuantity || 0);
-                            if (isAdded) {
-                                btnSelect.disabled = true;
-                                btnSelect.textContent = 'Đã thêm';
-                            } else {
-                                btnSelect.textContent = '+ Chọn';
-                            }
-                            tdAction.appendChild(btnSelect);
-                            tr.appendChild(tdAction);
-                            modalResultsTbody.appendChild(tr);
-                        });
-                    } else {
-                        modalResultsTbody.innerHTML = '';
-                        const emptyTr = document.createElement('tr');
-                        const emptyTd = document.createElement('td');
-                        emptyTd.colSpan = 5;
-                        emptyTd.className = 'text-center text-muted py-3';
-                        emptyTd.textContent = data.message || 'Không tìm thấy ấn phẩm sách nào phù hợp.';
-                        emptyTr.appendChild(emptyTd);
-                        modalResultsTbody.appendChild(emptyTr);
-                        modalPaginationInfo.textContent = 'Trang 1 / 1';
-                        btnModalPrevPage.disabled = true;
-                        btnModalNextPage.disabled = true;
-                    }
-                } catch (err) {
-                    modalSearchLoading.classList.add('d-none');
-                    modalResultsTbody.innerHTML = '';
-                    const errTr = document.createElement('tr');
-                    const errTd = document.createElement('td');
-                    errTd.colSpan = 5;
-                    errTd.className = 'text-center text-danger py-3';
-                    errTd.textContent = 'Lỗi khi tra cứu danh mục sách.';
-                    errTr.appendChild(errTd);
-                    modalResultsTbody.appendChild(errTr);
-                }
+            function executeBookSearch() {
+                modalResultsTbody.replaceChildren();
+                bookPagination.reset({ keyword: modalSearchKeyword.value.trim() });
             }
 
             function isBookAlreadyInTable(bookId) {

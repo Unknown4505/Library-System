@@ -264,7 +264,6 @@ namespace BookKiosk.CMS.Services
             var queryParams = new List<string>
             {
                 $"page={page}",
-                $"pageIndex={page}",
                 $"pageSize={pageSize}"
             };
 
@@ -515,7 +514,6 @@ namespace BookKiosk.CMS.Services
             var queryParams = new List<string>
             {
                 $"page={page}",
-                $"pageIndex={page}",
                 $"pageSize={pageSize}"
             };
 

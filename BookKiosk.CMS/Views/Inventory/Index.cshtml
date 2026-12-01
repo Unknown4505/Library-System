@@ -15,7 +15,7 @@
         <a asp-action="Stock" class="btn btn-outline-secondary px-3">
             <i class="fas fa-warehouse me-1"></i> Xem tồn kho
         </a>
-        <a asp-action="Create" class="btn btn-primary px-3 shadow-sm">
+        <a asp-action="Create" asp-route-listQuery="@Context.Request.QueryString.Value" class="btn btn-primary px-3 shadow-sm">
             <i class="fas fa-plus-circle me-1"></i> Lập phiếu nhập mới
         </a>
     </div>
@@ -87,7 +87,13 @@
     </div>
 
     <div class="card-body p-0">
-        @if (Model.Receipts.Items == null || !Model.Receipts.Items.Any())
+        @if (ViewData["ListLoadFailed"] is true)
+        {
+            <div class="alert alert-danger m-3" role="alert">
+                Không tải được danh sách. <a href="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)">Thử lại</a>
+            </div>
+        }
+        else if (Model.Receipts.Items == null || !Model.Receipts.Items.Any())
         {
             <partial name="_EmptyState" model='"Chưa có phiếu nhập kho nào phù hợp với bộ lọc tìm kiếm."' />
         }
@@ -169,7 +175,9 @@
                 </table>
             </div>
 
-            <!-- Phân trang -->
+        }
+        @if (ViewData["ListLoadFailed"] is not true)
+        {
             <div class="p-3 border-top">
                 <partial name="_Pagination" model="Model.Receipts" />
             </div>

@@ -4,6 +4,24 @@
 (function (window, document) {
     'use strict';
 
+    let receiptPrintInProgress = false;
+
+    function createDirectReceiptPrintHost(receiptArea) {
+        const host = document.createElement('div');
+        host.id = 'ordersReceiptPrintHost';
+        host.className = 'orders-receipt-print-host';
+        host.setAttribute('aria-hidden', 'true');
+
+        const printableReceipt = receiptArea.cloneNode(true);
+        printableReceipt.removeAttribute('id');
+        printableReceipt.classList.add('orders-direct-receipt');
+        printableReceipt.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+
+        host.appendChild(printableReceipt);
+        document.body.appendChild(host);
+        return host;
+    }
+
     function getAntiForgeryToken() {
         const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
         return tokenInput ? tokenInput.value : '';
@@ -92,6 +110,23 @@
 
     // 3. In lại hóa đơn K80 (Chỉ dành cho đơn Paid)
     async function reprintOrderReceipt(orderId) {
+        if (receiptPrintInProgress) return;
+
+        receiptPrintInProgress = true;
+        const receiptArea = document.getElementById('receiptPrintArea');
+        let printHost = null;
+        let cleanupAfterPrint = false;
+        let cleanupCompleted = false;
+
+        const cleanupPrintState = () => {
+            if (cleanupCompleted) return;
+            cleanupCompleted = true;
+            document.body.classList.remove('orders-direct-receipt-print');
+            if (printHost) printHost.remove();
+            if (receiptArea) receiptArea.setAttribute('data-receipt-official', 'false');
+            receiptPrintInProgress = false;
+        };
+
         try {
             const response = await fetch(`/Orders/Receipt/${orderId}`, {
                 headers: { 'Accept': 'application/json' }
@@ -108,17 +143,36 @@
                 return;
             }
 
-            // Bind dữ liệu vào Receipt Modal
+            // Render vào vùng dùng chung nhưng không mở modal trung gian tại Orders.
             renderReprintReceipt(result.data);
 
-            const receiptModalEl = document.getElementById('receiptModal');
-            if (receiptModalEl) {
-                const receiptModal = bootstrap.Modal.getOrCreateInstance(receiptModalEl);
-                receiptModal.show();
+            const isOfficial = receiptArea
+                && receiptArea.getAttribute('data-receipt-official') === 'true';
+            if (!isOfficial) {
+                alert('Không thể chuẩn bị nội dung hóa đơn chính thức để in.');
+                return;
+            }
+
+            printHost = createDirectReceiptPrintHost(receiptArea);
+            document.body.classList.add('orders-direct-receipt-print');
+
+            // Chờ DOM hoàn tất một chu kỳ render trước khi mở Print Preview.
+            await new Promise(resolve => window.requestAnimationFrame(resolve));
+
+            window.addEventListener('afterprint', cleanupPrintState, { once: true });
+            cleanupAfterPrint = true;
+            try {
+                window.print();
+            } catch (printError) {
+                window.removeEventListener('afterprint', cleanupPrintState);
+                cleanupAfterPrint = false;
+                throw printError;
             }
         } catch (err) {
             console.error('Lỗi khi in lại hóa đơn:', err);
             alert('Lỗi kết nối khi tải dữ liệu hóa đơn.');
+        } finally {
+            if (!cleanupAfterPrint) cleanupPrintState();
         }
     }
 

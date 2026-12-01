@@ -315,36 +315,9 @@
                 </table>
             </div>
 
-            <!-- PHÂN TRANG (PAGINATION) -->
-            @if (Model.Orders.TotalPages > 1)
+            @if (!Model.IsEndpointUnavailable)
             {
-                <div class="p-3 border-top d-flex justify-content-between align-items-center">
-                    <span class="small text-muted">
-                        Hiển thị trang <strong>@Model.Orders.Page</strong> / <strong>@Model.Orders.TotalPages</strong> (Tổng cộng <strong>@Model.Orders.TotalCount</strong> đơn)
-                    </span>
-                    <nav>
-                        <ul class="pagination pagination-sm mb-0">
-                            <li class="page-item @(Model.Orders.HasPreviousPage ? "" : "disabled")">
-                                <a class="page-link" href="/Orders?tab=@activeTab&page=@(Model.Orders.Page - 1)&orderCode=@filter.OrderCode&status=@((int?)filter.Status)&channel=@((int?)filter.Channel)&paymentMethod=@((int?)filter.PaymentMethod)">
-                                    <i class="fas fa-chevron-left"></i>
-                                </a>
-                            </li>
-                            @for (int p = 1; p <= Model.Orders.TotalPages; p++)
-                            {
-                                <li class="page-item @(p == Model.Orders.Page ? "active" : "")">
-                                    <a class="page-link" href="/Orders?tab=@activeTab&page=@p&orderCode=@filter.OrderCode&status=@((int?)filter.Status)&channel=@((int?)filter.Channel)&paymentMethod=@((int?)filter.PaymentMethod)">
-                                        @p
-                                    </a>
-                                </li>
-                            }
-                            <li class="page-item @(Model.Orders.HasNextPage ? "" : "disabled")">
-                                <a class="page-link" href="/Orders?tab=@activeTab&page=@(Model.Orders.Page + 1)&orderCode=@filter.OrderCode&status=@((int?)filter.Status)&channel=@((int?)filter.Channel)&paymentMethod=@((int?)filter.PaymentMethod)">
-                                    <i class="fas fa-chevron-right"></i>
-                                </a>
-                            </li>
-                        </ul>
-                    </nav>
-                </div>
+                <partial name="_Pagination" model="Model.Orders" />
             }
         </div>
     </div>

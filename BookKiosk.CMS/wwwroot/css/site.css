@@ -175,3 +175,11 @@ body {
     width: 220px;
   }
 }
+.cms-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .75rem;
+}

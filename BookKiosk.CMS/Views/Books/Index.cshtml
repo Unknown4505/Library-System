@@ -13,7 +13,7 @@
         <p class="text-muted small mb-0">Tra cứu, cập nhật thông tin ấn phẩm, số lượng tồn kho, giá bán và vị trí kệ sách.</p>
     </div>
     <div>
-        <a asp-action="Create" class="btn btn-primary px-3 shadow-sm">
+        <a asp-action="Create" asp-route-listQuery="@Context.Request.QueryString.Value" class="btn btn-primary px-3 shadow-sm">
             <i class="fas fa-plus-circle me-1"></i> Thêm sách mới
         </a>
     </div>
@@ -93,7 +93,13 @@
     </div>
 
     <div class="card-body p-0">
-        @if (Model.Books.Items == null || !Model.Books.Items.Any())
+        @if (ViewData["ListLoadFailed"] is true)
+        {
+            <div class="alert alert-danger m-3" role="alert">
+                Không tải được danh sách. <a href="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)">Thử lại</a>
+            </div>
+        }
+        else if (Model.Books.Items == null || !Model.Books.Items.Any())
         {
             <partial name="_EmptyState" model='"Không tìm thấy ấn phẩm nào phù hợp với điều kiện tìm kiếm."' />
         }
@@ -210,7 +216,7 @@
                                 <td class="text-end pe-4">
                                     <div class="btn-group btn-group-sm">
                                         <!-- Nút Sửa: Cả Admin và Staff đều có quyền -->
-                                        <a asp-action="Edit" asp-route-id="@book.BookId" class="btn btn-outline-primary" title="Chỉnh sửa sách">
+                                        <a asp-action="Edit" asp-route-id="@book.BookId" asp-route-listQuery="@Context.Request.QueryString.Value" class="btn btn-outline-primary" title="Chỉnh sửa sách">
                                             <i class="fas fa-edit"></i>
                                         </a>
 
@@ -239,7 +245,9 @@
                 </table>
             </div>
 
-            <!-- Phân trang kế thừa từ Tuần 1 -->
+        }
+        @if (ViewData["ListLoadFailed"] is not true)
+        {
             <div class="p-3 border-top">
                 <partial name="_Pagination" model="Model.Books" />
             </div>
@@ -255,7 +263,7 @@
         // Kích hoạt Modal Xác nhận Ẩn sách (Soft Delete)
         function confirmHideBook(id, title) {
             showConfirmModal(
-                '/Books/Delete/' + id,
+                '/Books/Delete/' + id + '?listQuery=' + encodeURIComponent(window.location.search),
                 'Bạn có chắc chắn muốn ẩn cuốn sách "' + title + '" khỏi hệ thống không? Sách bị ẩn sẽ không hiển thị trên Kiosk tra cứu và màn hình Bán hàng (POS).',
                 'Xác nhận ẩn',
                 'btn-danger'

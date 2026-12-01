@@ -385,7 +385,7 @@ namespace BookKiosk.CMS.Controllers
         /// Tìm kiếm sách theo từ khóa có phân trang phục vụ cấu hình khuyến mãi (AJAX - Admin)
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> SearchBooks(string? keyword, int page = 1, int pageSize = 8)
+        public async Task<IActionResult> SearchBooks(string? keyword, int page = 1, int pageSize = 10)
         {
             if (!IsAdmin)
             {
@@ -394,7 +394,7 @@ namespace BookKiosk.CMS.Controllers
 
             try
             {
-                var result = await _apiClient.GetBooksAsync(page: Math.Max(1, page), pageSize: Math.Clamp(pageSize, 1, 50), keyword: keyword?.Trim());
+                var result = await _apiClient.GetBooksAsync(page: Math.Max(1, page), pageSize: BookKiosk.CMS.Models.Common.IPagination.ListPageSize, keyword: keyword?.Trim());
                 if (result.Success && result.Data != null)
                 {
                     return Json(new

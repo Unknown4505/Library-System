@@ -99,24 +99,65 @@
     font-size: 11px;
 }
 
+.orders-receipt-print-host {
+    display: none;
+}
+
 /* @media print: Chỉ in nội dung hóa đơn K80, ẩn toàn bộ giao diện CMS */
 @media print {
-    body * {
-        visibility: hidden !important;
+    html,
+    body {
+        width: 80mm !important;
+        min-width: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
     }
 
-    #receiptPrintArea, #receiptPrintArea * {
-        visibility: visible !important;
+    /* Loại hoàn toàn các thành phần không thuộc cây hóa đơn khỏi print layout. */
+    body:not(.orders-direct-receipt-print) *:not(:has(#receiptPrintArea)):not(#receiptPrintArea):not(#receiptPrintArea *) {
+        display: none !important;
+    }
+
+    /* Giữ các ancestor cần thiết nhưng bỏ layout/transform của CMS và Bootstrap modal. */
+    body:not(.orders-direct-receipt-print) *:has(#receiptPrintArea) {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        transform: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
     }
 
     #receiptPrintArea {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
+        display: block !important;
+        position: static !important;
         width: 80mm !important;
+        max-width: 80mm !important;
+        height: auto !important;
+        min-height: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
-        background: transparent !important;
+        overflow: visible !important;
+        transform: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+    }
+
+    #receiptPrintArea,
+    #receiptPrintArea * {
+        visibility: visible !important;
     }
 
     /* KHI CÓ HÓA ĐƠN CHÍNH THỨC (data-receipt-official="true"):
@@ -171,22 +212,97 @@
         line-height: 1.5 !important;
     }
 
-    .modal-backdrop, .modal-header, .modal-footer, .btn-close {
+    #receiptModal .modal-header,
+    #receiptModal .modal-footer,
+    #receiptModal .btn-close {
         display: none !important;
     }
 
-    .modal {
+    /* Orders in trực tiếp bằng một container độc lập với Bootstrap modal. */
+    html:has(body.orders-direct-receipt-print),
+    body.orders-direct-receipt-print {
+        width: 100% !important;
+        max-width: none !important;
+    }
+
+    body.orders-direct-receipt-print > *:not(#ordersReceiptPrintHost) {
+        display: none !important;
+    }
+
+    body.orders-direct-receipt-print #ordersReceiptPrintHost {
+        display: block !important;
         position: static !important;
-        overflow: visible !important;
-    }
-
-    .modal-dialog {
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
         margin: 0 !important;
-        max-width: 80mm !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        background: #ffffff !important;
     }
 
-    .modal-content {
-        border: none !important;
+    body.orders-direct-receipt-print #ordersReceiptPrintHost * {
+        visibility: visible !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: clamp(2mm, 3vw, 8mm) !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+        font-size: 14px !important;
+        line-height: 1.5 !important;
+        color: #000000 !important;
+        background: #ffffff !important;
+        border: 0 !important;
         box-shadow: none !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt:not([data-receipt-official="true"]) {
+        display: none !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-title {
+        font-size: 22px !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-subtitle,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-info-row,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table th,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table td,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-footer {
+        font-size: 13px !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table th,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table td {
+        overflow-wrap: anywhere;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-total-row {
+        font-size: 14px !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-final-amount {
+        font-size: 18px !important;
     }
 }

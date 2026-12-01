@@ -42,18 +42,21 @@ namespace BookKiosk.CMS.Controllers
                 FromDate = fromDate,
                 ToDate = toDate,
                 Page = Math.Max(1, page),
-                PageSize = pageSize > 0 ? pageSize : 10
+                PageSize = IPagination.ListPageSize
             };
 
             // 1. Tải danh sách phiếu nhập kho từ API
-            var receiptsResult = await _apiClient.GetReceiptsAsync(vm.SupplierId, vm.FromDate, vm.ToDate, vm.Page, vm.PageSize);
+            var receiptsResult = await IPagination.LoadAsync(vm.Page,
+                requested => _apiClient.GetReceiptsAsync(vm.SupplierId, vm.FromDate, vm.ToDate, requested, vm.PageSize));
             if (receiptsResult.Success && receiptsResult.Data != null)
             {
                 vm.Receipts = receiptsResult.Data;
+                vm.Page = vm.Receipts.PageIndex;
             }
             else
             {
                 vm.Receipts = new PaginatedResult<ImportReceiptDto>();
+                ViewData["ListLoadFailed"] = true;
             }
 
             // 2. Tải danh sách nhà cung cấp để nạp vào bộ lọc
@@ -76,7 +79,7 @@ namespace BookKiosk.CMS.Controllers
             if (!result.Success || result.Data == null)
             {
                 TempData["Error"] = result.Message ?? "Không tìm thấy thông tin phiếu nhập kho yêu cầu.";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             return View(result.Data);
@@ -129,7 +132,7 @@ namespace BookKiosk.CMS.Controllers
             if (result.Success)
             {
                 TempData["Success"] = $"Lập phiếu nhập kho thành công! Mã phiếu #{result.Data}.";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             TempData["Error"] = result.Message ?? "Không thể lưu phiếu nhập kho.";
@@ -259,5 +262,15 @@ namespace BookKiosk.CMS.Controllers
         }
 
         #endregion
+        private IActionResult ReturnToList()
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Request.Query["listQuery"].ToString());
+            var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary();
+            foreach (var key in new[] { "page", "supplierId", "fromDate", "toDate" })
+                if (query.TryGetValue(key, out var value))
+                    values[key] = value.ToString();
+            return RedirectToAction(nameof(Index), values);
+        }
+
     }
 }

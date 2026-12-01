@@ -25,7 +25,7 @@
 
 <!-- Alert Thông báo -->
 
-<form id="createReceiptForm" asp-action="Create" method="post">
+<form id="createReceiptForm" asp-action="Create" asp-route-listQuery="@Context.Request.Query["listQuery"]" method="post">
     @Html.AntiForgeryToken()
 
     <div class="row g-4">

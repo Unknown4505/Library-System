@@ -52,7 +52,7 @@ namespace BookKiosk.CMS.Controllers
             DateTime? toDate = null,
             bool? needsSupport = null,
             int page = 1,
-            int pageSize = 20)
+            int pageSize = 10)
         {
             ViewData["Title"] = "Quản lý Hóa đơn & Đối soát";
 
@@ -66,7 +66,7 @@ namespace BookKiosk.CMS.Controllers
                 Channel = channel,
                 PaymentMethod = paymentMethod,
                 Page = Math.Max(1, page),
-                PageSize = Math.Clamp(pageSize, 1, 100)
+                PageSize = BookKiosk.CMS.Models.Common.IPagination.ListPageSize
             };
 
             // Chuyển đổi tab sang filter tương ứng
@@ -95,7 +95,11 @@ namespace BookKiosk.CMS.Controllers
                 filter.ToDate = DateTime.SpecifyKind(toDate.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
             }
 
-            var ordersResult = await _orderApi.GetOrdersAsync(filter);
+            var ordersResult = await BookKiosk.CMS.Models.Common.IPagination.LoadAsync(filter.Page, requested =>
+            {
+                filter.Page = requested;
+                return _orderApi.GetOrdersAsync(filter);
+            });
             var needsSupportCountResult = await _orderApi.GetNeedsSupportCountAsync();
 
             var viewModel = new OrderListViewModel
@@ -107,7 +111,7 @@ namespace BookKiosk.CMS.Controllers
                 UseMockApi = _configuration.GetValue<bool>("Cms:UseMockApi")
             };
 
-            if (ordersResult.IsEndpointUnavailable)
+            if (!ordersResult.Success || ordersResult.Data == null)
             {
                 viewModel.IsEndpointUnavailable = true;
                 viewModel.EndpointMessage = ordersResult.Message;

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using BookKiosk.CMS.Models.Catalog;
+using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Catalog;
 
@@ -33,21 +34,24 @@ namespace BookKiosk.CMS.Controllers
             var vm = new BookListViewModel
             {
                 Page = Math.Max(1, page),
-                PageSize = pageSize > 0 ? pageSize : 10,
+                PageSize = IPagination.ListPageSize,
                 Keyword = keyword?.Trim(),
                 CategoryId = categoryId,
                 AreaId = areaId
             };
 
             // 1. Tải danh sách sách phân trang từ Backend API
-            var booksResult = await _apiClient.GetBooksAsync(vm.Page, vm.PageSize, vm.Keyword, vm.CategoryId, vm.AreaId);
+            var booksResult = await IPagination.LoadAsync(vm.Page,
+                requested => _apiClient.GetBooksAsync(requested, vm.PageSize, vm.Keyword, vm.CategoryId, vm.AreaId));
             if (booksResult.Success && booksResult.Data != null)
             {
                 vm.Books = booksResult.Data;
+                vm.Page = vm.Books.PageIndex;
             }
             else
             {
                 TempData["Error"] = booksResult.Message ?? "Không thể tải danh sách sách từ máy chủ.";
+                ViewData["ListLoadFailed"] = true;
             }
 
             // 2. Tải danh mục và khu vực để nạp vào bộ lọc Toolbar
@@ -121,7 +125,7 @@ namespace BookKiosk.CMS.Controllers
             if (result.Success)
             {
                 TempData["Success"] = $"Thêm mới sách \"{dto.Title}\" thành công!";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             TempData["Error"] = result.Message ?? "Thêm sách thất bại.";
@@ -140,7 +144,7 @@ namespace BookKiosk.CMS.Controllers
             if (!result.Success || result.Data == null)
             {
                 TempData["Error"] = result.Message ?? "Không tìm thấy thông tin sách yêu cầu.";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             var book = result.Data;
@@ -205,7 +209,7 @@ namespace BookKiosk.CMS.Controllers
             if (result.Success)
             {
                 TempData["Success"] = $"Cập nhật sách \"{dto.Title}\" thành công!";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             TempData["Error"] = result.Message ?? "Cập nhật sách thất bại.";
@@ -233,7 +237,7 @@ namespace BookKiosk.CMS.Controllers
                 TempData["Error"] = result.Message ?? "Không thể ẩn sách.";
             }
 
-            return RedirectToAction(nameof(Index));
+            return ReturnToList();
         }
 
         #region Helpers
@@ -280,5 +284,15 @@ namespace BookKiosk.CMS.Controllers
         }
 
         #endregion
+        private IActionResult ReturnToList()
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Request.Query["listQuery"].ToString());
+            var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary();
+            foreach (var key in new[] { "page", "keyword", "categoryId", "areaId" })
+                if (query.TryGetValue(key, out var value))
+                    values[key] = value.ToString();
+            return RedirectToAction(nameof(Index), values);
+        }
+
     }
 }

@@ -19,7 +19,7 @@
     const types = ['Toàn thời gian', 'Bán thời gian'];
     const shiftStatuses = ['Đang mở', 'Đã chốt', 'Đã hủy'];
     const salaryStatuses = ['Nháp', 'Đã trả'];
-    let selected, page = 1, busy = false, mustReload = false, salaryDetailReady = false;
+    let selected, busy = false, mustReload = false, salaryDetailReady = false;
     let snapshot = [];
     let markedField, editorOpener;
     let shiftMode = 'read', legacyWorkedHours = null;
@@ -101,13 +101,13 @@
         }
     }
 
-    async function request(url, payload) {
+    async function request(url, payload, signal) {
         const write = payload !== undefined;
         const response = await fetch(url, write ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', RequestVerificationToken: token },
             body: JSON.stringify(payload)
-        } : { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        } : { headers: { Accept: 'application/json' }, cache: 'no-store', signal });
         if (response.redirected && new URL(response.url).pathname.startsWith('/Account/'))
             throw new Error('Phiên đăng nhập đã hết hạn hoặc bạn không có quyền.');
         const result = await response.json().catch(() => null);
@@ -119,9 +119,9 @@
         return result.data;
     }
 
-    const read = (name, query = {}, id = '') => {
+    const read = (name, query = {}, id = '', signal) => {
         const params = new URLSearchParams(Object.entries(query).filter(([, item]) => item !== '' && item != null));
-        return request('/MiniHr/Data/' + name + (id ? '/' + id : '') + (params.size ? '?' + params : ''));
+        return request('/MiniHr/Data/' + name + (id ? '/' + id : '') + (params.size ? '?' + params : ''), undefined, signal);
     };
 
     async function write(operation, id, payload) {
@@ -549,7 +549,7 @@
         for (const id of ['shift-hours', 'shift-minutes']) get(id).addEventListener('input', () => { legacyWorkedHours = null; updateWorkedHoursSummary(); });
         on('assignment-clear-hours', () => { legacyWorkedHours = null; set('shift-hours', ''); set('shift-minutes', ''); updateWorkedHoursSummary(); });
         on('shift-kiosk-retry', async () => { await loadKiosks(); });
-        on('shift-filter-clear', async () => { set('shift-filter-date', ''); set('shift-status', 'Tất cả'); page = 1; await reload(); });
+        on('shift-filter-clear', async () => { set('shift-filter-date', ''); set('shift-status', 'Tất cả'); await reload(); });
         get('assignment-add').textContent = 'Đưa vào danh sách chưa lưu';
         get('shift-employee').addEventListener('change', () => {
             const raw = value('shift-employee');
@@ -718,11 +718,8 @@
         });
     }
 
-    async function load() {
-        feedback('Đang tải dữ liệu nhân sự…');
-        list.replaceChildren();
-        get('mini-hr-paging').hidden = true;
-        const query = { page };
+    function listQuery() {
+        const query = {};
         if (resource === 'employees') {
             const active = value('employee-status');
             Object.assign(query, { keyword: value('employee-search'), employmentType: index(types, value('employee-type')),
@@ -734,7 +731,10 @@
             Object.assign(query, filterPeriod());
             if (admin) Object.assign(query, { employeeId: value('salary-employee-filter'), status: index(salaryStatuses, value('salary-status')) });
         }
-        const data = await read(resource, query);
+        return query;
+    }
+
+    function renderList(data, query) {
         const items = resource === 'salary' && !admin ? data.filter(item => item.status === 2 &&
             (!query.payMonth || item.payMonth === Number(query.payMonth)) && (!query.payYear || item.payYear === Number(query.payYear))) : data.items;
         if (!Array.isArray(items)) throw new Error('API nhân sự không trả danh sách hợp lệ.');
@@ -773,20 +773,28 @@
                 editSalary(record);
             },
             item => admin && item.status === 1 ? 'Xem / sửa' : 'Xem');
-        if (!Array.isArray(data)) {
-            get('mini-hr-paging').hidden = false;
-            get('mini-hr-page-number').textContent = 'Trang ' + data.page + ' · ' + data.totalCount + ' mục';
-            get('mini-hr-prev').disabled = data.page <= 1;
-            get('mini-hr-next').disabled = !data.hasNextPage;
-        }
         feedback('');
     }
 
-    async function reload() {
+    const paging = resource === 'salary' && !admin ? null :
+        window.CmsPagination.create(get('mini-hr-paging'), {
+            loadPage: (query, signal) => read(resource, query, '', signal),
+            render: renderList,
+            navigate: (action, retry) => run(() => retry ? reload(action) : action())
+        });
+
+    async function load(reset = false) {
+        if (paging) return reset ? paging.reset(listQuery()) : paging.go();
+        const query = listQuery();
+        feedback('Đang tải dữ liệu nhân sự…');
+        renderList(await read(resource, query), query);
+        return true;
+    }
+
+    async function reload(loadPage = () => load(true)) {
         const recovering = mustReload;
         const previous = selected;
-        await load();
-        if (!recovering) return;
+        if (!(await loadPage()) || !recovering) return;
         if (resource === 'employees') editEmployee(previous ? await read(resource, {}, previous.employeeId) : null);
         if (resource === 'shifts') await editShift(snapshot.find(item => item.workShiftId === previous?.workShiftId));
         if (resource === 'salary' && admin) {
@@ -798,9 +806,7 @@
         mustReload = false;
     }
 
-    on('mini-hr-load', async () => { page = 1; await reload(); });
-    on('mini-hr-prev', async () => { page--; await reload(); });
-    on('mini-hr-next', async () => { page++; await reload(); });
+    on('mini-hr-load', async () => { await reload(); });
     run(async () => {
         await ({ employees, shifts, salary })[resource]();
         if (resource === 'salary' && admin) {
@@ -808,6 +814,6 @@
             options('salary-employee', 'Chọn nhân viên', active);
             options('salary-employee-filter', 'Tất cả', all);
         }
-        await load();
+        await load(true);
     });
 })();

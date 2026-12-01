@@ -91,9 +91,9 @@ namespace BookKiosk.CMS.Controllers
         // 3. TÌM KIẾM SÁCH THỦ CÔNG (Khi barcode hỏng)
         // ==========================================
         [HttpGet]
-        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int page = 1, int pageSize = 12)
+        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int page = 1)
         {
-            var result = await _posApi.SearchBooksAsync(keyword, categoryId, page, pageSize);
+            var result = await _posApi.SearchBooksAsync(keyword, categoryId, Math.Max(1, page), 10);
             return FormatApiResponse(result);
         }
 
