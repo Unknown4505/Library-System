@@ -129,8 +129,12 @@ Tài liệu này quy định tiến độ thực hiện dự án (15 tuần) và
 | 9.3 | **[Leader]** Trang Quản lý Sách (DataTables / Grid) | @Unknown4505 | | | `[x]` |
 | 9.4 | **[Leader]** Form Thêm/Sửa sách (Upload ảnh) | @Unknown4505 | | | `[ ]` — multipart size/extension/MIME/UUID đã merge qua PR #90; [#93](https://github.com/Unknown4505/Library-System/issues/93) còn yêu cầu magic-byte validation và HTTP upload-security evidence |
 | 9.5 | **[Leader]** Cấu hình CORS Policy để Web Admin có thể gọi được Backend API | @Unknown4505 | | | `[x]` |
+| 9.6 | CMS Soft Delete/Restore Backend — Books, Categories, Areas, Suppliers | | @thien33 | | `[ ]` — **FOUNDATION IMPLEMENTED / BE BUSINESS IMPLEMENTATION PENDING / QA PENDING**; entity/config/migration/shared DTO đã có, repository/service/API vẫn thuộc [#123](https://github.com/Unknown4505/Library-System/issues/123); dependency [#121](https://github.com/Unknown4505/Library-System/issues/121) |
+| 9.7 | CMS Soft Delete/Restore UI dùng chung, filter và pagination | | | @lehuukhang | `[ ]` — **APPROVED / NOT IMPLEMENTED / QA PENDING**, [#124](https://github.com/Unknown4505/Library-System/issues/124); dependency [#122](https://github.com/Unknown4505/Library-System/issues/122) |
 
 **LEADER-AREA-01 — IMPLEMENTED / TARGETED QA PASS:** CMS Area chỉ quản lý `AreaId` và `Name`; đã bỏ toàn bộ field/cột/search/JavaScript `MapCoordinates`. Backend giữ contract/cột legacy và PUT bỏ qua `MapCoordinates` khi client không gửi để không làm mất dữ liệu cũ. Bộ test ngoài repository `D:\BookKiosk_Tests` đạt 4/4 PASS trong đó có preservation test; CRUD tên, duplicate/FK behavior, hiển thị `AreaName` và full CMS/Kiosk E2E vẫn cần nghiệm thu runtime riêng.
+
+**CMS-SOFT-DELETE-01 (2026-12-01):** foundation đã thêm `IsActive` cho Category/Area, EF migration, DTO/filter dùng chung và pagination mặc định 10; migration QA disposable và local Dev có backup đã PASS. Repository/service/API business guards của Thiện và CMS UI/controller/JavaScript của Khang vẫn pending theo [docs/15](15-cms-soft-delete-contract.md). Không đánh dấu 9.6/9.7 DONE từ foundation này.
 
 ### MODULE 10: CMS WEB - TỒN KHO, KM & POS
 | # | Công việc | Leader | BE (@thien33) | FE (@lehuukhang) | Trạng thái |
@@ -238,6 +242,10 @@ Rule QA: chỉ đánh dấu `[x]` khi toàn bộ scope tương ứng có evidenc
 | #66 BE-03 Auth/Security | `@thien33` | [#66](https://github.com/Unknown4505/Library-System/issues/66) | **[x] TARGETED QA PASS** — Admin auth, JWT 401/403, DTO secrecy, read-only GET, login/inactive-login regression | Không suy rộng thành full security regression PASS |
 | #66 BE-02 Users CRUD | `@thien33` | [#66](https://github.com/Unknown4505/Library-System/issues/66) | **[x] IMPLEMENTED / MERGED — PR #85, merge `3503737`** | Admin-only Create, Update FullName/Role, Activate/Deactivate, Reset Password; giữ nguyên `USER-MGMT-BE02-01`; không suy ra CMS E2E PASS |
 | Revenue Reports | `@thien33` | Existing implementation; [#71](https://github.com/Unknown4505/Library-System/issues/71) hardening | **PR #86 MERGED — `a971bc0`; POLICY-REV-01 APPROVED** | FE monthly/negative/unavailable đã merge qua PR #64; Leader full E2E chưa nghiệm thu |
+| CMS pagination Backend | `@thien33` | [#121](https://github.com/Unknown4505/Library-System/issues/121) | **OPEN / NOT IMPLEMENTED** — contract 10 items/trang | Dependency của management lists #123; thống nhất owner endpoint để không làm trùng |
+| CMS pagination Frontend | `@lehuukhang` | [#122](https://github.com/Unknown4505/Library-System/issues/122) | **OPEN / NOT IMPLEMENTED** | Shared component/filter/page state cho #124 |
+| CMS Soft Delete Backend | `@thien33` | [#123](https://github.com/Unknown4505/Library-System/issues/123) | **FOUNDATION IMPLEMENTED / BUSINESS LOGIC & API PENDING / QA PENDING** | Foundation entity/config/migration/shared DTO đã có; Thiện cung cấp management list + status/legacy guards cho FE #124 |
+| CMS Soft Delete Frontend | `@lehuukhang` | [#124](https://github.com/Unknown4505/Library-System/issues/124) | **APPROVED / NOT IMPLEMENTED / QA PENDING** | Phụ thuộc #123 và shared pagination #122; không tự sửa BE/SQL |
 
 ### Corrective findings — audit baseline `main@9bfe52d`, synchronized after PR #100
 

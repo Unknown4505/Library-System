@@ -43,6 +43,7 @@ Nếu bạn là AI agent đọc file này:
 | `CategoryId` | `int` | `int` | PK |
 | `Name` | `string` | `nvarchar(255)` | Bắt buộc |
 | `Description` | `string?` | `nvarchar(max)` | Nullable |
+| `IsActive` | `bool` | `bit` | **FOUNDATION IMPLEMENTED:** `NOT NULL DEFAULT true`; migration `AddCatalogSoftDeleteStatus` |
 
 **Bảng `Areas`** (Khu vực / Tủ / Kệ sách)
 | Cột | Kiểu C# | Kiểu SQL | Ràng buộc / Ghi chú |
@@ -50,8 +51,11 @@ Nếu bạn là AI agent đọc file này:
 | `AreaId` | `int` | `int` | PK |
 | `Name` | `string` | `nvarchar(255)` | Bắt buộc (VD: "Kệ A1", "Tầng 2") |
 | `MapCoordinates` | `string?` | `varchar(500)` | Cột legacy được giữ để tương thích; CMS không còn đọc/ghi và chưa phê duyệt drop |
+| `IsActive` | `bool` | `bit` | **FOUNDATION IMPLEMENTED:** `NOT NULL DEFAULT true`; migration `AddCatalogSoftDeleteStatus` |
 
 > **LEADER-AREA-01 — IMPLEMENTED:** nghiệp vụ quản trị khu vực/kệ chỉ dùng `AreaId` và `Name`. Dữ liệu `MapCoordinates` cũ được bảo toàn khi CMS sửa tên; không còn yêu cầu sơ đồ chỉ đường mới.
+
+> **CMS-SOFT-DELETE-01 — FOUNDATION IMPLEMENTED / BE & FE PENDING:** migration additive `20261201111207_AddCatalogSoftDeleteStatus` đã thêm `Categories.IsActive` và `Areas.IsActive`, backfill bản ghi hiện hữu thành `true`, không xóa dữ liệu hoặc đổi PK/FK. Rollback/re-apply trên database QA disposable và apply có backup trên local `BookKiosk_Dev` đã PASS ngày 2026-12-01. Repository/service/API và CMS workflow vẫn chưa được triển khai/QA theo contract đầy đủ tại [15-cms-soft-delete-contract.md](15-cms-soft-delete-contract.md).
 
 **Bảng `Books`**
 | Cột | Kiểu C# | Kiểu SQL | Ràng buộc / Ghi chú |
@@ -88,6 +92,8 @@ Nếu bạn là AI agent đọc file này:
 | `IsActive` | `bool` | `bit` | Mặc định `true` |
 
 > **SUPPLIER-CONTACT-01 — IMPLEMENTED:** migration additive `AddSupplierContactName` thêm cột nullable, không thay đổi hoặc xóa dữ liệu Supplier hiện hữu.
+
+> **CMS-SOFT-DELETE-01 — APPROVED / NOT IMPLEMENTED:** Supplier luôn được deactivate bằng `IsActive=false`, kể cả chưa có phiếu nhập. Không còn application path hard-delete; Supplier inactive vẫn giữ lịch sử nhưng không được chọn cho phiếu nhập mới.
 
 **Bảng `ImportReceipts`** (Phiếu nhập hàng — ghi nhận từng lần nhập hàng từ nhà cung cấp)
 | Cột | Kiểu C# | Kiểu SQL | Ràng buộc / Ghi chú |
@@ -318,6 +324,8 @@ Hệ thống hỗ trợ **2 loại khuyến mãi**. Tất cả đều giảm b�
 | **CASCADE** | Xóa bảng cha → tự xóa luôn các dòng con | Bảng detail phụ thuộc hoàn toàn vào cha (VD: `OrderDetails` mất nghĩa khi không có `Order`) |
 | **RESTRICT** | Không cho xóa bảng cha nếu còn dòng con tham chiếu | Bảng cha là master data cần bảo toàn (VD: không xóa `Books` khi còn đơn hàng) |
 | **SET NULL** | Xóa bảng cha → set FK = null ở bảng con | Quan hệ optional — bản ghi con vẫn có nghĩa khi cha bị xóa |
+
+**CMS-SOFT-DELETE-01 scope note:** bảng quan hệ trên mô tả FK/delete behavior hiện hữu và migration này không tự thay đổi chúng. Với Books, Categories, Areas và Suppliers, mọi application delete path thuộc scope phải chuyển sang soft delete nên không được kích hoạt `RESTRICT`/`SET NULL` bằng xóa vật lý. Đặc biệt, disable Area không được tự đặt `Books.AreaId = null`; disable Category/Area/Supplier phải giữ nguyên lịch sử và FK. Unique key của bản ghi inactive không được tái sử dụng.
 
 ### 3.3 Composite PK — lưu ý khi dùng EF Core
 
