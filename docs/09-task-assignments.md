@@ -1,6 +1,6 @@
 # Tiến độ Dự án & Phân công công việc — BookKiosk
 
-> **Mini HR ownership/status (2026-11-30):** Leader `@Unknown4505` thay Thiện và trực tiếp sở hữu riêng Backend Mini HR. Backend Employee/Shift/Salary, POS/Kiosk identity và receipt snapshots **IMPLEMENTED IN BRANCH** `feat/leader-mini-hr-backend`; targeted Developer QA 12/12 PASS, SQL runtime NOT VERIFIED. Khang `@lehuukhang` vẫn sở hữu toàn bộ FE và trạng thái **FE PENDING**. Ownership của Thiện ở module khác không đổi. [Contract](13-mini-hr-shift-salary-pos-kiosk-design.md) · [FE handoff](14-mini-hr-frontend-handoff.md).
+> **Mini HR ownership/status (2026-12-01):** Leader `@Unknown4505` triển khai Backend PR #118; Khang `@lehuukhang` triển khai Frontend PR #119. Hai lịch sử đã được merge sạch vào nhánh hợp nhất `feat/leader-mini-hr-final`; Leader thực hiện remediation cross-layer cuối. Targeted **36/36 PASS**, SQL disposable **11/11 PASS**, nhóm CMS regression từng lỗi **21/21 PASS**. Trạng thái là **IMPLEMENTED ON INTEGRATION BRANCH / NOT MERGED / FULL E2E PENDING**; ownership module khác không đổi. [Contract](13-mini-hr-shift-salary-pos-kiosk-design.md) · [Handoff](14-mini-hr-frontend-handoff.md).
 
 Tài liệu này quy định tiến độ thực hiện dự án (15 tuần) và phân công công việc chi tiết cho từng thành viên theo từng Module.
 
@@ -186,19 +186,19 @@ Tài liệu này quy định tiến độ thực hiện dự án (15 tuần) và
 - **Task 12.1.1 — @Unknown4505:** E2E trên SQL QA disposable và SePay test mode. Nếu thiếu SQL/SePay/endpoint thì ghi `BLOCKED — ENV`, không mô phỏng rồi tự báo PASS.
 - #19/#20 đã closed/completed và PR #26 đã merge; không mở lại. Chi tiết file ownership, acceptance và draft comment ở `12-workflow-handoff-and-scope.md`.
 - **Handoff cập nhật 12/11/2026:** [Issue #60](https://github.com/Unknown4505/Library-System/issues/60) BE-01 của `@thien33` đã **MERGED / INDEPENDENT QA PASS** qua PR #83; BE-02 đã **MERGED / INDEPENDENT TARGETED QA PASS** qua PR #84. PR #68 là evidence lịch sử và đã **CLOSED WITHOUT MERGE**, không phải accepted source. Issue #60 vẫn OPEN do FE/Kiosk và final E2E acceptance chưa hoàn tất. #66 Backend đã merge qua PR #85 exact HEAD `49ce68f3c274b0f5092be76016c1652bc988576c`, merge commit `3503737d52245378cbeafab6c7f3cd1aff179126`; `USER-MGMT-BE02-01` vẫn là quyết định riêng cho Users và CMS E2E còn pending. [#61](https://github.com/Unknown4505/Library-System/issues/61) giữ các acceptance FE/Kiosk còn lại; [#65](https://github.com/Unknown4505/Library-System/issues/65) **CLOSED — NOT PLANNED**.
-- **Salary APPROVED DESIGN (HR-DEC-01/02/03):** PayYear 2000..2100; Admin xem all và pay; Manager/Staff chỉ xem own Paid qua JWT→Employee; Backend enforce công thức NetSalary, stale Draft, atomic Paid và immutable Paid. Backend **IMPLEMENTED IN BRANCH**; UI `[ ] FE PENDING`; migration giữ nguyên và SQL QA vẫn `BLOCKED — ENV`.
+- **Salary APPROVED DESIGN (HR-DEC-01/02/03):** PayYear 2000..2100; Admin xem all và pay; Manager/Staff chỉ xem own Paid qua JWT→Employee; Backend enforce công thức NetSalary, confirmation revision, CAS atomic Paid và immutable Paid. BE+FE **INTEGRATED / NOT MERGED**; targeted/SQL PASS, full E2E còn pending; migration giữ nguyên.
 
 ### Mini HR Backend — Leader implementation status
 
 | Task | Owner | Backend status | QA / remaining dependency |
 |---|---|---|---|
 | Employee CRUD/status | `@Unknown4505` | **IMPLEMENTED IN BRANCH** | Admin-only; duplicate/validation targeted tests PASS; HTTP/SQL acceptance pending |
-| WorkShift/Assignments/finalize | `@Unknown4505` | **IMPLEMENTED IN BRANCH** | Atomic replacement/finalize, overlap and history guards; timezone/rounding policy approval remains |
-| Salary Draft/Paid/own Paid | `@Unknown4505` | **IMPLEMENTED IN BRANCH** | Server snapshots, stale detection, atomic Pay; SQL concurrency/runtime pending |
-| POS assignment + Order snapshot | `@Unknown4505` | **IMPLEMENTED IN BRANCH** | Legacy gate default off; Khang must send `assignmentId`; FE PENDING |
+| WorkShift/Assignments/finalize | BE `@Unknown4505`; FE `@lehuukhang`; remediation Leader | **INTEGRATED / NOT MERGED** | Atomic replacement/finalize; inactive historical row được giữ read-only; timezone/early-finalize policy approval remains |
+| Salary Draft/Paid/own Paid | BE `@Unknown4505`; FE `@lehuukhang`; remediation Leader | **INTEGRATED / NOT MERGED** | Server snapshots, confirmation revision, CAS atomic Pay; targeted/SQL concurrency PASS; full E2E pending |
+| POS assignment + Order snapshot | BE `@Unknown4505`; FE `@lehuukhang`; remediation Leader | **INTEGRATED / NOT MERGED** | Policy endpoint phân biệt legacy/strict; Backend vẫn validate missing/invalid assignment; strict rollout pending |
 | Kiosk identity + responsibility | `@Unknown4505` | **IMPLEMENTED IN BRANCH / GATED** | Per-device config secret; production credential lifecycle and strict rollout pending Leader approval |
 | Receipt employee fields | `@Unknown4505` | **IMPLEMENTED IN BRANCH** | Nullable legacy-safe contract; Khang must remove CashierName override and render server snapshot |
-| Employee/Shift/Salary/POS/Kiosk UI | `@lehuukhang` | **FE PENDING** | Không thuộc Backend task; không có dropdown nhân viên trên Kiosk |
+| Employee/Shift/Salary/POS/Kiosk UI | `@lehuukhang`; remediation Leader | **IMPLEMENTED ON INTEGRATION BRANCH / E2E PENDING** | CMS Employees/Shifts/Salary/POS và WPF identity/receipt đã có source; Kiosk không có dropdown nhân viên |
 
 ### Handoff Kiosk Advertising & Navigation — flow và Contract V1 đã duyệt (2026-10-21)
 

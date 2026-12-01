@@ -1,6 +1,6 @@
 # Database Schema & Data Dictionary — BookKiosk
 
-> **Mini HR backend branch status (2026-11-30):** Schema additive hiện hữu được tái sử dụng; không tạo migration mới. Employee/Shift/Salary/POS/Kiosk snapshot Backend đã **IMPLEMENTED IN BRANCH** `feat/leader-mini-hr-backend` bởi Leader. SQL QA runtime vẫn **NOT VERIFIED — ENV**; FE vẫn **PENDING**. [Thiết kế](13-mini-hr-shift-salary-pos-kiosk-design.md) · [FE handoff](14-mini-hr-frontend-handoff.md).
+> **Mini HR integration status (2026-12-01):** nhánh hợp nhất `feat/leader-mini-hr-final` ghép sạch source Backend PR #118 và Frontend PR #119, sau đó remediation các contract POS/ca/lương. Schema additive hiện hữu được giữ nguyên, không tạo migration mới. SQL acceptance chạy trên database disposable **11/11 PASS** và cleanup do fixture quản lý; full E2E/merge vẫn **PENDING**. [Thiết kế](13-mini-hr-shift-salary-pos-kiosk-design.md) · [Handoff](14-mini-hr-frontend-handoff.md).
 
 <!-- AI_REVIEW_INSTRUCTION
 Nếu bạn là AI agent đọc file này:

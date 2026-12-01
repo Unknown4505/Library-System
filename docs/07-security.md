@@ -1,6 +1,6 @@
 # Kiến Trúc Bảo Mật (Security Architecture) — BookKiosk
 
-> **Mini HR identity (implemented in branch):** POS `assignmentId` chỉ ghi trách nhiệm nghiệp vụ; quyền xem own Paid vẫn cần JWT cá nhân map `Employees.UserId`. Kiosk được ràng buộc `KioskId` với secret riêng từ cấu hình server qua `X-KIOSK-SECRET`; secret không nằm trong repository. Strict rollout mặc định tắt và vẫn **POLICY APPROVAL PENDING**. [Thiết kế](13-mini-hr-shift-salary-pos-kiosk-design.md).
+> **Mini HR identity (integration branch, 2026-12-01):** POS `assignmentId` chỉ ghi trách nhiệm nghiệp vụ; quyền xem own Paid vẫn cần JWT cá nhân map `Employees.UserId`. CMS đọc strict POS mode qua endpoint tối thiểu chỉ trả boolean; không suy luận strict OFF khi endpoint lỗi. Kiosk được ràng buộc `KioskId` với secret riêng từ cấu hình server qua `X-KIOSK-SECRET`; secret không nằm trong repository. Strict rollout mặc định tắt và vẫn **POLICY APPROVAL PENDING**. Salary Pay dùng confirmation revision server-derived và CAS; token không phải credential. [Thiết kế](13-mini-hr-shift-salary-pos-kiosk-design.md).
 
 <!-- AI_REVIEW_INSTRUCTION
 Nếu bạn là AI agent đọc file này:

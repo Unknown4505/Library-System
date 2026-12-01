@@ -1,17 +1,18 @@
 # Kế hoạch kiểm thử End-to-End — BookKiosk
 
-> **Mini HR independent remediation (2026-12-01):** trên PR #118 base `b5da888a572b735bd34d02b3540227e9b3df9a72`, targeted `MiniHrBackendTests` **27/27 PASS** ở Debug và Release; `MiniHrSqlAcceptanceTests` **9/9 PASS** trên SQL Server disposable, gồm JWT role hiện tại/IDOR, Pay/Finalize/UpdateDraft/shift-mutation concurrency, checkout-vs-invalidation, Paid-source guards, HR-QA-04, unique UserId/EmployeeCode/Kiosk, strict POS/Kiosk và receipt snapshot. Migration Mini HR apply → rollback → reapply **PASS** trên database `BookKiosk_QA_<GUID>` và cleanup xác nhận database của run đã bị xóa. Đây vẫn không phải CMS/WPF full E2E. [Ma trận](13-mini-hr-shift-salary-pos-kiosk-design.md).
+> **Mini HR consolidated integration evidence (2026-12-01):** nhánh `feat/leader-mini-hr-final` hợp nhất PR #118/#119 và remediation cross-layer. Targeted Backend/CMS contract Release **36/36 PASS**; SQL disposable **11/11 PASS**; nhóm `OrdersRazorRenderTests|DashboardIntegrationTests` từng có 8 baseline failure nay **21/21 PASS** khi chạy ngoài sandbox. Full repository Release **258 PASS / 41 SKIP / 0 FAIL**; skip là các suite opt-in cần SQL/Kestrel/config riêng, trong đó SQL Mini HR đã được chạy độc lập. Đây vẫn không phải browser/WPF/physical-device E2E hoặc production acceptance. [Ma trận](13-mini-hr-shift-salary-pos-kiosk-design.md).
 
 | Targeted test group | Evidence | Status |
 |---|---|---|
-| Employee normalization/null/duplicate, inactive settlement | `MiniHrBackendTests` 27/27 | INDEPENDENT TARGETED PASS |
+| Employee normalization/null/duplicate, inactive settlement; inactive assignment history | `MiniHrBackendTests` + CMS contract tests | TARGETED PASS — thuộc tổng 36/36 |
 | Overnight interval, Start=End, assignment invariants, shift-hour/overlap/Paid guards | `MiniHrBackendTests` + SQL acceptance | INDEPENDENT TARGETED PASS; early-finalize policy PENDING |
 | Full-time, part-time rounding, stale Draft, Pay races | Unit + disposable SQL | INDEPENDENT TARGETED PASS; rounding POLICY APPROVAL PENDING |
 | Kiosk wrong secret/exact assignment; POS strict missing/invalid assignment; receipt snapshot | Unit + disposable SQL | INDEPENDENT TARGETED PASS |
-| SQL migration/apply/rollback/reapply + concurrency + cleanup | `BOOKKIOSK_QA_SQL_MASTER` → `.\SQLEXPRESS02` disposable database | PASS — 9/9 SQL tests; cleanup PASS |
-| CMS/WPF integration and full flow | Khang chưa triển khai | FE/INTEGRATION PENDING |
+| SQL migration/apply/rollback/reapply + concurrency + cleanup | `BOOKKIOSK_QA_SQL_MASTER` → `MSI\SQLEXPRESS02` disposable database | PASS — 11/11 SQL tests; fixture cleanup |
+| CMS/WPF integration and full flow | Source PR #119 đã hợp nhất; runtime browser/WPF chưa nghiệm thu | IMPLEMENTED / FULL E2E PENDING |
 | Existing Backend regression khả dụng | 122 PASS, 39 SKIP khi SQL opt-in không set | PASS trong phạm vi khả dụng; upload-security source compile sau restore assets |
-| Full repository regression | 241 PASS, 39 SKIP, 8 FAIL | FAIL — 8 CMS Razor/Dashboard HTTP 500 ngoài Mini HR diff; không sửa FE theo strict scope |
+| Baseline CMS regression subset | `OrdersRazorRenderTests|DashboardIntegrationTests` | PASS — 21/21 trên nhánh tích hợp; không thay thế full repository run |
+| Full repository Release regression | Không bật các fixture opt-in | PASS — 258 passed, 41 skipped, 0 failed; skip phải được giải thích theo từng environment gate |
 
 ## 1. Phạm vi và nguyên tắc
 

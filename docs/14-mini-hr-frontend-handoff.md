@@ -6,7 +6,7 @@
 
 **Owner:** Backend `@Unknown4505`; Frontend `@lehuukhang`
 
-**Status:** Backend **IMPLEMENTED IN PR #118**; independent targeted 27/27 và SQL disposable 9/9 PASS ngày 2026-12-01; toàn bộ CMS/WPF vẫn **FE PENDING**.
+**Status:** Backend PR #118 và Frontend PR #119 đã được hợp nhất vào `feat/leader-mini-hr-final`, sau đó Leader remediation contract cross-layer. Source FE không còn pending; trạng thái là **IMPLEMENTED ON INTEGRATION BRANCH / NOT MERGED / FULL E2E PENDING**. Evidence: targeted 36/36, SQL 11/11, CMS regression subset 21/21 PASS.
 
 ## 1. Response và lỗi chung
 
@@ -24,10 +24,11 @@ Tất cả endpoint dùng `ApiResponseDto<T>`. HTTP: `400` input sai; `401` thi�
 | PUT | `/api/work-shifts/{id}/assignments` | Admin | Full replacement atomic của danh sách phân công |
 | POST | `/api/work-shifts/{id}/finalize` | Admin | Actor từ JWT; mọi assignment active phải có `workedHours` |
 | GET | `/api/pos/active-shifts` | Admin, Staff | Chỉ ca/assignment/Employee đang hợp lệ; không fallback toàn bộ Employees |
+| GET | `/api/pos/assignment-policy` | Admin, Staff | `{ strictAssignmentRequired }`; nếu request lỗi, FE không được tự suy luận strict OFF |
 | GET | `/api/hr/kiosks` | Admin | Nguồn lookup an toàn khi phân công; chỉ `kioskId`, `kioskName`, `status`, `areaName` |
 | GET/POST | `/api/salary-payments` | Admin | Filter hoặc tạo Draft do server tính |
 | GET/PUT | `/api/salary-payments/{id}` | Admin; GET own Paid cho Manager/Staff | PUT chỉ Draft |
-| POST | `/api/salary-payments/{id}/pay` | Admin | Atomic Draft→Paid; stale/concurrent trả 409 |
+| POST | `/api/salary-payments/{id}/pay` | Admin | Body `{ confirmationRevision }`; malformed 400; stale/concurrent 409 và bắt buộc reload/review |
 | GET | `/api/salary-payments/me` | Manager, Staff | Chỉ Paid của Employee map đúng JWT UserId |
 | POST | `/api/orders/counter/checkout` | Admin, Staff | Thêm `assignmentId` nullable trong rollout legacy |
 | POST | `/api/orders/kiosk/checkout` | API key + device credential khi có `kioskId` | Thêm `kioskId`; header `X-KIOSK-SECRET` |
@@ -107,7 +108,7 @@ FE không gửi employment snapshot, giờ, rate, base hoặc net. Backend tính
 }
 ```
 
-Dropdown bắt buộc lấy từ `/api/pos/active-shifts`, không dùng `/api/employees`. Đổi lựa chọn chỉ áp dụng Order mới. Không gửi employee code/name; Backend snapshot từ DB. `Orders.UserId` vẫn là tài khoản CMS tạo đơn.
+Dropdown bắt buộc lấy từ `/api/pos/active-shifts`, không dùng `/api/employees`; policy lấy từ `/api/pos/assignment-policy`. Strict OFF cho phép bỏ `assignmentId`, nhưng nếu đã gửi thì Backend vẫn từ chối ID invalid. Strict ON bắt buộc assignment hợp lệ. Đổi lựa chọn chỉ áp dụng Order mới. Không gửi employee code/name; Backend snapshot từ DB. `Orders.UserId` vẫn là tài khoản CMS tạo đơn.
 
 ### Kiosk checkout
 

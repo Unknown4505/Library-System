@@ -1,6 +1,6 @@
 # Mini HR, ca làm, lương và nhân viên trên hóa đơn — LEADER-HR-01
 
-**Implementation baseline:** `origin/main@b5da888a572b735bd34d02b3540227e9b3df9a72`. **Trạng thái remediation 2026-12-01:** Leader `@Unknown4505` đã triển khai Backend Employee/Shift/Salary, POS/Kiosk resolver và receipt snapshots trên PR #118. Independent targeted QA 27/27 và SQL disposable 9/9 PASS; CMS/WPF vẫn **FE PENDING**. Chưa MERGED và không phải bằng chứng full E2E PASS.
+**Implementation baseline:** `origin/main@b5da888a572b735bd34d02b3540227e9b3df9a72`. **Trạng thái consolidated integration 2026-12-01:** Backend PR #118 của Leader và Frontend PR #119 của Khang đã được hợp nhất sạch vào `feat/leader-mini-hr-final`; Leader remediation các contract cross-layer. Targeted 36/36, SQL disposable 11/11 và CMS regression subset 21/21 PASS. Chưa MERGED và không phải bằng chứng full E2E/production PASS.
 
 ## 1. Quyết định và ranh giới ứng dụng
 
@@ -56,17 +56,18 @@ Tất cả dùng `ApiResponseDto<T>` hiện hữu; 400 input sai, 401 thiếu au
 | PUT | `/api/work-shifts/{id}/assignments` | Admin | Phân công, AssignedKioskId, giờ, active; unique và conflict |
 | POST | `/api/work-shifts/{id}/finalize` | Admin | Chốt actor/time; thiếu giờ hoặc đã chốt trả 409 |
 | GET | `/api/pos/active-shifts` | Admin, Staff | Ca hiện tại và nhân viên hợp lệ; không fallback toàn bộ |
+| GET | `/api/pos/assignment-policy` | Admin, Staff | Chỉ trả boolean strict POS; không lộ secret hoặc cấu hình khác |
 | GET | `/api/hr/kiosks` | Admin | Lookup Kiosk tối thiểu cho màn hình phân công; không trả credential/telemetry nhạy cảm |
 | GET/POST | `/api/salary-payments` | Admin | Lọc kỳ hoặc tạo Draft do Backend tính |
 | GET/PUT | `/api/salary-payments/{id}` | Admin; own Paid GET theo JWT cá nhân | Chi tiết/sửa Draft; row ownership |
-| POST | `/api/salary-payments/{id}/pay` | Admin | Draft→Paid atomic, 409 khi cạnh tranh |
+| POST | `/api/salary-payments/{id}/pay` | Admin | Body confirmation revision; Draft→Paid CAS atomic, 400 malformed và 409 stale/race |
 | GET | `/api/salary-payments/me` | Manager, Staff tài khoản cá nhân | Chỉ own Paid; shared POS không dùng selected employee |
 
 POS checkout nhận `assignmentId`; Kiosk checkout nhận `kioskId` và header `X-KIOSK-SECRET`; Order detail/list/receipt trả snapshot. `HrIdentity:StrictPosAssignment` và `HrIdentity:StrictKioskIdentity` mặc định `false`; strict mode không fallback. Secret từng Kiosk chỉ đến từ server configuration/environment, không commit vào repository. DTO cụ thể: `EmployeeDto`, `WorkShiftDto` với assignments, `SalaryPaymentDto`, `PosReceiptDto` và `ReceiptDto` mở rộng. Backend lấy actor và employee snapshot từ dữ liệu server.
 
 ## 6. QA, migration và handoff
 
-**Independent remediation evidence 2026-12-01:** migration apply/rollback/reapply PASS trên SQL database disposable và cleanup PASS; targeted Debug/Release 27/27; SQL/HTTP/concurrency 9/9, gồm Pay-vs-shift mutation và checkout-vs-assignment invalidation; Backend regression khả dụng 122 PASS/39 opt-in SKIP. Full repository run 241 PASS/39 SKIP/8 FAIL do các CMS Razor/Dashboard HTTP 500 ngoài Mini HR diff; strict Backend scope không sửa các file FE đó. Upload-security test source compile sau khi NuGet assets được restore; Kestrel/SQL cases vẫn opt-in SKIP trong run không cấu hình môi trường. Không suy rộng targeted QA thành CMS/WPF E2E hoặc production PASS.
+**Consolidated evidence 2026-12-01:** Debug/Release build PASS; targeted Backend/CMS contract Release 36/36; SQL disposable 11/11; nhóm CMS regression từng có 8 lỗi baseline nay 21/21 PASS ngoài sandbox; full repository Release 258 PASS/41 environment-gated SKIP/0 FAIL. Coverage mới gồm POS legacy/strict matrix, inactive assignment history giữ read-only, salary stale revision kể cả cùng Net nhưng khác thành phần, và ReceiptDto dùng chung. Không suy rộng automated QA thành browser/WPF/physical-device E2E hoặc production PASS.
 
 **Backend Mini HR @Unknown4505 (Leader):** Employee API → Shift/Assignment API → POS validation/snapshot → Kiosk device validation/responsibility resolution → Salary Draft/Paid → receipt contract. **Frontend @lehuukhang:** CMS Employees → CMS Shifts → POS chọn người trong ca/receipt → CMS Salary → WPF Kiosk device config/receipt hiển thị mã/tên Backend trả → integration tests. **@thien33 không còn owner Backend của riêng Mini HR**, ownership module khác giữ nguyên. Kiosk không có UI chọn nhân viên. Các GitHub issues dưới đây chỉ là draft, chưa tạo.
 
@@ -87,10 +88,10 @@ POS checkout nhận `assignmentId`; Kiosk checkout nhận `kioskId` và header `
 | HR Employee API | @Unknown4505 | P0 | HR-DB | API/Controllers, Application/Services/DTOs, Infrastructure/Repositories | **IMPLEMENTED IN BRANCH**; Admin CRUD/status; unique EmployeeCode/UserId; không hard delete |
 | HR Shift/Assignment API | @Unknown4505 | P0 | Employee API | API, Application, Infrastructure | **IMPLEMENTED IN BRANCH**; nhiều nhân viên/ca; finalize; overlap/inactive/paid guards |
 | HR Salary Draft/Paid API | @Unknown4505 | P0 | Shift API | API, Application, Infrastructure | **IMPLEMENTED IN BRANCH**; Full-time/Part-time snapshot, atomic Pay, own-Paid authorization |
-| HR POS employee resolution | @Unknown4505 | P0 | Shift API | OrdersController, OrderService, Order DTOs | **IMPLEMENTED IN BRANCH / LEGACY GATE OFF**; FE PENDING |
+| HR POS employee resolution | BE @Unknown4505; FE @lehuukhang; remediation Leader | P0 | Shift API | OrdersController, OrderService, CMS POS | **INTEGRATED / NOT MERGED**; legacy/strict policy contract implemented; rollout pending |
 | HR Kiosk device/responsibility resolution | @Unknown4505 | P0 | Shift API, device credential decision | Kiosk/Orders API, Application | **IMPLEMENTED IN BRANCH / PRODUCTION ROLLOUT PENDING** |
 | HR receipt backend contract | @Unknown4505 | P0 | POS/Kiosk resolution | PosReceiptDto, ReceiptDto, OrderService | **IMPLEMENTED IN BRANCH**; snapshot-first, legacy nullable |
-| HR Backend automated QA | @Unknown4505 | P0 | BE tasks | BookKiosk.Tests/Backend | Independent targeted 27/27 + SQL disposable 9/9 PASS; full CMS/WPF E2E pending |
+| HR combined automated QA | @Unknown4505 | P0 | BE+FE tasks | BookKiosk.Tests | Targeted 36/36 + SQL disposable 11/11 + CMS subset 21/21 PASS; full E2E pending |
 | HR Employee CMS | @lehuukhang | P0 | Employee API | CMS Controllers/Views/Models | CRUD/status với API thật; tiền chỉ Admin thấy |
 | HR Shift CMS | @lehuukhang | P0 | Shift API | CMS Controllers/Views/Models | Phân công, Kiosk primary, nhập giờ, chốt; không cho sửa Paid source |
 | HR Salary CMS | @lehuukhang | P0 | Salary API | CMS Controllers/Views/Models | Draft/Paid và lịch sử trên một màn hình; không tính tiền ở FE |
