@@ -13,6 +13,8 @@ public sealed class ReceiptDto
     public string OrderCode { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime CompletedAt { get; set; }
+    public string? EmployeeCode { get; set; }
+    public string? EmployeeName { get; set; }
     public List<ReceiptLineDto> Items { get; set; } = new();
     public decimal SubTotal { get; set; }
     public int? PromotionId { get; set; }

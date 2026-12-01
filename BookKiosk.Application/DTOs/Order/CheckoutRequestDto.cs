@@ -2,6 +2,7 @@ namespace BookKiosk.Application.DTOs.Order;
 
 public class CheckoutRequestDto
 {
+    public int? KioskId { get; set; }
     public int? MemberId { get; set; }
     public int PointsToUse { get; set; }
     public List<CheckoutItemDto> Items { get; set; } = new();

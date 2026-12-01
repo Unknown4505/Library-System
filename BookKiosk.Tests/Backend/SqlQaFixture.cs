@@ -22,6 +22,7 @@ public sealed class DisposableSqlQa : IAsyncLifetime
     private string? connection;
     private string? master;
     private bool created;
+    public string ConnectionString => connection ?? throw new InvalidOperationException("SQL QA is not configured.");
 
     public async Task InitializeAsync()
     {
