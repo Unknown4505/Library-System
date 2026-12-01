@@ -11,7 +11,11 @@ public class EmployeeShiftAssignmentConfiguration : IEntityTypeConfiguration<Emp
         builder.HasKey(a => a.AssignmentId);
         builder.Property(a => a.WorkedHours).HasColumnType("decimal(7,2)");
         builder.Property(a => a.Note).HasMaxLength(1000);
-        builder.ToTable("EmployeeShiftAssignments", t => t.HasCheckConstraint("CK_EmployeeShiftAssignments_WorkedHours", "[WorkedHours] IS NULL OR ([WorkedHours] >= 0 AND [WorkedHours] <= 744)"));
+        builder.ToTable("EmployeeShiftAssignments", t =>
+        {
+            t.HasCheckConstraint("CK_EmployeeShiftAssignments_AssignmentId_Positive", "[AssignmentId] >= 1");
+            t.HasCheckConstraint("CK_EmployeeShiftAssignments_WorkedHours", "[WorkedHours] IS NULL OR ([WorkedHours] >= 0 AND [WorkedHours] <= 744)");
+        });
         builder.HasIndex(a => new { a.WorkShiftId, a.EmployeeId }).IsUnique();
         builder.HasIndex(a => new { a.WorkShiftId, a.AssignedKioskId }).IsUnique().HasFilter("[AssignedKioskId] IS NOT NULL AND [IsActive] = 1");
         builder.HasIndex(a => a.EmployeeId);

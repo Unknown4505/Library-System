@@ -1,6 +1,6 @@
 @{
     var live = ViewData["MiniHrLive"] is true;
-    ViewData["Title"] = "Nhân viên";
+    ViewData["Title"] = "Quản lý nhân viên";
 }
 
 @section Styles {
@@ -8,16 +8,16 @@
 }
 
 <div class="mini-hr-page" data-mini-hr-page="employees">
-<div class="mb-4">
-    <h1 class="h3">Nhân viên</h1>
-    <p class="text-muted mb-0">Quản lý hồ sơ, loại làm việc và tài khoản liên kết.</p>
-</div>
+<header class="mini-hr-page-header">
+    <div><h1>Quản lý nhân viên</h1><p>Quản lý hồ sơ, loại làm việc và tài khoản liên kết.</p></div>
+    @if (live) { <button id="mini-hr-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm nhân viên</button> }
+</header>
 
 <partial name="_ApiPending" model='"Danh sách và thao tác quản lý hồ sơ sẽ mở khi API nhân viên sẵn sàng."' />
 
-<section class="card mb-4" aria-labelledby="employees-list">
+<section class="card mini-hr-card" aria-labelledby="employees-list">
     <div class="card-body">
-        <h2 class="h5 mb-3" id="employees-list">Danh sách nhân viên</h2>
+        <div class="mini-hr-section-heading"><div><h2 id="employees-list">Danh sách nhân viên</h2><p>Tìm kiếm và quản lý trạng thái hồ sơ nhân viên.</p></div></div>
         <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-md-6">
                 <label class="form-label" for="employee-search">Mã hoặc tên nhân viên</label>
@@ -39,7 +39,7 @@
         @if (live)
         {
             <button id="mini-hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
-            <div id="mini-hr-paging" class="d-flex flex-wrap gap-2 mt-3" aria-label="Phân trang" hidden>
+            <div id="mini-hr-paging" class="mini-hr-pagination" aria-label="Phân trang" hidden>
                 <button id="mini-hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
                 <span id="mini-hr-page-number" class="align-self-center"></span>
                 <button id="mini-hr-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button>
@@ -48,14 +48,13 @@
         @if (live)
         {
             <div id="mini-hr-list" class="mt-3"></div>
-            <button id="mini-hr-new" class="btn btn-outline-primary mt-3" type="button">Thêm nhân viên</button>
         }
     </div>
 </section>
 
-<details class="card mb-4" id="mini-hr-editor">
-    <summary class="card-header bg-white fw-semibold">Mẫu hồ sơ nhân viên</summary>
+<section class="card mini-hr-card mini-hr-editor" id="mini-hr-editor" hidden aria-labelledby="employee-editor-title">
     <div class="card-body">
+        <div class="mini-hr-section-heading mini-hr-editor-heading"><div><h2 id="employee-editor-title">Hồ sơ nhân viên</h2><p>Thông tin cá nhân, công việc, tài khoản và cấu hình lương.</p></div><button id="mini-hr-cancel" class="btn btn-sm btn-outline-secondary" type="button">Đóng</button></div>
         <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-md-6">
                 <label class="form-label" for="employee-code">Mã nhân viên</label>
@@ -102,15 +101,11 @@
             </div>
             <div class="col-12 d-flex flex-wrap gap-2">
                 <button id="employee-save" class="btn btn-primary" type="button">Lưu hồ sơ</button>
-                @if (live)
-                {
-                    <button id="mini-hr-cancel" class="btn btn-outline-secondary" type="button">Hủy</button>
-                }
                 <button id="employee-disable" class="btn btn-outline-danger" type="button">Vô hiệu hóa</button>
             </div>
         </fieldset>
     </div>
-</details>
+</section>
 </div>
 
 @section Scripts {

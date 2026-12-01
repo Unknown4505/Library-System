@@ -126,6 +126,8 @@ BEGIN
         CONSTRAINT [PK_Employees] PRIMARY KEY ([EmployeeId]),
         CONSTRAINT [FK_Employees_Users_UserId]
             FOREIGN KEY ([UserId]) REFERENCES [dbo].[Users]([UserId]) ON DELETE NO ACTION,
+        CONSTRAINT [CK_Employees_EmployeeId_Positive]
+            CHECK ([EmployeeId] >= 1),
         CONSTRAINT [CK_Employees_CurrentBaseSalary]
             CHECK ([CurrentBaseSalary] IS NULL OR [CurrentBaseSalary] >= 0)
     );
@@ -176,6 +178,8 @@ BEGIN
             FOREIGN KEY ([EmployeeId]) REFERENCES [dbo].[Employees]([EmployeeId]) ON DELETE NO ACTION,
         CONSTRAINT [FK_SalaryPayments_Users_PaidByUserId]
             FOREIGN KEY ([PaidByUserId]) REFERENCES [dbo].[Users]([UserId]) ON DELETE NO ACTION,
+        CONSTRAINT [CK_SalaryPayments_SalaryPaymentId_Positive]
+            CHECK ([SalaryPaymentId] >= 1),
         CONSTRAINT [CK_SalaryPayments_PayMonth]
             CHECK ([PayMonth] >= 1 AND [PayMonth] <= 12),
         CONSTRAINT [CK_SalaryPayments_Amounts]

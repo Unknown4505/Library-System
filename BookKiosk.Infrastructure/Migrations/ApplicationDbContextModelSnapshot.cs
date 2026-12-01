@@ -225,6 +225,8 @@ namespace BookKiosk.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_Employees_CurrentBaseSalary", "[CurrentBaseSalary] IS NULL OR [CurrentBaseSalary] >= 0");
 
+                            t.HasCheckConstraint("CK_Employees_EmployeeId_Positive", "[EmployeeId] >= 1");
+
                             t.HasCheckConstraint("CK_Employees_EmploymentType", "[EmploymentType] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_Employees_HourlyRate", "[HourlyRate] IS NULL OR [HourlyRate] >= 0");
@@ -279,6 +281,8 @@ namespace BookKiosk.Infrastructure.Migrations
 
                     b.ToTable("EmployeeShiftAssignments", null, t =>
                         {
+                            t.HasCheckConstraint("CK_EmployeeShiftAssignments_AssignmentId_Positive", "[AssignmentId] >= 1");
+
                             t.HasCheckConstraint("CK_EmployeeShiftAssignments_WorkedHours", "[WorkedHours] IS NULL OR ([WorkedHours] >= 0 AND [WorkedHours] <= 744)");
                         });
                 });
@@ -802,6 +806,8 @@ namespace BookKiosk.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_SalaryPayments_PayMonth", "[PayMonth] >= 1 AND [PayMonth] <= 12");
 
+                            t.HasCheckConstraint("CK_SalaryPayments_SalaryPaymentId_Positive", "[SalaryPaymentId] >= 1");
+
                             t.HasCheckConstraint("CK_SalaryPayments_Status", "[Status] IN (1, 2)");
                         });
                 });
@@ -931,6 +937,8 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.ToTable("WorkShifts", null, t =>
                         {
                             t.HasCheckConstraint("CK_WorkShifts_Status", "[Status] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_WorkShifts_WorkShiftId_Positive", "[WorkShiftId] >= 1");
                         });
                 });
 

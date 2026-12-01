@@ -6,7 +6,18 @@
 
 **Owner:** Backend `@Unknown4505`; Frontend `@lehuukhang`
 
-**Status:** Backend PR #118 và Frontend PR #119 đã được hợp nhất vào `feat/leader-mini-hr-final`, sau đó Leader remediation contract cross-layer. Source FE không còn pending; trạng thái là **IMPLEMENTED ON INTEGRATION BRANCH / NOT MERGED / FULL E2E PENDING**. Evidence: targeted 36/36, SQL 11/11, CMS regression subset 21/21 PASS.
+**Status:** Backend PR #118 và Frontend PR #119 đã được hợp nhất qua PR #120. Source FE hiện có remediation CMS Mini HR trên `c8`; Backend/SQL đã được kiểm tra độc lập, còn visual/browser acceptance do Leader tự nghiệm thu. Không suy rộng kết quả Backend/SQL thành full E2E PASS.
+
+## 0. CMS Mini HR workflow sau remediation ngày 01/12/2026
+
+- WorkShift dùng trạng thái UI tường minh `CREATE`, `EDIT`, `READ-ONLY`. Nút **Tạo ca** luôn xóa ID và state phân công cũ rồi gọi create; **Lưu thay đổi** chỉ gửi ID của ca đang chọn. Sau create, danh sách được tải lại và thông báo nếu bản ghi mới bị bộ lọc hiện tại che khuất.
+- Form giờ thực tế dùng hai số nguyên **giờ/phút**. Để trống được gửi `null`; nhập `0 giờ 0 phút` được gửi `0`. Phút giới hạn `0..59` và theo bước 3 phút để quy đổi chính xác sang contract `decimal(7,2)` mà không làm tròn ngầm; dữ liệu lịch sử không biểu diễn tròn theo phút được giữ nguyên nếu người dùng không nhập lại. Backend tiếp tục là validation cuối cùng.
+- Phân công vẫn theo full replacement atomic. Dòng chỉ chuyển thành dirty state sau **Thêm / cập nhật dòng**, rồi Admin bấm **Lưu phân công** một lần. Kiosk là tùy chọn; lookup rỗng hợp lệ không khóa lưu, lookup lỗi thì khóa mutation, hiển thị lỗi và cho tải lại để tránh ghi đè `AssignedKioskId` đã lưu bằng dữ liệu không xác định.
+- **Chốt ca** chỉ bật khi ca Open, có assignment active, mọi assignment active có WorkedHours (kể cả `0`), không còn thay đổi chưa lưu và không có request/conflict yêu cầu reload. Ca Finalized chuyển read-only.
+- Employees, WorkShifts và SalaryPayments dùng cùng page header, card, editor panel, spacing và responsive rules. Thay đổi này không thêm API, migration hay nghiệp vụ mới.
+- Migration `20261201075412_EnforcePositiveMiniHrIds` xử lý các bản ghi `Id <= 0` (nếu có), reseed `IDENTITY` và bổ sung `CHECK ([Id] >= 1)` cho `Employees`, `WorkShifts`, `EmployeeShiftAssignments`, `SalaryPayments` để đảm bảo API luôn trả `employeeId >= 1` cho các dropdown phân công ca và bảng lương.
+
+**QA tại working tree `c8` trước commit:** Debug/Release build PASS bằng output tách riêng do API/CMS local đang khóa output mặc định; `MiniHrBackendTests` 33/33 PASS; `MiniHrSqlAcceptanceTests` 12/12 PASS trên database disposable `MSI\SQLEXPRESS02`; toàn bộ namespace Backend + SQL 175/175 PASS. Browser/visual QA và screenshot **NOT RUN — LEADER ACCEPTANCE**, theo chỉ đạo Leader; không ghi UI PASS hoặc full E2E PASS. AutoMapper 13.0.1 và `System.Security.Cryptography.Pkcs` 9.0.11 vẫn có advisory NuGet và là security dependency follow-up riêng.
 
 ## 1. Response và lỗi chung
 
