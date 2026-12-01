@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Configuration;
 using BookKiosk.Application.DTOs.Books;
 using BookKiosk.Application.DTOs.Common;
 using BookKiosk.Application.DTOs.Kiosk;
@@ -16,10 +17,12 @@ namespace BookKiosk.Kiosk.Services.Api;
 public class BookKioskApiClient : IBookKioskApiClient
 {
     private readonly HttpClient _httpClient;
+    private readonly IConfiguration? _configuration;
 
-    public BookKioskApiClient(HttpClient httpClient)
+    public BookKioskApiClient(HttpClient httpClient, IConfiguration? configuration = null)
     {
         _httpClient = httpClient;
+        _configuration = configuration;
     }
 
     // ── Helper Wrapper ────────────────────────────────────────────────────────
@@ -107,19 +110,45 @@ public class BookKioskApiClient : IBookKioskApiClient
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync("api/orders/kiosk/checkout", request);
+            var secret = _configuration?["KioskSettings:CheckoutDeviceSecret"];
+            var useIdentity = _configuration?.GetValue<bool>("KioskSettings:UseCheckoutDeviceIdentity") == true
+                || !string.IsNullOrWhiteSpace(secret);
+            using var message = new HttpRequestMessage(HttpMethod.Post, "api/orders/kiosk/checkout");
+            if (useIdentity)
+            {
+                if (!int.TryParse(_configuration?["KioskSettings:KioskId"], out var kioskId) || kioskId <= 0
+                    || string.IsNullOrWhiteSpace(secret) || secret.Any(ch => ch < 33 || ch > 126))
+                    return ApiResponseDto<CheckoutResponseDto>.Error("DEVICE_CONFIGURATION",
+                        "Máy chưa được cấu hình định danh thanh toán. Vui lòng liên hệ nhân viên hỗ trợ.");
+
+                message.Headers.Add("X-KIOSK-SECRET", secret);
+                message.Content = JsonContent.Create(new { kioskId, request.MemberId, request.PointsToUse, request.Items });
+            }
+            else
+            {
+                message.Content = JsonContent.Create(request);
+            }
+
+            using var response = await _httpClient.SendAsync(message);
+            if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                return ApiResponseDto<CheckoutResponseDto>.Error("CHECKOUT_UNAUTHORIZED",
+                    "Máy chưa được xác thực để tạo đơn. Vui lòng liên hệ nhân viên hỗ trợ.");
+
             var result = await response.Content.ReadFromJsonAsync<ApiResponseDto<CheckoutResponseDto>>(
                 new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                
+
+            if (!response.IsSuccessStatusCode && (result == null || result.Success))
+                return ApiResponseDto<CheckoutResponseDto>.Error("CHECKOUT_FAILED",
+                    "Máy chủ từ chối tạo đơn. Vui lòng liên hệ nhân viên hỗ trợ.");
             return result ?? ApiResponseDto<CheckoutResponseDto>.Error("PARSE_ERROR", "Lỗi parse JSON");
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            return ApiResponseDto<CheckoutResponseDto>.Error("NETWORK_ERROR", $"Lỗi kết nối tới máy chủ: {ex.Message}");
+            return ApiResponseDto<CheckoutResponseDto>.Error("NETWORK_ERROR", "Không thể kết nối máy chủ để tạo đơn.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return ApiResponseDto<CheckoutResponseDto>.Error("ERROR", ex.Message);
+            return ApiResponseDto<CheckoutResponseDto>.Error("ERROR", "Không xác nhận được kết quả tạo đơn. Vui lòng liên hệ nhân viên hỗ trợ.");
         }
     }
 

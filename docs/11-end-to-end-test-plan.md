@@ -1,6 +1,18 @@
 # Kế hoạch kiểm thử End-to-End — BookKiosk
 
-> **Mini HR QA:** Migration mới đã scaffold; SQL runtime NOT VERIFIED. HR-DB-01..08 cần QA disposable; HR-POS-01..07, HR-KIOSK-01..10 và SAL-01..13 là acceptance PLANNED / NOT RUN. [Ma trận Mini HR](13-mini-hr-shift-salary-pos-kiosk-design.md).
+> **Mini HR consolidated integration evidence (2026-12-01):** nhánh `feat/leader-mini-hr-final` hợp nhất PR #118/#119 và remediation cross-layer. Targeted Backend/CMS contract Release **36/36 PASS**; SQL disposable **11/11 PASS**; nhóm `OrdersRazorRenderTests|DashboardIntegrationTests` từng có 8 baseline failure nay **21/21 PASS** khi chạy ngoài sandbox. Full repository Release **258 PASS / 41 SKIP / 0 FAIL**; skip là các suite opt-in cần SQL/Kestrel/config riêng, trong đó SQL Mini HR đã được chạy độc lập. Đây vẫn không phải browser/WPF/physical-device E2E hoặc production acceptance. [Ma trận](13-mini-hr-shift-salary-pos-kiosk-design.md).
+
+| Targeted test group | Evidence | Status |
+|---|---|---|
+| Employee normalization/null/duplicate, inactive settlement; inactive assignment history | `MiniHrBackendTests` + CMS contract tests | TARGETED PASS — thuộc tổng 36/36 |
+| Overnight interval, Start=End, assignment invariants, shift-hour/overlap/Paid guards | `MiniHrBackendTests` + SQL acceptance | INDEPENDENT TARGETED PASS; early-finalize policy PENDING |
+| Full-time, part-time rounding, stale Draft, Pay races | Unit + disposable SQL | INDEPENDENT TARGETED PASS; rounding POLICY APPROVAL PENDING |
+| Kiosk wrong secret/exact assignment; POS strict missing/invalid assignment; receipt snapshot | Unit + disposable SQL | INDEPENDENT TARGETED PASS |
+| SQL migration/apply/rollback/reapply + concurrency + cleanup | `BOOKKIOSK_QA_SQL_MASTER` → `MSI\SQLEXPRESS02` disposable database | PASS — 11/11 SQL tests; fixture cleanup |
+| CMS/WPF integration and full flow | Source PR #119 đã hợp nhất; runtime browser/WPF chưa nghiệm thu | IMPLEMENTED / FULL E2E PENDING |
+| Existing Backend regression khả dụng | 122 PASS, 39 SKIP khi SQL opt-in không set | PASS trong phạm vi khả dụng; upload-security source compile sau restore assets |
+| Baseline CMS regression subset | `OrdersRazorRenderTests|DashboardIntegrationTests` | PASS — 21/21 trên nhánh tích hợp; không thay thế full repository run |
+| Full repository Release regression | Không bật các fixture opt-in | PASS — 258 passed, 41 skipped, 0 failed; skip phải được giải thích theo từng environment gate |
 
 ## 1. Phạm vi và nguyên tắc
 
@@ -147,18 +159,20 @@ Các dòng kết quả 2026-10-11 ở trên là evidence lịch sử. #19/#20 hi
 | Test | Mức | Expected | Trạng thái hiện tại |
 |---|---|---|---|
 | HR-MODEL-01 | Build/model | `Admin=1`, `Staff=2`, `Manager=3`; Employee/User filtered unique; salary unique/check/RESTRICT | PASS — 2/2 automated model-contract tests |
-| HR-SQL-01 | SQL integration | Migration additive tạo 19 bảng, giữ dữ liệu/precision cũ, rollback sạch trên DB QA disposable | BLOCKED — ENV |
+| HR-SQL-01 | SQL integration | Migration additive tạo 19 bảng, giữ dữ liệu/precision cũ, rollback sạch trên DB QA disposable | PASS 2026-12-01 — apply/rollback/reapply + cleanup trên `BookKiosk_QA_<GUID>` |
 | RECEIPT-DTO | Contract/serialization | Shared `ReceiptDto` có đủ field server-owned và không serialize dữ liệu nhạy cảm | PASS — 2/2 contract tests |
 | RECEIPT-200 | HTTP contract | Paid + CompletedAt → 200 `ApiResponseDto<ReceiptDto>` từ persisted rows, GET không side effect | PASS — BACKEND TARGETED QA; PR #35/#52 MERGED |
 | RECEIPT-404 | HTTP contract | order không tồn tại → 404 | PASS — BACKEND TARGETED QA |
 | RECEIPT-409 | HTTP contract | Pending/Cancelled → 409, không trả receipt | PASS — BACKEND TARGETED QA |
 | RECEIPT-PRIVACY | Contract/security | Không có CostPrice, phone/member PII | PASS — BACKEND TARGETED QA |
 | RECEIPT-UI-PDF | WPF/targeted | Paid polling → API → UI/mock printer/PDF cùng DTO | PASS — TARGETED QA; PR #40 MERGED; UI E2E NOT RUN |
-| SALARY-RBAC | HTTP/security | Admin/Manager/Staff đúng policy và row authorization, không lộ lương người khác | BLOCKED — API chưa implement |
+| SALARY-RBAC | HTTP/security | Admin/Manager/Staff đúng policy và row authorization, không lộ lương người khác | PASS targeted SQL/HTTP — stale Admin JWT 403; own Paid 200; other Paid 403 |
 
 Không chạy API để thử migration vì startup auto-migrate. EF CLI scaffold qua design-time factory không khởi chạy API. SQL chỉ được chạy khi `BOOKKIOSK_TEST_SQLSERVER` đã được xác minh trỏ tới database `BookKiosk_QA_<run-id>` disposable.
 
 ### Evidence lượt 2026-10-16 — `origin/main@efcd388a` + `codex/leader-workflow-integration`
+
+> Bảng dưới đây là evidence lịch sử của lượt 2026-10-16. Các trạng thái `BLOCKED — ENV`/`NOT RUNTIME TESTED` trong bảng không ghi đè kết quả Mini HR remediation ngày 2026-12-01 ở đầu tài liệu.
 
 | Kiểm tra | Kết quả | Evidence / giới hạn |
 |---|---|---|
@@ -172,9 +186,9 @@ Không chạy API để thử migration vì startup auto-migrate. EF CLI scaffol
 
 Security follow-up riêng từ restore metadata của targeted tests: `NU1903` cho `AutoMapper 13.0.1`; `NU1902` và `NU1903` cho transitive `System.Security.Cryptography.Pkcs 9.0.11` qua `Microsoft.Data.SqlClient 6.1.6`. V6.2 không nâng package; cần dependency review/regression riêng. `NU1900` chỉ cho biết vulnerability feed không truy vấn được tại một số lượt restore, không chứng minh package an toàn hoặc có lỗ hổng mới.
 
-### Salary contract tests — APPROVED DESIGN, IMPLEMENTATION PLANNED
+### Salary contract tests — historical plan; Backend implemented in PR #118
 
-Các ca dưới đây là acceptance plan cho HR-DEC-01/02/03. Salary Service/API chưa tồn tại nên tất cả đều **PLANNED / NOT RUN**, không phải PASS.
+Các ca dưới đây được tạo khi Salary Service/API chưa tồn tại. Trạng thái chi tiết lịch sử được giữ để truy vết; evidence mới ngày 2026-12-01 xác minh targeted salary calculation, stale Draft, current-role/ownership, inactive settlement và SQL concurrency, nhưng chưa tự động biến mọi dòng historical plan thành full E2E PASS.
 
 | ID | Test tối thiểu | Expected | Trạng thái |
 |---|---|---|---|

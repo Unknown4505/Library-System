@@ -27,7 +27,9 @@ public class OrdersController : ControllerBase
 
         try
         {
-            var response = await _orderService.CheckoutKioskAsync(request);
+            var response = await _orderService.CheckoutKioskAsync(
+                request,
+                Request.Headers["X-KIOSK-SECRET"].FirstOrDefault());
             return Ok(ApiResponseDto<CheckoutResponseDto>.Ok(response));
         }
         catch (ArgumentException ex)
@@ -105,6 +107,7 @@ public class OrdersController : ControllerBase
 
     [HttpPost("counter/checkout")]
     [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Staff")]
+    [ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
     public async Task<IActionResult> CheckoutCounter([FromBody] CounterCheckoutRequestDto request)
     {
         try

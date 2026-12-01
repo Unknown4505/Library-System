@@ -1,6 +1,6 @@
 # Kiến Trúc Bảo Mật (Security Architecture) — BookKiosk
 
-> **Mini HR identity:** POS chọn nhân viên trong ca bằng tài khoản quầy chung chỉ ghi trách nhiệm nghiệp vụ. Quyền xem own Paid vẫn cần JWT cá nhân map `Employees.UserId`. `KioskId` từ cấu hình/heartbeat chưa xác thực máy. [Thiết kế chi tiết](13-mini-hr-shift-salary-pos-kiosk-design.md).
+> **Mini HR identity (integration branch, 2026-12-01):** POS `assignmentId` chỉ ghi trách nhiệm nghiệp vụ; quyền xem own Paid vẫn cần JWT cá nhân map `Employees.UserId`. CMS đọc strict POS mode qua endpoint tối thiểu chỉ trả boolean; không suy luận strict OFF khi endpoint lỗi. Kiosk được ràng buộc `KioskId` với secret riêng từ cấu hình server qua `X-KIOSK-SECRET`; secret không nằm trong repository. Strict rollout mặc định tắt và vẫn **POLICY APPROVAL PENDING**. Salary Pay dùng confirmation revision server-derived và CAS; token không phải credential. [Thiết kế](13-mini-hr-shift-salary-pos-kiosk-design.md).
 
 <!-- AI_REVIEW_INSTRUCTION
 Nếu bạn là AI agent đọc file này:
@@ -142,10 +142,10 @@ Khi tích hợp SePay, hệ thống thanh toán cung cấp **Webhook Secret** th
 - Không log password, API key hoặc JWT. Mọi quyết định cho phép thoát Kiosk nên ghi audit tối thiểu gồm kiosk ID, actor và UTC timestamp khi Backend support.
 - `PasswordDialog` hardcode trong PR #11 không đạt contract Production; Khang phải thay trước khi nghiệm thu Release.
 
-## 7. Bảo mật dữ liệu nhân sự/lương — PLANNED
+## 7. Bảo mật dữ liệu nhân sự/lương — IMPLEMENTED IN BRANCH
 
 - Chỉ JWT role `Admin` được tạo Draft, xem toàn bộ và xác nhận `Draft → Paid`. Xác nhận Paid phải ghi Admin actor + UTC timestamp trong cùng transaction và không được thực hiện hai lần.
 - Manager và Staff chỉ xem phiếu Paid của chính Employee liên kết User; không xem Draft hoặc lương người khác. Không có Employee liên kết thì deny. Manager không được xác nhận Paid.
 - Backend phải lấy UserId từ JWT, map qua `Employees.UserId` và từ chối khi không map duy nhất; không tin ID do client cung cấp để quyết định ownership.
 - Phiếu Paid không sửa/xóa qua API thông thường. Không serialize `PasswordHash`; không đưa lương, email, điện thoại, secret hoặc token vào log.
-- Các quyền trên là **APPLICATION REQUIRED — APPROVED DESIGN (HR-DEC-02/03)** và API vẫn **PLANNED**. Database hiện chỉ enforce unique kỳ lương, range tháng, tiền không âm, status 1/2 và FK; chưa enforce công thức NetSalary, PayYear 2000..2100, actor/time theo status, concurrency hoặc authorization. Leader chốt không thêm SQL CHECK trong V6.3.
+- Các quyền trên là **IMPLEMENTED IN BRANCH** theo HR-DEC-02/03: Backend enforce công thức NetSalary, PayYear 2000..2100, actor/time, stale state, atomic Pay và JWT ownership. Database tiếp tục enforce unique kỳ lương, range tháng, tiền không âm, status 1/2 và FK; không thêm SQL CHECK. SQL/HTTP/full E2E chưa được nghiệm thu.

@@ -8,6 +8,7 @@ namespace BookKiosk.Application.DTOs.Order;
 
 public class CounterCheckoutRequestDto
 {
+    public int? AssignmentId { get; set; }
     public int? MemberId { get; set; }
     public int? PromotionId { get; set; }
     public int PointsToUse { get; set; } = 0;
@@ -74,6 +75,8 @@ public class PosReceiptDto
     public DateTime CreatedAt { get; set; }
     public DateTime CompletedAt { get; set; }
     public string CashierName { get; set; } = string.Empty;
+    public string? EmployeeCode { get; set; }
+    public string? EmployeeName { get; set; }
     public string MemberDisplayName { get; set; } = "Thành viên";
     public int? PointsEarned { get; set; }
     public List<PosReceiptItemDto> Items { get; set; } = new();
@@ -154,6 +157,8 @@ public class OrderListItemDto
     public int PointsUsed { get; set; }
     public decimal TotalAmount { get; set; }
     public string? CashierName { get; set; }
+    public string? EmployeeCode { get; set; }
+    public string? EmployeeName { get; set; }
     public bool HasMember { get; set; }
     public bool NeedsSupport { get; set; }
 }
@@ -184,6 +189,8 @@ public class OrderDetailDto
     public decimal PointsUsedAmount { get; set; }
     public decimal TotalAmount { get; set; }
     public string? CashierName { get; set; }
+    public string? EmployeeCode { get; set; }
+    public string? EmployeeName { get; set; }
 
     public string? MemberName { get; set; }
     public string? MemberPhone { get; set; }

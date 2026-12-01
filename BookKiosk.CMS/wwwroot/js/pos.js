@@ -1174,6 +1174,11 @@
             };
 
             try {
+                if (document.getElementById('posActiveShift')) {
+                    const assignmentId = await PosApp.AssignmentModule.validate();
+                    if (assignmentId === null) return;
+                    if (assignmentId > 0) payload.assignmentId = assignmentId;
+                }
                 const response = await fetch('/Pos/Checkout', {
                     method: 'POST',
                     headers: {
@@ -1214,6 +1219,7 @@
                         toastType = 'warning';
                     } else if (statusCode === 409) {
                         toastType = 'warning';
+                        await PosApp.AssignmentModule.refresh(true);
                     }
 
                     if (typeof showToast === 'function') {
@@ -1230,7 +1236,8 @@
                 if (checkoutBtn) checkoutBtn.disabled = false;
                 if (checkoutText) checkoutText.textContent = 'TẠO ĐƠN HÀNG (F9)';
                 if (typeof hideLoading === 'function') hideLoading();
-                PosApp.ScanModule.refocusScanner();
+                if (!document.activeElement?.matches('#posActiveShift, #posActiveEmployee, #posReloadAssignments'))
+                    PosApp.ScanModule.refocusScanner();
             }
         }
 
@@ -1709,7 +1716,9 @@
                 document.getElementById('receiptOrderCode').textContent = receipt.orderCode || '--';
                 document.getElementById('receiptCreatedAt').textContent = formatDateTime(receipt.createdAt);
                 document.getElementById('receiptCompletedAt').textContent = receipt.completedAt ? formatDateTime(receipt.completedAt) : '--/--/---- --:--';
-                document.getElementById('receiptCashierName').textContent = receipt.cashierName || 'Thu ngân';
+                document.getElementById('receiptCashierName').textContent =
+                    [receipt.employeeName?.trim() || receipt.cashierName || 'Thu ngân',
+                        receipt.employeeCode?.trim()].filter(Boolean).join(' · ');
                 document.getElementById('receiptMemberName').textContent = receipt.memberDisplayName || 'Khách vãng lai';
 
                 const pointsRow = document.getElementById('receiptPointsEarnedRow');
@@ -2024,7 +2033,95 @@
     })();
 
     // Tự động khởi chạy khi DOM tải xong
+    PosApp.AssignmentModule = (() => {
+        const get = id => document.getElementById(id);
+        let shifts = [];
+        let strictAssignmentRequired = null;
+        let loading;
+
+        function renderEmployees(assignmentId = '') {
+            const shift = get('posActiveShift');
+            const employee = get('posActiveEmployee');
+            const list = shifts.find(item => String(item.workShiftId) === shift.value)?.employees ?? [];
+            employee.replaceChildren(new Option('Chọn nhân viên', ''), ...list.map(item =>
+                new Option([item.employeeCode, item.employeeName].filter(Boolean).join(' · '), item.assignmentId)));
+            employee.value = list.some(item => String(item.assignmentId) === assignmentId) ? assignmentId : '';
+            employee.disabled = !list.length;
+        }
+
+        function refresh(clear = false) {
+            const shift = get('posActiveShift');
+            if (!shift) return Promise.resolve();
+            if (loading) return clear ? loading.then(() => refresh(true)) : loading;
+            const employee = get('posActiveEmployee');
+            const status = get('posAssignmentStatus');
+            const retry = get('posReloadAssignments');
+            const oldShift = shift.value;
+            const oldEmployee = clear ? '' : employee.value;
+            shift.disabled = employee.disabled = retry.disabled = true;
+            status.textContent = 'Đang tải ca đang hoạt động…';
+            loading = (async () => {
+                try {
+                    const [policyResponse, response] = await Promise.all([
+                        fetch('/Pos/AssignmentPolicy', { cache: 'no-store', headers: { Accept: 'application/json' } }),
+                        fetch('/Pos/ActiveShifts', { cache: 'no-store', headers: { Accept: 'application/json' } })
+                    ]);
+                    const [policy, result] = await Promise.all([policyResponse.json(), response.json()]);
+                    if (!policyResponse.ok || policyResponse.redirected ||
+                        typeof policy.data?.strictAssignmentRequired !== 'boolean' ||
+                        !response.ok || response.redirected || !Array.isArray(result.data)) throw new Error();
+                    strictAssignmentRequired = policy.data.strictAssignmentRequired;
+                    shifts = result.data.filter(item => Number.isInteger(item?.workShiftId) &&
+                        Array.isArray(item.employees) && item.employees.length &&
+                        item.employees.every(person => Number.isInteger(person?.assignmentId) && person.assignmentId > 0));
+                    shift.replaceChildren(new Option('Chọn ca', ''), ...shifts.map(item =>
+                        new Option(item.shiftName + ' · ' + item.workDate + ' · ' + item.startTime + '–' + item.endTime, item.workShiftId)));
+                    shift.value = shifts.some(item => String(item.workShiftId) === oldShift) ? oldShift : '';
+                    shift.disabled = !shifts.length;
+                    renderEmployees(oldEmployee);
+                    status.textContent = !shifts.length ? (strictAssignmentRequired ?
+                        'Không có ca và nhân viên đủ điều kiện. Không thể tạo đơn khi chế độ bắt buộc phân công đang bật.' :
+                        'Chưa có ca hợp lệ. Hệ thống đang cho phép bán hàng theo chế độ tương thích, không ghi nhận nhân viên phụ trách.') :
+                        (clear || (oldEmployee && !employee.value) ? 'Phân công cần xác nhận lại. Chọn nhân viên trước khi tạo đơn.' : '');
+                } catch {
+                    shifts = [];
+                    strictAssignmentRequired = null;
+                    shift.replaceChildren(new Option('Chọn ca', ''));
+                    renderEmployees();
+                    status.textContent = 'Không xác minh được chính sách phân công hoặc ca đang hoạt động. Hãy tải lại; hệ thống không tự chuyển sang chế độ tương thích.';
+                } finally {
+                    retry.disabled = false;
+                    loading = null;
+                }
+            })();
+            return loading;
+        }
+
+        return {
+            init() {
+                const shift = get('posActiveShift');
+                if (!shift) return;
+                shift.addEventListener('change', () => renderEmployees());
+                get('posReloadAssignments').addEventListener('click', () => refresh());
+                refresh();
+            },
+            refresh,
+            async validate() {
+                await refresh();
+                const employee = get('posActiveEmployee');
+                if (employee.value) return Number(employee.value);
+                if (strictAssignmentRequired === false) return 0;
+                const status = get('posAssignmentStatus');
+                if (!status.textContent) status.textContent = 'Chọn ca và nhân viên trước khi tạo đơn.';
+                const shift = get('posActiveShift');
+                (employee.disabled ? (shift.disabled ? get('posReloadAssignments') : shift) : employee).focus();
+                return null;
+            }
+        };
+    })();
+
     document.addEventListener('DOMContentLoaded', function () {
+        PosApp.AssignmentModule.init();
         PosApp.ScanModule.init();
         PosApp.CartModule.init();
         PosApp.MemberModule.init();

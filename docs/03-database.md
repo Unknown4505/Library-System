@@ -1,6 +1,6 @@
 # Database Schema & Data Dictionary — BookKiosk
 
-> **Mini HR schema (2026-11-18):** Migration additive `AddMiniHrShiftsAndOrderEmployeeSnapshots` đã scaffold cho ca, lương giờ và snapshot Order. [Thiết kế Mini HR](13-mini-hr-shift-salary-pos-kiosk-design.md). SQL QA runtime **NOT VERIFIED**.
+> **Mini HR integration status (2026-12-01):** nhánh hợp nhất `feat/leader-mini-hr-final` ghép sạch source Backend PR #118 và Frontend PR #119, sau đó remediation các contract POS/ca/lương. Schema additive hiện hữu được giữ nguyên, không tạo migration mới. SQL acceptance chạy trên database disposable **11/11 PASS** và cleanup do fixture quản lý; full E2E/merge vẫn **PENDING**. [Thiết kế](13-mini-hr-shift-salary-pos-kiosk-design.md) · [Handoff](14-mini-hr-frontend-handoff.md).
 
 <!-- AI_REVIEW_INSTRUCTION
 Nếu bạn là AI agent đọc file này:
@@ -458,6 +458,6 @@ Cơ chế này đảm bảo không bao giờ bị bán lố sách (overselling) 
 | Phiếu Paid không sửa/xóa qua API thông thường | **APPLICATION REQUIRED** | Giữ immutable ledger và audit trail. |
 | Cặp field Paid/status | **APPLICATION REQUIRED — APPROVED DESIGN (HR-DEC-03)** | Backend enforce Draft có actor/time null và Paid có Admin actor + UTC trong transaction. Leader chốt giữ nguyên migration, không thêm SQL CHECK trong V6.3. |
 
-**APPROVED DESIGN (HR-DEC-02):** Admin xem mọi Draft/Paid. Manager và Staff chỉ xem phiếu Paid của chính Employee có `Employees.UserId` khớp UserId JWT; không xem Draft hoặc phiếu người khác, và không có Employee liên kết thì deny. Manager không được xác nhận Paid. `HireDate` tiếp tục nullable. SalaryPayments chỉ là sổ ghi nhận thanh toán lương, không triển khai giao dịch chuyển tiền ngân hàng. API/Service vẫn **PLANNED**, chưa phải IMPLEMENTED.
+**APPROVED DESIGN (HR-DEC-02):** Admin xem mọi Draft/Paid. Manager và Staff chỉ xem phiếu Paid của chính Employee có `Employees.UserId` khớp UserId JWT; không xem Draft hoặc phiếu người khác, và không có Employee liên kết thì deny. Manager không được xác nhận Paid. `HireDate` tiếp tục nullable. SalaryPayments chỉ là sổ ghi nhận thanh toán lương, không triển khai giao dịch chuyển tiền ngân hàng. API/Service **IMPLEMENTED IN BRANCH**; chưa MERGED, chưa SQL/full E2E PASS.
 
 DDL HR đã được đưa vào fresh-bootstrap `init.sql` theo migration `20261016071312_AddEmployeeSalaryLedger`, với guard tạo bảng/index và không có seed HR. Đây không phải bằng chứng database runtime đã migrate; điều kiện kiểm thử SQL QA nằm tại `12-workflow-handoff-and-scope.md`.
