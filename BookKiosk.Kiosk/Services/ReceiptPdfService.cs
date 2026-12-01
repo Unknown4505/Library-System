@@ -91,6 +91,8 @@ namespace BookKiosk.Kiosk.Services
                 column.Item().AlignCenter().Text("HÓA ĐƠN THANH TOÁN").Bold().FontSize(11);
 
                 column.Item().Text($"Mã ĐH: #{receipt.OrderCode}");
+                if (!string.IsNullOrWhiteSpace(receipt.EmployeeDisplay))
+                    column.Item().Text($"Nhân viên phụ trách: {receipt.EmployeeDisplay}");
                 column.Item().Text($"Thời gian: {localTime:dd/MM/yyyy HH:mm:ss}");
 
                 column.Item().PaddingVertical(5).LineHorizontal(1).LineColor(Colors.Grey.Lighten2);

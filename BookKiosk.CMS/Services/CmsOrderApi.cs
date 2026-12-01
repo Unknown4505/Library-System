@@ -125,6 +125,8 @@ namespace BookKiosk.CMS.Services
                 CreatedAt = order.CreatedAt,
                 CompletedAt = order.CompletedAt ?? order.CreatedAt,
                 CashierName = order.CashierName ?? "Thu ngân",
+                EmployeeCode = order.EmployeeCode,
+                EmployeeName = order.EmployeeName,
                 MemberDisplayName = memberDisplayName,
                 PointsEarned = order.PointsEarned,
                 SubTotal = order.SubTotal,

@@ -59,6 +59,8 @@ namespace BookKiosk.CMS.Models.Api.Orders
         public int PointsUsed { get; set; }
         public decimal TotalAmount { get; set; }
         public string? CashierName { get; set; }
+        public string? EmployeeCode { get; set; }
+        public string? EmployeeName { get; set; }
         public bool HasMember { get; set; }
 
         // Nhận trực tiếp từ danh sách Backend (Chống lỗi N+1). Null nếu Backend chưa hỗ trợ.
@@ -93,6 +95,8 @@ namespace BookKiosk.CMS.Models.Api.Orders
         public decimal PointsUsedAmount { get; set; }
         public decimal TotalAmount { get; set; }
         public string? CashierName { get; set; }
+        public string? EmployeeCode { get; set; }
+        public string? EmployeeName { get; set; }
 
         // Khách hàng & SĐT nguyên bản từ API Backend
         public string? MemberName { get; set; }

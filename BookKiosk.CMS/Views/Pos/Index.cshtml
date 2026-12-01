@@ -174,7 +174,7 @@
                 <div class="card-body p-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <span class="small text-muted d-block">Nhân viên thu ngân:</span>
+                            <span class="small text-muted d-block">Tài khoản đang đăng nhập:</span>
                             <span class="fw-bold text-dark fs-6">
                                 <i class="fas fa-user-circle text-primary me-1"></i>@Model.CashierName
                             </span>
@@ -189,6 +189,19 @@
 
             <!-- GIAI ĐOẠN 1: DRAFT (SOẠN ĐƠN) -->
             <div id="posDraftPanel">
+                @if (!Model.UseMockApi)
+                {
+                    <section class="pos-card mb-3" aria-label="Nhân viên phụ trách đơn mới">
+                        <div class="card-body p-3">
+                            <label for="posActiveShift" class="form-label">Ca đang hoạt động</label>
+                            <select id="posActiveShift" class="form-select mb-2" aria-describedby="posAssignmentStatus" disabled></select>
+                            <label for="posActiveEmployee" class="form-label">Nhân viên phụ trách</label>
+                            <select id="posActiveEmployee" class="form-select" aria-describedby="posAssignmentStatus" disabled></select>
+                            <p id="posAssignmentStatus" class="form-text mb-2" role="status"></p>
+                            <button id="posReloadAssignments" type="button" class="btn btn-sm btn-outline-secondary">Tải lại danh sách ca</button>
+                        </div>
+                    </section>
+                }
                 <!-- 2. Panel Khách hàng Thành viên -->
                 <div class="pos-card mb-3">
                     <div class="pos-card-header d-flex justify-content-between align-items-center">

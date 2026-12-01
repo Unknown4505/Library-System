@@ -159,7 +159,8 @@
         if (codeEl) codeEl.textContent = receipt.orderCode || '--';
         if (createdEl) createdEl.textContent = formatDateTime(receipt.createdAt);
         if (completedEl) completedEl.textContent = formatDateTime(receipt.completedAt);
-        if (cashierEl) cashierEl.textContent = receipt.cashierName || 'Thu ngân';
+        if (cashierEl) cashierEl.textContent = [receipt.employeeName?.trim() || receipt.cashierName || 'Thu ngân',
+            receipt.employeeCode?.trim()].filter(Boolean).join(' · ');
         if (memberEl) memberEl.textContent = receipt.memberDisplayName || 'Thành viên';
 
         const pointsRow = document.getElementById('receiptPointsEarnedRow');

@@ -124,6 +124,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
     // --- 5. DTO Tạo đơn Counter (Checkout) ---
     public class CounterCheckoutRequestDto
     {
+        public int? AssignmentId { get; set; }
         public int? MemberId { get; set; }
         public int? PromotionId { get; set; }
         public int PointsToUse { get; set; } = 0;
@@ -205,6 +206,8 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public DateTime CreatedAt { get; set; }
         public DateTime CompletedAt { get; set; }
         public string CashierName { get; set; } = string.Empty;
+        public string? EmployeeCode { get; set; }
+        public string? EmployeeName { get; set; }
         public string MemberDisplayName { get; set; } = "Thành viên"; // Tuyệt đối không SĐT, không in tên trừ khi cấu hình
         public int? PointsEarned { get; set; }
         public List<PosReceiptItemDto> Items { get; set; } = new();

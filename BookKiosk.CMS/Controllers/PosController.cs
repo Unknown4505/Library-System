@@ -141,6 +141,15 @@ namespace BookKiosk.CMS.Controllers
         // ==========================================
         // 7. CHECKOUT ĐƠN HÀNG QUẦY (Đơn nháp Pending)
         // ==========================================
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ActiveShifts([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
+        {
+            if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
+            var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/active-shifts", null, cancellationToken);
+            return StatusCode(status, new { data, message = error });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Checkout([FromBody] CounterCheckoutRequestDto dto)
@@ -163,6 +172,9 @@ namespace BookKiosk.CMS.Controllers
                 return Json(new { success = false, message = "Số điểm sử dụng phải từ 0 đến 100 điểm." });
             }
 
+            if (!_configuration.GetValue<bool>("Cms:UseMockApi") && dto.AssignmentId is not > 0)
+                return Json(new { success = false, message = "Vui lòng chọn nhân viên đang trực ca." });
+
             var result = await _posApi.CheckoutCounterAsync(dto);
             return FormatApiResponse(result);
         }
@@ -184,12 +196,6 @@ namespace BookKiosk.CMS.Controllers
             // Xử lý bảo mật thông tin trên Hóa đơn K80 & nạp thông tin cửa hàng
             if (result.Success && result.Data != null)
             {
-                var cashierName = User.FindFirstValue(ClaimTypes.Name) 
-                                  ?? User.FindFirstValue(ClaimTypes.NameIdentifier) 
-                                  ?? "Thu ngân";
-
-                result.Data.CashierName = cashierName;
-
                 // Nạp thông tin cửa hàng từ appsettings (Pos:StoreInfo)
                 result.Data.StoreName = _configuration.GetValue<string>("Pos:StoreInfo:Name") ?? result.Data.StoreName;
                 result.Data.StoreAddress = _configuration.GetValue<string>("Pos:StoreInfo:Address") ?? result.Data.StoreAddress;

@@ -47,7 +47,7 @@
             }
             @if (Model.State == DetailsState.Found && order != null && order.OrderStatus == OrderStatus.Paid)
             {
-                <button type="button" class="btn btn-primary btn-sm fw-semibold btn-print-from-detail" data-order-id="@order.OrderId">
+                <button type="button" class="btn btn-primary btn-sm fw-semibold btn-reprint-receipt" data-order-id="@order.OrderId">
                     <i class="fas fa-print me-1"></i>In lại hóa đơn K80
                 </button>
             }

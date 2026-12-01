@@ -1,0 +1,17 @@
+@media (max-width: 575.98px) {
+    body:has(.mini-hr-page) {
+        flex-direction: column;
+    }
+
+    body:has(.mini-hr-page) > #sidebar {
+        width: 100%;
+        min-height: 0;
+        max-height: 30vh;
+        overflow-y: auto;
+    }
+
+    .mini-hr-page .form-control,
+    .mini-hr-page .form-select {
+        min-width: 0;
+    }
+}
