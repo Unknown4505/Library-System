@@ -15,6 +15,8 @@ public class MappingProfile : Profile
 
         CreateMap<PromotionOrderDiscount, PromotionOrderDiscountDto>().ReverseMap();
         CreateMap<PromotionProductDiscount, PromotionProductDiscountDto>().ReverseMap();
+        CreateMap<PromotionOrderDiscountTier, PromotionOrderDiscountTierDto>().ReverseMap();
+        CreateMap<PromotionVoucherDiscount, PromotionVoucherDiscountDto>().ReverseMap();
         CreateMap<Promotion, PromotionDto>().ReverseMap();
         CreateMap<CreatePromotionDto, Promotion>()
             .ForMember(destination => destination.PromotionId, options => options.Ignore())

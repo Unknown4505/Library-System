@@ -57,6 +57,13 @@ namespace BookKiosk.Tests.Cms
             return controller;
         }
 
+        private static List<OrderDiscountTierViewModel> ValidTiers() => new()
+        {
+            new() { TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 10000 },
+            new() { TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 30000 },
+            new() { TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 60000 }
+        };
+
         #region 1. RBAC Tests
 
         [Fact]
@@ -82,8 +89,8 @@ namespace BookKiosk.Tests.Cms
             var model = result!.Model as PromotionFormViewModel;
             model.Should().NotBeNull();
             model!.PromotionType.Should().Be(1);
-            model.OrderMinOrderValue.Should().Be(0);
-            model.OrderDiscountAmount.Should().Be(10000);
+            model.OrderDiscountTiers.Should().HaveCount(3);
+            model.OrderDiscountTiers.Select(x => x.TierLevel).Should().Equal(1, 2, 3);
         }
 
         [Fact]
@@ -155,7 +162,7 @@ namespace BookKiosk.Tests.Cms
 
             result.Should().NotBeNull();
             controller.ModelState.IsValid.Should().BeFalse();
-            controller.ModelState.ContainsKey(nameof(vm.OrderMinOrderValue)).Should().BeTrue();
+            controller.ModelState.ContainsKey(nameof(vm.OrderDiscountTiers)).Should().BeTrue();
         }
 
         [Fact]
@@ -176,7 +183,7 @@ namespace BookKiosk.Tests.Cms
 
             result.Should().NotBeNull();
             controller.ModelState.IsValid.Should().BeFalse();
-            controller.ModelState.ContainsKey(nameof(vm.OrderDiscountAmount)).Should().BeTrue();
+            controller.ModelState.ContainsKey(nameof(vm.OrderDiscountTiers)).Should().BeTrue();
         }
 
         [Fact]
@@ -197,7 +204,7 @@ namespace BookKiosk.Tests.Cms
 
             result.Should().NotBeNull();
             controller.ModelState.IsValid.Should().BeFalse();
-            controller.ModelState.ContainsKey(nameof(vm.OrderDiscountAmount)).Should().BeTrue();
+            controller.ModelState.ContainsKey(nameof(vm.OrderDiscountTiers)).Should().BeTrue();
         }
 
         [Fact]
@@ -282,6 +289,7 @@ namespace BookKiosk.Tests.Cms
                 EndDate = new DateTime(2026, 11, 7),
                 OrderMinOrderValue = 200000,
                 OrderDiscountAmount = 20000,
+                OrderDiscountTiers = ValidTiers(),
                 IsActive = true
             };
 
@@ -298,8 +306,8 @@ namespace BookKiosk.Tests.Cms
             capturedDto.Should().NotBeNull();
             capturedDto!.PromotionType.Should().Be(1);
             capturedDto.OrderDiscount.Should().NotBeNull();
-            capturedDto.OrderDiscount!.MinOrderValue.Should().Be(200000);
-            capturedDto.OrderDiscount.DiscountAmount.Should().Be(20000);
+            capturedDto.OrderDiscountTiers.Should().HaveCount(3);
+            capturedDto.OrderDiscountTiers[2].DiscountAmount.Should().Be(60000);
             capturedDto.ProductDiscounts.Should().BeEmpty();
             capturedDto.StartDate.Kind.Should().Be(DateTimeKind.Utc);
             capturedDto.EndDate.Kind.Should().Be(DateTimeKind.Utc);
@@ -437,6 +445,7 @@ namespace BookKiosk.Tests.Cms
                 EndDate = DateTime.Today.AddDays(7),
                 OrderMinOrderValue = 100000,
                 OrderDiscountAmount = 20000
+                ,OrderDiscountTiers = ValidTiers()
             };
 
             _apiClientMock
@@ -493,7 +502,13 @@ namespace BookKiosk.Tests.Cms
                 StartDate = DateTime.Parse(originalStartDateUtcString, null, System.Globalization.DateTimeStyles.AdjustToUniversal),
                 EndDate = DateTime.Parse(originalEndDateUtcString, null, System.Globalization.DateTimeStyles.AdjustToUniversal),
                 IsActive = true,
-                OrderDiscount = new PromotionOrderDiscountDto { MinOrderValue = 100000, DiscountAmount = 20000 }
+                OrderDiscount = new PromotionOrderDiscountDto { MinOrderValue = 100000, DiscountAmount = 20000 },
+                OrderDiscountTiers = new()
+                {
+                    new() { TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 10000 },
+                    new() { TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 30000 },
+                    new() { TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 60000 }
+                }
             };
 
             _apiClientMock
@@ -582,6 +597,105 @@ namespace BookKiosk.Tests.Cms
             json.Should().Contain("\"success\":false");
             json.Should().Contain("Bạn không có quyền thực hiện chức năng này.");
             _apiClientMock.Verify(a => a.GetBooksAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<int?>()), Times.Never);
+        }
+
+        #endregion
+
+        #region 8. Promotion V8 contract
+
+        [Fact]
+        public async Task Create_OrderDiscount_MissingOrNonIncreasingTiers_DoesNotCallApi()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Tier invalid",
+                PromotionType = 1,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                OrderDiscountTiers = new()
+                {
+                    new() { TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 10000 },
+                    new() { TierLevel = 2, MinOrderValue = 90000, DiscountAmount = 20000 }
+                }
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Create_Voucher_NormalizesCodeAndSendsOnlyVoucherDetail()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Voucher chào mừng",
+                PromotionType = 3,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                VoucherCode = " welcome_30 ",
+                VoucherMinOrderValue = 200000,
+                VoucherDiscountAmount = 30000,
+                VoucherUsageLimit = 100,
+                VoucherMemberOnly = false
+            };
+            CreatePromotionDto? captured = null;
+            _apiClientMock.Setup(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()))
+                .Callback<CreatePromotionDto>(x => captured = x)
+                .ReturnsAsync(ApiResult<PromotionDto>.Ok(new PromotionDto { PromotionId = 7, Name = vm.Name }));
+
+            (await controller.Create(vm)).Should().BeOfType<RedirectToActionResult>();
+            captured.Should().NotBeNull();
+            captured!.PromotionType.Should().Be(3);
+            captured.VoucherDiscount!.Code.Should().Be("WELCOME_30");
+            captured.OrderDiscountTiers.Should().BeEmpty();
+            captured.ProductDiscounts.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task Create_Voucher_PerMemberLimitWithoutMemberOnly_IsRejected()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Voucher invalid",
+                PromotionType = 3,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                VoucherCode = "MEMBER10",
+                VoucherMinOrderValue = 100000,
+                VoucherDiscountAmount = 10000,
+                VoucherPerMemberLimit = 1,
+                VoucherMemberOnly = false
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Create_Voucher_NonNumericMoneyBindingError_DoesNotCallApi()
+        {
+            var controller = CreateController();
+            controller.ModelState.AddModelError(nameof(PromotionFormViewModel.VoucherDiscountAmount),
+                "The value 'abc' is not valid.");
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Voucher invalid money",
+                PromotionType = 3,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                VoucherCode = "TEST10",
+                VoucherMinOrderValue = 100000,
+                VoucherDiscountAmount = null
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
         }
 
         #endregion

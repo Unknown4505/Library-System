@@ -61,6 +61,13 @@ public interface IPromotionRepository
     Task<bool> ToggleActiveAsync(int id, bool isActive);
     Task<List<int>> GetExistingBookIdsAsync(IEnumerable<int> bookIds);
     Task ClearPromotionDetailsAsync(int promotionId);
+    Task<PromotionVoucherDiscount?> GetVoucherByCodeAsync(string normalizedCode, bool forUpdate = false);
+    Task<bool> VoucherCodeExistsAsync(string normalizedCode, int? excludePromotionId = null);
+    Task<(int Reserved, int Redeemed)> GetVoucherUsageAsync(int promotionId, int? memberId = null);
+    Task AddVoucherRedemptionAsync(VoucherRedemption redemption);
+    Task<bool> TransitionVoucherRedemptionAsync(int orderId, VoucherRedemptionStatus from, VoucherRedemptionStatus to, System.DateTime changedAt);
+    Task<bool> HasPromotionHistoryAsync(int promotionId);
+    Task<(IEnumerable<VoucherRedemption> Items, int TotalCount)> GetVoucherRedemptionsAsync(int promotionId, int page, int pageSize);
 }
 
 public interface IReportRepository

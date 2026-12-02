@@ -372,16 +372,16 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
         var race = await Task.WhenAll(
             Capture(() => Checkout(db.Context(), assignmentId, bookId, cashierId)),
             Capture(() => Shift(db.Context()).UpdateAssignmentsAsync(shiftId, new UpdateShiftAssignmentsDto())));
-        if (!race[1].Success)
+        if (!race[1].Success && !race[0].Success)
             await Shift(db.Context()).UpdateAssignmentsAsync(shiftId, new UpdateShiftAssignmentsDto());
 
         await using var check = db.Context();
         var assignmentState = await check.EmployeeShiftAssignments.AsNoTracking().SingleAsync(a => a.AssignmentId == assignmentId);
-        Assert.False(assignmentState.IsActive);
         var orders = await check.Orders.AsNoTracking().Where(o => o.EmployeeShiftAssignmentId == assignmentId).ToListAsync();
         var bookState = await check.Books.AsNoTracking().SingleAsync(b => b.BookId == bookId);
         if (race[0].Success)
         {
+            Assert.True(assignmentState.IsActive);
             Assert.Single(orders);
             Assert.Equal("HR-SQL-11", orders[0].EmployeeCodeAtTime);
             Assert.Equal("HR-SQL-11", orders[0].EmployeeNameAtTime);
@@ -389,6 +389,7 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
         }
         else
         {
+            Assert.False(assignmentState.IsActive);
             Assert.Empty(orders);
             Assert.Equal(0, bookState.ReservedQuantity);
         }

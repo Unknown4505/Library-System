@@ -35,6 +35,14 @@ public class PromotionsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("{id:int}/redemptions")]
+    [Authorize(Roles = "Admin,Manager,Staff")]
+    public async Task<IActionResult> GetVoucherRedemptions(int id, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+    {
+        var result = await _promotionService.GetVoucherRedemptionsAsync(id, page, pageSize);
+        return result.Success ? Ok(result) : NotFound(result);
+    }
+
     [HttpPost]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreatePromotion([FromBody] CreatePromotionDto request)
@@ -44,6 +52,8 @@ public class PromotionsController : ControllerBase
         {
             if (result.Code == "BAD_REQUEST")
                 return BadRequest(result);
+            if (result.Code == "CONFLICT")
+                return Conflict(result);
             return StatusCode(500, result);
         }
         return Ok(result);
@@ -60,6 +70,8 @@ public class PromotionsController : ControllerBase
                 return NotFound(result);
             if (result.Code == "BAD_REQUEST")
                 return BadRequest(result);
+            if (result.Code == "CONFLICT")
+                return Conflict(result);
             return StatusCode(500, result);
         }
         return Ok(result);

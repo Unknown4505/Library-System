@@ -23,6 +23,9 @@ public sealed class ReceiptDto
     public int? PromotionId { get; set; }
     public string? PromotionName { get; set; }
     public PromotionType? PromotionType { get; set; }
+    public int? AppliedTierLevel { get; set; }
+    public decimal? AppliedMinOrderValue { get; set; }
+    public string? VoucherCodeAtTime { get; set; }
     public decimal DiscountAmount { get; set; }
     public int PointsUsed { get; set; }
     public decimal PointsUsedAmount { get; set; }

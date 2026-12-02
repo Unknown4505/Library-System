@@ -578,6 +578,9 @@ namespace BookKiosk.CMS.Services
             return await GetAsync<PromotionDto>($"/api/promotions/{id}");
         }
 
+        public Task<ApiResult<PaginatedResult<VoucherRedemptionDto>>> GetVoucherRedemptionsAsync(int id, int page = 1, int pageSize = 10) =>
+            GetAsync<PaginatedResult<VoucherRedemptionDto>>($"/api/promotions/{id}/redemptions?page={Math.Max(1, page)}&pageSize={Math.Clamp(pageSize, 1, 100)}");
+
         public async Task<ApiResult<PromotionDto>> CreatePromotionAsync(CreatePromotionDto dto)
         {
             return await PostAsync<CreatePromotionDto, PromotionDto>("/api/promotions", dto);

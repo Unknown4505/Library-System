@@ -30,6 +30,13 @@ namespace BookKiosk.CMS.ViewModels.Promotions
         public decimal DiscountAmount { get; set; } = 10000;
     }
 
+    public class OrderDiscountTierViewModel
+    {
+        public int TierLevel { get; set; }
+        public decimal? MinOrderValue { get; set; }
+        public decimal? DiscountAmount { get; set; }
+    }
+
     public class PromotionFormViewModel
     {
         public int PromotionId { get; set; }
@@ -45,7 +52,7 @@ namespace BookKiosk.CMS.ViewModels.Promotions
 
         [Required(ErrorMessage = "Vui lòng chọn loại hình khuyến mãi")]
         [Display(Name = "Hình thức khuyến mãi")]
-        public int PromotionType { get; set; } = 1; // 1 = Hóa đơn (OrderDiscount), 2 = Sản phẩm sách (ProductDiscount)
+        public int PromotionType { get; set; } = 1;
 
         [Required(ErrorMessage = "Ngày bắt đầu áp dụng không được để trống")]
         [Display(Name = "Ngày bắt đầu")]
@@ -67,9 +74,21 @@ namespace BookKiosk.CMS.ViewModels.Promotions
 
         [Display(Name = "Mức giảm đơn hàng (VNĐ)")]
         public decimal? OrderDiscountAmount { get; set; } = 10000;
+        public List<OrderDiscountTierViewModel> OrderDiscountTiers { get; set; } = new()
+        {
+            new() { TierLevel = 1 }, new() { TierLevel = 2 }, new() { TierLevel = 3 }
+        };
 
         // --- Cấu hình cho Loại 2: Giảm theo Sách (ProductDiscount) ---
         public List<ProductDiscountItemViewModel> ProductDiscounts { get; set; } = new();
+
+        public string? VoucherCode { get; set; }
+        public decimal? VoucherMinOrderValue { get; set; }
+        public decimal? VoucherDiscountAmount { get; set; }
+        public int? VoucherUsageLimit { get; set; }
+        public int? VoucherPerMemberLimit { get; set; }
+        public bool VoucherMemberOnly { get; set; }
+        public bool IsLegacyOrderDiscount { get; set; }
 
         public bool IsEditMode => PromotionId > 0;
     }

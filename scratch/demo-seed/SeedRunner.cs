@@ -86,6 +86,7 @@ static class SeedRunner
         await db.KioskIncidents.ExecuteDeleteAsync();
         await db.PaymentTransactions.ExecuteDeleteAsync();
         await db.PointTransactions.ExecuteDeleteAsync();
+        await db.VoucherRedemptions.ExecuteDeleteAsync();
         await db.OrderDetails.ExecuteDeleteAsync();
         await db.Orders.ExecuteDeleteAsync();
         await db.EmployeeShiftAssignments.ExecuteDeleteAsync();
@@ -94,7 +95,9 @@ static class SeedRunner
         await db.ImportReceiptDetails.ExecuteDeleteAsync();
         await db.ImportReceipts.ExecuteDeleteAsync();
         await db.PromotionProductDiscounts.ExecuteDeleteAsync();
+        await db.PromotionOrderDiscountTiers.ExecuteDeleteAsync();
         await db.PromotionOrderDiscounts.ExecuteDeleteAsync();
+        await db.PromotionVoucherDiscounts.ExecuteDeleteAsync();
         await db.Promotions.ExecuteDeleteAsync();
         await db.Books.ExecuteDeleteAsync();
         await db.Employees.ExecuteDeleteAsync();
@@ -151,14 +154,30 @@ static class SeedRunner
         var promotions = new List<Promotion>();
         for (var i = 0; i < 150; i++)
         {
-            var month = months[i % months.Count]; var orderType = i % 2 == 0;
-            promotions.Add(new Promotion { Name = i == 0 ? "Khai trương Kiosk" : $"{(orderType ? "Ưu đãi hóa đơn" : "Ưu đãi sản phẩm")} {i + 1:000}", Description = "Dữ liệu demo analytics", PromotionType = orderType ? PromotionType.OrderDiscount : PromotionType.ProductDiscount, StartDate = LocalToUtc(month), EndDate = LocalToUtc(month.AddMonths(1).AddTicks(-1)), IsActive = month >= new DateTime(nowLocal.Year, nowLocal.Month, 1).AddMonths(-1) && i % 7 != 0, CreatedAt = LocalToUtc(month) });
+            var month = months[i % months.Count]; var voucherType = i >= 140; var orderType = !voucherType && i % 2 == 0;
+            var type = voucherType ? PromotionType.VoucherDiscount : orderType ? PromotionType.OrderDiscount : PromotionType.ProductDiscount;
+            var label = voucherType ? "Voucher" : orderType ? "Ưu đãi hóa đơn" : "Ưu đãi sản phẩm";
+            promotions.Add(new Promotion { Name = i == 0 ? "Khai trương Kiosk" : $"{label} {i + 1:000}", Description = "Dữ liệu demo analytics", PromotionType = type, StartDate = LocalToUtc(month), EndDate = LocalToUtc(month.AddMonths(1).AddTicks(-1)), IsActive = month >= new DateTime(nowLocal.Year, nowLocal.Month, 1).AddMonths(-1) && i % 7 != 0, CreatedAt = LocalToUtc(month) });
         }
         db.AddRange(promotions); await db.SaveChangesAsync();
         var orderPromos = promotions.Where(p => p.PromotionType == PromotionType.OrderDiscount).ToList();
         var productPromos = promotions.Where(p => p.PromotionType == PromotionType.ProductDiscount).ToList();
+        var voucherPromos = promotions.Where(p => p.PromotionType == PromotionType.VoucherDiscount).ToList();
         var orderDiscounts = orderPromos.Select((p, index) => new PromotionOrderDiscount { PromotionId = p.PromotionId, MinOrderValue = 100000, DiscountAmount = 10000 + index % 3 * 5000 }).ToList();
         db.AddRange(orderDiscounts);
+        var orderTiers = orderPromos.SelectMany((p, index) => new[]
+        {
+            new PromotionOrderDiscountTier { PromotionId = p.PromotionId, TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 10000 + index % 3 * 5000 },
+            new PromotionOrderDiscountTier { PromotionId = p.PromotionId, TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 30000 + index % 3 * 5000 },
+            new PromotionOrderDiscountTier { PromotionId = p.PromotionId, TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 60000 + index % 3 * 5000 }
+        }).ToList();
+        db.AddRange(orderTiers);
+        var voucherConfigs = voucherPromos.Select((p, index) => new PromotionVoucherDiscount
+        {
+            PromotionId = p.PromotionId, Code = $"DEMO{index + 1:000}", MinOrderValue = 20000,
+            DiscountAmount = 1000, UsageLimit = 1000, MemberOnly = false
+        }).ToList();
+        db.AddRange(voucherConfigs);
         var productMappings = new List<PromotionProductDiscount>();
         foreach (var (promo, promoIndex) in productPromos.Select((p, index) => (p, index))) for (var j = 0; j < 3; j++) productMappings.Add(new PromotionProductDiscount { PromotionId = promo.PromotionId, BookId = books[(promoIndex * 3 + j * 7) % 58].BookId, DiscountAmount = 3000 + j * 2000 });
         db.AddRange(productMappings); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
@@ -274,6 +293,41 @@ static class SeedRunner
         }
         db.AddRange(pendingOrders); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
 
+        // Promotion V8 reporting fixtures: ten rows for each lifecycle state.
+        // These rows are internally consistent with the linked Order state and snapshots.
+        var voucherLedger = new List<VoucherRedemption>();
+        var paidVoucherOrders = orders.Take(10).ToList();
+        var pendingVoucherOrders = pendingOrders.Where(o => o.OrderStatus == OrderStatus.Pending).Take(10).ToList();
+        var releasedVoucherOrders = pendingOrders.Where(o => o.OrderStatus == OrderStatus.Cancelled).Take(10).ToList();
+        foreach (var (order, index) in paidVoucherOrders.Select((o, i) => (o, i)))
+        {
+            var voucher = voucherConfigs[index % voucherConfigs.Count];
+            await db.Orders.Where(o => o.OrderId == order.OrderId).ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.PromotionId, voucher.PromotionId).SetProperty(o => o.PromotionNameAtTime, voucherPromos[index % voucherPromos.Count].Name)
+                .SetProperty(o => o.PromotionTypeAtTime, PromotionType.VoucherDiscount).SetProperty(o => o.VoucherCodeAtTime, voucher.Code)
+                .SetProperty(o => o.DiscountAmount, o => o.DiscountAmount + 1000).SetProperty(o => o.TotalAmount, o => o.TotalAmount - 1000));
+            await db.PaymentTransactions.Where(x => x.OrderId == order.OrderId && x.Amount == order.TotalAmount).ExecuteUpdateAsync(s => s.SetProperty(x => x.Amount, x => x.Amount - 1000));
+            voucherLedger.Add(new VoucherRedemption { PromotionId = voucher.PromotionId, OrderId = order.OrderId, MemberId = order.MemberId, Status = VoucherRedemptionStatus.Redeemed, CreatedAt = order.CreatedAt, RedeemedAt = order.CompletedAt });
+        }
+        foreach (var (order, index) in pendingVoucherOrders.Select((o, i) => (o, i)))
+        {
+            var voucher = voucherConfigs[index % voucherConfigs.Count];
+            await db.Orders.Where(o => o.OrderId == order.OrderId).ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.PromotionId, voucher.PromotionId).SetProperty(o => o.PromotionNameAtTime, voucherPromos[index % voucherPromos.Count].Name)
+                .SetProperty(o => o.PromotionTypeAtTime, PromotionType.VoucherDiscount).SetProperty(o => o.VoucherCodeAtTime, voucher.Code)
+                .SetProperty(o => o.DiscountAmount, o => o.DiscountAmount + 1000).SetProperty(o => o.TotalAmount, o => o.TotalAmount - 1000));
+            voucherLedger.Add(new VoucherRedemption { PromotionId = voucher.PromotionId, OrderId = order.OrderId, MemberId = order.MemberId, Status = VoucherRedemptionStatus.Reserved, CreatedAt = order.CreatedAt });
+        }
+        foreach (var (order, index) in releasedVoucherOrders.Select((o, i) => (o, i)))
+        {
+            var voucher = voucherConfigs[index % voucherConfigs.Count];
+            await db.Orders.Where(o => o.OrderId == order.OrderId).ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.PromotionId, voucher.PromotionId).SetProperty(o => o.PromotionNameAtTime, voucherPromos[index % voucherPromos.Count].Name)
+                .SetProperty(o => o.PromotionTypeAtTime, PromotionType.VoucherDiscount).SetProperty(o => o.VoucherCodeAtTime, voucher.Code));
+            voucherLedger.Add(new VoucherRedemption { PromotionId = voucher.PromotionId, OrderId = order.OrderId, MemberId = order.MemberId, Status = VoucherRedemptionStatus.Released, CreatedAt = order.CreatedAt, ReleasedAt = order.CreatedAt.AddMinutes(4) });
+        }
+        db.AddRange(voucherLedger); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
+
         foreach (var (pending, index) in pendingOrders.Where(o => o.OrderStatus == OrderStatus.Pending && o.PointsUsed > 0).Select((order, index) => (order, index)))
         {
             var mi = members.FindIndex(m => m.MemberId == pending.MemberId); memberBalances[mi] -= pending.PointsUsed;
@@ -300,7 +354,7 @@ static class SeedRunner
     private static async Task<ValidationResult> Validate(ApplicationDbContext db)
     {
         var v = new ValidationResult(); var c = await Counts(db);
-        var minimum = new Dictionary<string, long> { ["Categories"] = 15, ["Areas"] = 15, ["Books"] = 60, ["Users"] = 20, ["Members"] = 300, ["PointTransactions"] = 3000, ["Employees"] = 20, ["SalaryPayments"] = 600, ["WorkShifts"] = 600, ["EmployeeShiftAssignments"] = 1800, ["Suppliers"] = 20, ["ImportReceipts"] = 720, ["ImportReceiptDetails"] = 3600, ["Orders"] = 12000, ["OrderDetails"] = 30000, ["PaymentTransactions"] = 10000, ["Promotions"] = 150, ["PromotionOrderDiscounts"] = 60, ["PromotionProductDiscounts"] = 180, ["Kiosks"] = 12, ["KioskIncidents"] = 120 };
+        var minimum = new Dictionary<string, long> { ["Categories"] = 15, ["Areas"] = 15, ["Books"] = 60, ["Users"] = 20, ["Members"] = 300, ["PointTransactions"] = 3000, ["Employees"] = 20, ["SalaryPayments"] = 600, ["WorkShifts"] = 600, ["EmployeeShiftAssignments"] = 1800, ["Suppliers"] = 20, ["ImportReceipts"] = 720, ["ImportReceiptDetails"] = 3600, ["Orders"] = 12000, ["OrderDetails"] = 30000, ["PaymentTransactions"] = 10000, ["Promotions"] = 150, ["PromotionOrderDiscounts"] = 60, ["PromotionOrderDiscountTiers"] = 180, ["PromotionProductDiscounts"] = 180, ["PromotionVoucherDiscounts"] = 10, ["VoucherRedemptions"] = 30, ["Kiosks"] = 12, ["KioskIncidents"] = 120 };
         foreach (var x in minimum) if (c[x.Key] < x.Value) v.Errors.Add($"{x.Key}={c[x.Key]} < {x.Value}");
         if (await db.Books.AnyAsync(b => b.StockQuantity < 0 || b.ReservedQuantity < 0 || b.ReservedQuantity > b.StockQuantity)) v.Errors.Add("Invalid inventory.");
         if (await db.Orders.AnyAsync(o => o.OrderStatus == OrderStatus.Paid && (!o.CompletedAt.HasValue || o.TotalAmount <= 0))) v.Errors.Add("Invalid Paid order.");
@@ -375,7 +429,7 @@ static class SeedRunner
         };
     }
 
-    private static async Task<Dictionary<string, long>> Counts(ApplicationDbContext db) => new() { ["Categories"] = await db.Categories.LongCountAsync(), ["Areas"] = await db.Areas.LongCountAsync(), ["Books"] = await db.Books.LongCountAsync(), ["Users"] = await db.Users.LongCountAsync(), ["Members"] = await db.Members.LongCountAsync(), ["PointTransactions"] = await db.PointTransactions.LongCountAsync(), ["Employees"] = await db.Employees.LongCountAsync(), ["SalaryPayments"] = await db.SalaryPayments.LongCountAsync(), ["WorkShifts"] = await db.WorkShifts.LongCountAsync(), ["EmployeeShiftAssignments"] = await db.EmployeeShiftAssignments.LongCountAsync(), ["Suppliers"] = await db.Suppliers.LongCountAsync(), ["ImportReceipts"] = await db.ImportReceipts.LongCountAsync(), ["ImportReceiptDetails"] = await db.ImportReceiptDetails.LongCountAsync(), ["Orders"] = await db.Orders.LongCountAsync(), ["OrderDetails"] = await db.OrderDetails.LongCountAsync(), ["PaymentTransactions"] = await db.PaymentTransactions.LongCountAsync(), ["Promotions"] = await db.Promotions.LongCountAsync(), ["PromotionOrderDiscounts"] = await db.PromotionOrderDiscounts.LongCountAsync(), ["PromotionProductDiscounts"] = await db.PromotionProductDiscounts.LongCountAsync(), ["Kiosks"] = await db.Kiosks.LongCountAsync(), ["KioskIncidents"] = await db.KioskIncidents.LongCountAsync() };
+    private static async Task<Dictionary<string, long>> Counts(ApplicationDbContext db) => new() { ["Categories"] = await db.Categories.LongCountAsync(), ["Areas"] = await db.Areas.LongCountAsync(), ["Books"] = await db.Books.LongCountAsync(), ["Users"] = await db.Users.LongCountAsync(), ["Members"] = await db.Members.LongCountAsync(), ["PointTransactions"] = await db.PointTransactions.LongCountAsync(), ["Employees"] = await db.Employees.LongCountAsync(), ["SalaryPayments"] = await db.SalaryPayments.LongCountAsync(), ["WorkShifts"] = await db.WorkShifts.LongCountAsync(), ["EmployeeShiftAssignments"] = await db.EmployeeShiftAssignments.LongCountAsync(), ["Suppliers"] = await db.Suppliers.LongCountAsync(), ["ImportReceipts"] = await db.ImportReceipts.LongCountAsync(), ["ImportReceiptDetails"] = await db.ImportReceiptDetails.LongCountAsync(), ["Orders"] = await db.Orders.LongCountAsync(), ["OrderDetails"] = await db.OrderDetails.LongCountAsync(), ["PaymentTransactions"] = await db.PaymentTransactions.LongCountAsync(), ["Promotions"] = await db.Promotions.LongCountAsync(), ["PromotionOrderDiscounts"] = await db.PromotionOrderDiscounts.LongCountAsync(), ["PromotionOrderDiscountTiers"] = await db.PromotionOrderDiscountTiers.LongCountAsync(), ["PromotionProductDiscounts"] = await db.PromotionProductDiscounts.LongCountAsync(), ["PromotionVoucherDiscounts"] = await db.PromotionVoucherDiscounts.LongCountAsync(), ["VoucherRedemptions"] = await db.VoucherRedemptions.LongCountAsync(), ["Kiosks"] = await db.Kiosks.LongCountAsync(), ["KioskIncidents"] = await db.KioskIncidents.LongCountAsync() };
 
     private static async Task WriteLocalArtifacts(SeedReport report)
     {

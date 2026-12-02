@@ -12,5 +12,7 @@ public class CreatePromotionDto
     public DateTime EndDate { get; set; }
     public bool IsActive { get; set; }
     public PromotionOrderDiscountDto? OrderDiscount { get; set; }
+    public List<PromotionOrderDiscountTierDto> OrderDiscountTiers { get; set; } = new();
     public List<PromotionProductDiscountDto> ProductDiscounts { get; set; } = new();
+    public PromotionVoucherDiscountDto? VoucherDiscount { get; set; }
 }

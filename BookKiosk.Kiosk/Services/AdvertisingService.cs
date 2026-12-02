@@ -207,7 +207,7 @@ namespace BookKiosk.Kiosk.Services
                     .Where(p => p.PromotionType == PromotionType.OrderDiscount
                                 && p.StartDate <= now
                                 && p.EndDate > now
-                                && p.OrderDiscount != null)
+                                && (p.OrderDiscountTiers.Count > 0 || p.OrderDiscount != null))
                     .ToList();
             }
 

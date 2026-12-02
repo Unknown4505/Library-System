@@ -5,6 +5,20 @@ using System.Linq;
 
 namespace BookKiosk.CMS.Models.Promotions
 {
+    public class VoucherRedemptionDto
+    {
+        public int VoucherRedemptionId { get; set; }
+        public int PromotionId { get; set; }
+        public int OrderId { get; set; }
+        public string OrderCode { get; set; } = string.Empty;
+        public int? MemberId { get; set; }
+        public string? MemberName { get; set; }
+        public int Status { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? RedeemedAt { get; set; }
+        public DateTime? ReleasedAt { get; set; }
+        public string StatusName => Status switch { 1 => "Đang giữ", 2 => "Đã dùng", 3 => "Đã nhả", _ => "Không xác định" };
+    }
     public class PromotionOrderDiscountDto
     {
         public decimal MinOrderValue { get; set; }
@@ -18,30 +32,59 @@ namespace BookKiosk.CMS.Models.Promotions
         public decimal DiscountAmount { get; set; }
     }
 
+    public class PromotionOrderDiscountTierDto
+    {
+        public int TierLevel { get; set; }
+        public decimal MinOrderValue { get; set; }
+        public decimal DiscountAmount { get; set; }
+    }
+
+    public class PromotionVoucherDiscountDto
+    {
+        public string Code { get; set; } = string.Empty;
+        public decimal MinOrderValue { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public int? UsageLimit { get; set; }
+        public int? PerMemberLimit { get; set; }
+        public bool MemberOnly { get; set; }
+        public int ReservedCount { get; set; }
+        public int RedeemedCount { get; set; }
+        public int? AvailableCount { get; set; }
+    }
+
     public class PromotionDto
     {
         public int PromotionId { get; set; }
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
-        public int PromotionType { get; set; } = 1; // 1 = OrderDiscount, 2 = ProductDiscount
+        public int PromotionType { get; set; } = 1; // 1 = OrderDiscount, 2 = ProductDiscount, 3 = VoucherDiscount
         public DateTime StartDate { get; set; } = DateTime.Today;
         public DateTime EndDate { get; set; } = DateTime.Today.AddMonths(1);
         public bool IsActive { get; set; } = true;
 
         public PromotionOrderDiscountDto? OrderDiscount { get; set; }
+        public List<PromotionOrderDiscountTierDto> OrderDiscountTiers { get; set; } = new();
         public List<PromotionProductDiscountDto> ProductDiscounts { get; set; } = new();
+        public PromotionVoucherDiscountDto? VoucherDiscount { get; set; }
+        public bool IsLegacyOrderDiscount { get; set; }
 
         // Helper getters phục vụ tương thích hiển thị UI
         public decimal? MinOrderValue => OrderDiscount?.MinOrderValue;
-        public decimal DiscountAmount => PromotionType == 2
-            ? (ProductDiscounts.Count > 0 ? ProductDiscounts[0].DiscountAmount : 0)
-            : (OrderDiscount?.DiscountAmount ?? 0);
+        public decimal DiscountAmount => PromotionType switch
+        {
+            2 => ProductDiscounts.Count > 0 ? ProductDiscounts[0].DiscountAmount : 0,
+            3 => VoucherDiscount?.DiscountAmount ?? 0,
+            _ => OrderDiscountTiers.OrderByDescending(x => x.TierLevel).FirstOrDefault()?.DiscountAmount ?? OrderDiscount?.DiscountAmount ?? 0
+        };
         public int? BookId => ProductDiscounts.Count > 0 ? ProductDiscounts[0].BookId : null;
         public string? BookTitle => ProductDiscounts.Count > 0 ? ProductDiscounts[0].BookTitle : null;
 
-        public string TypeName => PromotionType == 2 
-            ? "Giảm giá từng cuốn sách (ProductDiscount)" 
-            : "Giảm giá trên hóa đơn (OrderDiscount)";
+        public string TypeName => PromotionType switch
+        {
+            2 => "Giảm giá từng cuốn sách (ProductDiscount)",
+            3 => "Giảm bằng mã voucher (VoucherDiscount)",
+            _ => "Giảm giá trên hóa đơn (OrderDiscount)"
+        };
 
         public bool IsEffectiveNow => IsActive && DateTime.UtcNow >= StartDate && DateTime.UtcNow <= EndDate;
 
@@ -85,6 +128,11 @@ namespace BookKiosk.CMS.Models.Promotions
                     }
                     return "Giảm giá theo từng cuốn sách";
                 }
+                if (PromotionType == 3 && VoucherDiscount != null)
+                    return $"Mã {VoucherDiscount.Code}: giảm {VoucherDiscount.DiscountAmount:N0} ₫ cho đơn từ {VoucherDiscount.MinOrderValue:N0} ₫";
+                if (OrderDiscountTiers.Count > 0)
+                    return string.Join(" · ", OrderDiscountTiers.OrderBy(x => x.TierLevel)
+                        .Select(x => $"M{x.TierLevel}: từ {x.MinOrderValue:N0} ₫ giảm {x.DiscountAmount:N0} ₫"));
                 var minVal = OrderDiscount?.MinOrderValue ?? 0;
                 var discount = OrderDiscount?.DiscountAmount ?? 0;
                 return $"Giảm {discount:N0} ₫ cho đơn hàng từ {minVal:N0} ₫";
@@ -119,7 +167,9 @@ namespace BookKiosk.CMS.Models.Promotions
         public bool IsActive { get; set; } = true;
 
         public PromotionOrderDiscountDto? OrderDiscount { get; set; }
+        public List<PromotionOrderDiscountTierDto> OrderDiscountTiers { get; set; } = new();
         public List<PromotionProductDiscountDto> ProductDiscounts { get; set; } = new();
+        public PromotionVoucherDiscountDto? VoucherDiscount { get; set; }
     }
 
     public class UpdatePromotionDto
@@ -149,6 +199,8 @@ namespace BookKiosk.CMS.Models.Promotions
         public bool IsActive { get; set; }
 
         public PromotionOrderDiscountDto? OrderDiscount { get; set; }
+        public List<PromotionOrderDiscountTierDto> OrderDiscountTiers { get; set; } = new();
         public List<PromotionProductDiscountDto> ProductDiscounts { get; set; } = new();
+        public PromotionVoucherDiscountDto? VoucherDiscount { get; set; }
     }
 }

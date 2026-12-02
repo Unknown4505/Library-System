@@ -220,19 +220,27 @@ public class PromotionRepository : IPromotionRepository
         var now = DateTime.UtcNow;
         return await _context.Promotions
             .Include(p => p.OrderDiscount)
+            .Include(p => p.OrderDiscountTiers)
             .Include(p => p.ProductDiscounts)
+            .Include(p => p.VoucherDiscount).ThenInclude(v => v!.Redemptions)
             .Where(p => p.IsActive && p.StartDate <= now && p.EndDate >= now)
             .ToListAsync();
     }
     public async Task<IEnumerable<Promotion>> GetAllAsync() =>
         await _context.Promotions
             .Include(p => p.OrderDiscount)
+            .Include(p => p.OrderDiscountTiers)
             .Include(p => p.ProductDiscounts)
+            .Include(p => p.VoucherDiscount).ThenInclude(v => v!.Redemptions)
             .OrderByDescending(p => p.PromotionId)
             .ToListAsync();
     public async Task<(IEnumerable<Promotion> Items, int TotalCount)> GetPagedAsync(int page, int pageSize)
     {
-        var query = _context.Promotions.AsNoTracking().Include(p => p.OrderDiscount).Include(p => p.ProductDiscounts);
+        var query = _context.Promotions.AsNoTracking()
+            .Include(p => p.OrderDiscount)
+            .Include(p => p.OrderDiscountTiers)
+            .Include(p => p.ProductDiscounts)
+            .Include(p => p.VoucherDiscount).ThenInclude(v => v!.Redemptions);
         var totalCount = await query.CountAsync();
         var items = await query.OrderByDescending(p => p.PromotionId)
             .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
@@ -241,7 +249,9 @@ public class PromotionRepository : IPromotionRepository
     public async Task<Promotion?> GetByIdAsync(int id) =>
         await _context.Promotions
             .Include(p => p.OrderDiscount)
+            .Include(p => p.OrderDiscountTiers)
             .Include(p => p.ProductDiscounts)
+            .Include(p => p.VoucherDiscount).ThenInclude(v => v!.Redemptions)
             .FirstOrDefaultAsync(p => p.PromotionId == id);
     public async Task AddAsync(Promotion promotion) => await _context.Promotions.AddAsync(promotion);
     public async Task<bool> ToggleActiveAsync(int id, bool isActive)
@@ -276,7 +286,76 @@ public class PromotionRepository : IPromotionRepository
             _context.PromotionProductDiscounts.RemoveRange(productDiscounts);
         }
 
+        var tiers = await _context.PromotionOrderDiscountTiers
+            .Where(t => t.PromotionId == promotionId).ToListAsync();
+        if (tiers.Count != 0) _context.PromotionOrderDiscountTiers.RemoveRange(tiers);
+
+        var voucher = await _context.PromotionVoucherDiscounts
+            .FirstOrDefaultAsync(v => v.PromotionId == promotionId);
+        if (voucher != null && !await _context.VoucherRedemptions.AnyAsync(r => r.PromotionId == promotionId))
+            _context.PromotionVoucherDiscounts.Remove(voucher);
+
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<PromotionVoucherDiscount?> GetVoucherByCodeAsync(string normalizedCode, bool forUpdate = false)
+    {
+        IQueryable<PromotionVoucherDiscount> query;
+        if (forUpdate)
+        {
+            if (_context.Database.CurrentTransaction == null)
+                throw new InvalidOperationException("Voucher quota validation requires an active transaction.");
+            query = _context.PromotionVoucherDiscounts
+                .FromSqlInterpolated($"SELECT * FROM [PromotionVoucherDiscounts] WITH (UPDLOCK, HOLDLOCK) WHERE [Code] = {normalizedCode}");
+        }
+        else query = _context.PromotionVoucherDiscounts.AsNoTracking();
+
+        return await query.Include(v => v.Promotion).SingleOrDefaultAsync(v => v.Code == normalizedCode);
+    }
+
+    public Task<bool> VoucherCodeExistsAsync(string normalizedCode, int? excludePromotionId = null) =>
+        _context.PromotionVoucherDiscounts.AnyAsync(v => v.Code == normalizedCode &&
+            (!excludePromotionId.HasValue || v.PromotionId != excludePromotionId.Value));
+
+    public async Task<(int Reserved, int Redeemed)> GetVoucherUsageAsync(int promotionId, int? memberId = null)
+    {
+        var query = _context.VoucherRedemptions.Where(r => r.PromotionId == promotionId);
+        if (memberId.HasValue) query = query.Where(r => r.MemberId == memberId.Value);
+        var reserved = await query.CountAsync(r => r.Status == VoucherRedemptionStatus.Reserved);
+        var redeemed = await query.CountAsync(r => r.Status == VoucherRedemptionStatus.Redeemed);
+        return (reserved, redeemed);
+    }
+
+    public Task AddVoucherRedemptionAsync(VoucherRedemption redemption) =>
+        _context.VoucherRedemptions.AddAsync(redemption).AsTask();
+
+    public async Task<bool> TransitionVoucherRedemptionAsync(int orderId, VoucherRedemptionStatus from,
+        VoucherRedemptionStatus to, DateTime changedAt)
+    {
+        var query = _context.VoucherRedemptions.Where(r => r.OrderId == orderId && r.Status == from);
+        var affected = to == VoucherRedemptionStatus.Redeemed
+            ? await query.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, to)
+                .SetProperty(r => r.RedeemedAt, changedAt))
+            : await query.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, to)
+                .SetProperty(r => r.ReleasedAt, changedAt));
+        return affected > 0;
+    }
+
+    public async Task<bool> HasPromotionHistoryAsync(int promotionId)
+    {
+        if (await _context.Orders.AnyAsync(o => o.PromotionId == promotionId)) return true;
+        return await _context.VoucherRedemptions.AnyAsync(r => r.PromotionId == promotionId);
+    }
+
+    public async Task<(IEnumerable<VoucherRedemption> Items, int TotalCount)> GetVoucherRedemptionsAsync(int promotionId, int page, int pageSize)
+    {
+        var query = _context.VoucherRedemptions.AsNoTracking()
+            .Include(x => x.Order).Include(x => x.Member)
+            .Where(x => x.PromotionId == promotionId);
+        var total = await query.CountAsync();
+        var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.VoucherRedemptionId)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        return (items, total);
     }
 }
 

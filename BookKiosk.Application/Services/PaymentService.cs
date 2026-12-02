@@ -42,13 +42,16 @@ public class PaymentService : IPaymentService
     private readonly IPaymentRepository _paymentRepository;
     private readonly IOrderRepository _orderRepository;
     private readonly IMemberRepository _memberRepository;
+    private readonly IPromotionRepository? _promotionRepository;
 
-    public PaymentService(IUnitOfWork unitOfWork, IPaymentRepository paymentRepository, IOrderRepository orderRepository, IMemberRepository memberRepository)
+    public PaymentService(IUnitOfWork unitOfWork, IPaymentRepository paymentRepository, IOrderRepository orderRepository,
+        IMemberRepository memberRepository, IPromotionRepository? promotionRepository = null)
     {
         _unitOfWork = unitOfWork;
         _paymentRepository = paymentRepository;
         _orderRepository = orderRepository;
         _memberRepository = memberRepository;
+        _promotionRepository = promotionRepository;
     }
 
     public async Task<bool> HandleSePayWebhookAsync(PaymentWebhookPayload payload, string? expectedAccountNumber = null, string? expectedSubAccount = null)
@@ -272,6 +275,9 @@ public class PaymentService : IPaymentService
             await _paymentRepository.AddTransactionAsync(paymentTx);
             order.OrderStatus = OrderStatus.Paid;
             order.CompletedAt = completedAt;
+            if (_promotionRepository != null)
+                await _promotionRepository.TransitionVoucherRedemptionAsync(order.OrderId,
+                    VoucherRedemptionStatus.Reserved, VoucherRedemptionStatus.Redeemed, completedAt);
 
             foreach (var item in order.OrderDetails)
             {
@@ -369,6 +375,9 @@ public class PaymentService : IPaymentService
                 Amount = order.TotalAmount,
                 Gateway = "DEV_SIMULATION"
             };
+            if (_promotionRepository != null)
+                await _promotionRepository.TransitionVoucherRedemptionAsync(order.OrderId,
+                    VoucherRedemptionStatus.Reserved, VoucherRedemptionStatus.Redeemed, completedAt);
             await _paymentRepository.AddTransactionAsync(paymentTx);
 
             foreach (var item in order.OrderDetails)

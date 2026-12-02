@@ -79,3 +79,12 @@ Targeted QA harness tạm chạy trên disposable SQL `BookKiosk_QA_*`, không d
 Release build API và CMS PASS; static JavaScript syntax PASS. Browser visual/screenshot QA được Leader yêu cầu bỏ qua, vì vậy Dashboard, 6 tabs, responsive và CSV vẫn cần manual/full E2E trước nghiệm thu cuối.
 
 Known limitations: legacy point snapshot có thể thiếu; category/supplier/book names không phải mọi trường đều có historical snapshot; inventory là current snapshot; employee legacy có thể vào nhóm chưa xác định. Không được suy diễn lợi nhuận từ cost hiện tại.
+
+## 7. Promotion V8.0 reporting extension — RETEST REQUIRED
+
+- Breakdown theo type bổ sung `VoucherDiscount=3` và không gộp voucher vào OrderDiscount/ProductDiscount.
+- OrderDiscount có breakdown theo tier snapshot; dữ liệu legacy thiếu tier phải nằm trong nhóm legacy/unknown, không tự suy đoán tier 2/3 từ cấu hình hiện tại.
+- Voucher lifecycle báo cáo riêng `Reserved`, `Redeemed`, `Released` theo timestamp trạng thái tương ứng. Doanh thu/discount promotion vẫn chỉ lấy Order `Paid` theo `CompletedAt`.
+- Detail dùng `PromotionTierLevelAtTime`, `PromotionMinOrderValueAtTime`, `VoucherCodeAtTime` của Order; không join cấu hình hiện tại để viết lại lịch sử.
+
+Source extension đã có trong working tree; SQL/runtime analytics và browser presentation chưa được chạy nên trạng thái là **RETEST REQUIRED**, không phải full reporting PASS.
