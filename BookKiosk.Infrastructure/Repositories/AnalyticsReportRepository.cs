@@ -395,6 +395,41 @@ public partial class ReportRepository
         AddMetric(report, "promotions.discount", await orders.SumAsync(o => (decimal?)o.DiscountAmount) ?? 0, "vnd");
         AddMetric(report, "promotions.revenue", await orders.SumAsync(o => (decimal?)o.TotalAmount) ?? 0, "vnd");
         AddMetric(report, "promotions.usage_rate", all == 0 ? 0 : uses * 100m / all, "percent");
+        var typeRows = await orders
+            .GroupBy(o => o.PromotionTypeAtTime)
+            .Select(g => new { Type = g.Key, Orders = g.Count(), Discount = g.Sum(x => x.DiscountAmount), Revenue = g.Sum(x => x.TotalAmount) })
+            .ToListAsync();
+        foreach (var row in typeRows)
+        {
+            var typeKey = row.Type switch
+            {
+                PromotionType.OrderDiscount => "order",
+                PromotionType.ProductDiscount => "product",
+                PromotionType.VoucherDiscount => "voucher",
+                _ => "unknown"
+            };
+            report.Breakdowns.Add(Breakdown($"promotion-type.{typeKey}", row.Type?.ToString() ?? "Legacy/Unknown",
+                ("promotions.orders", row.Orders), ("promotions.discount", row.Discount), ("promotions.revenue", row.Revenue)));
+        }
+
+        var tierRows = await orders.Where(o => o.PromotionTypeAtTime == PromotionType.OrderDiscount)
+            .GroupBy(o => o.PromotionTierLevelAtTime)
+            .Select(g => new { Tier = g.Key, Orders = g.Count(), Discount = g.Sum(x => x.DiscountAmount) })
+            .ToListAsync();
+        report.Breakdowns.AddRange(tierRows.Select(x => Breakdown(
+            $"promotion-tier.{(x.Tier.HasValue ? x.Tier.Value.ToString() : "unknown")}",
+            x.Tier.HasValue ? $"Giảm hóa đơn — Mức {x.Tier}" : "Giảm hóa đơn — Legacy/Unknown",
+            ("promotions.orders", x.Orders), ("promotions.discount", x.Discount))));
+
+        var voucherLedger = _context.VoucherRedemptions.AsNoTracking();
+        var reserved = await voucherLedger.CountAsync(x => x.Status == VoucherRedemptionStatus.Reserved && x.CreatedAt >= period.FromUtc && x.CreatedAt < period.ToUtcExclusive);
+        var redeemed = await voucherLedger.CountAsync(x => x.Status == VoucherRedemptionStatus.Redeemed && x.RedeemedAt >= period.FromUtc && x.RedeemedAt < period.ToUtcExclusive);
+        var released = await voucherLedger.CountAsync(x => x.Status == VoucherRedemptionStatus.Released && x.ReleasedAt >= period.FromUtc && x.ReleasedAt < period.ToUtcExclusive);
+        AddMetric(report, "promotions.voucher.reserved", reserved, "count");
+        AddMetric(report, "promotions.voucher.redeemed", redeemed, "count");
+        AddMetric(report, "promotions.voucher.released", released, "count");
+        report.Breakdowns.Add(Breakdown("voucher.lifecycle", "Voucher lifecycle",
+            ("promotions.voucher.reserved", reserved), ("promotions.voucher.redeemed", redeemed), ("promotions.voucher.released", released)));
         var ranking = await orders.GroupBy(o => new { Id = o.PromotionId ?? 0, Name = o.PromotionNameAtTime ?? (o.Promotion != null ? o.Promotion.Name : "Khuyến mãi lịch sử") })
             .Select(g => new { g.Key.Id, g.Key.Name, Uses = g.Count(), Discount = g.Sum(x => x.DiscountAmount), Revenue = g.Sum(x => x.TotalAmount) })
             .OrderByDescending(x => filter.Metric == "promotions.discount" ? x.Discount : x.Uses).ThenBy(x => x.Id).Take(5).ToListAsync();
@@ -406,8 +441,8 @@ public partial class ReportRepository
             report.Series.Add(new ReportSeriesPointDto { BucketKey = bucket.Key, Label = bucket.Label, Metrics = new() { ["promotions.revenue"] = value.Revenue, ["promotions.orders"] = value.Orders } });
         }
         report.Details.TotalCount = uses;
-        var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt }).ToListAsync();
-        report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode), ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"), ("promotionType", o.PromotionTypeAtTime?.ToString()), ("discount", o.DiscountAmount.ToString()), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+        var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt }).ToListAsync();
+        report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode), ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"), ("promotionType", o.PromotionTypeAtTime?.ToString()), ("tier", o.PromotionTierLevelAtTime?.ToString()), ("voucherCode", o.VoucherCodeAtTime), ("discount", o.DiscountAmount.ToString()), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
     }
 
     private async Task AddHrAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter)

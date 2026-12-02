@@ -59,6 +59,7 @@ namespace BookKiosk.CMS.Services
         Task<ApiResult<IEnumerable<PromotionDto>>> GetPromotionsAsync();
         Task<ApiResult<IEnumerable<PromotionDto>>> GetActivePromotionsAsync();
         Task<ApiResult<PromotionDto>> GetPromotionByIdAsync(int id);
+        Task<ApiResult<PaginatedResult<VoucherRedemptionDto>>> GetVoucherRedemptionsAsync(int id, int page = 1, int pageSize = 10);
         Task<ApiResult<PromotionDto>> CreatePromotionAsync(CreatePromotionDto dto);
         Task<ApiResult<PromotionDto>> UpdatePromotionAsync(int id, UpdatePromotionDto dto);
         Task<ApiResult<bool>> TogglePromotionActiveAsync(int id, bool isActive);

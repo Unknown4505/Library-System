@@ -207,10 +207,11 @@ Nếu bạn là AI agent đọc file này:
 
 ### 2.5 Khuyến Mãi (Promotions)
 
-Hệ thống hỗ trợ **2 loại khuyến mãi**. Tất cả đều giảm bằng **tiền mặt VNĐ cố định**, không dùng %.
+Hệ thống hỗ trợ **3 loại khuyến mãi**. Tất cả đều giảm bằng **tiền mặt VNĐ cố định**, không dùng %.
 
-- **Loại 1 — KM Hóa đơn (`OrderDiscount`):** Áp khi tổng đơn đạt ngưỡng tối thiểu. Backend tự chọn KM tốt nhất tại Kiosk; nhân viên bấm "Áp KM" tại quầy.
+- **Loại 1 — KM Hóa đơn (`OrderDiscount`):** Đúng ba mức, áp mức cao nhất mà tổng đơn đạt được.
 - **Loại 2 — KM Sản phẩm (`ProductDiscount`):** Áp khi giỏ hàng chứa sản phẩm được KM; Backend tự động áp khi scan.
+- **Loại 3 — Voucher (`VoucherDiscount`):** Chỉ áp khi Kiosk/POS gửi mã rõ ràng; không tự chọn.
 
 **Bảng `Promotions`** (Chương trình khuyến mãi — bảng mẹ)
 | Cột | Kiểu C# | Kiểu SQL | Ràng buộc / Ghi chú |
@@ -218,7 +219,7 @@ Hệ thống hỗ trợ **2 loại khuyến mãi**. Tất cả đều giảm b�
 | `PromotionId` | `int` | `int` | PK |
 | `Name` | `string` | `nvarchar(255)` | VD: "Giảm 50K cho đơn từ 500K", "KM Sách Thiếu Nhi Tháng 9" |
 | `Description` | `string?` | `nvarchar(max)` | Nullable |
-| `PromotionType` | `PromotionType` | `int` | Enum: **OrderDiscount(1)** = KM theo hóa đơn, **ProductDiscount(2)** = KM theo sản phẩm |
+| `PromotionType` | `PromotionType` | `int` | Enum: **OrderDiscount(1)**, **ProductDiscount(2)**, **VoucherDiscount(3)** |
 | `StartDate` | `DateTime` | `datetime2` | Bắt buộc |
 | `EndDate` | `DateTime` | `datetime2` | Bắt buộc |
 | `IsActive` | `bool` | `bit` | Admin bật/tắt thủ công |
@@ -237,6 +238,18 @@ Hệ thống hỗ trợ **2 loại khuyến mãi**. Tất cả đều giảm b�
 | `BookId` | `int` | `int` | PK (Composite) + FK -> Books |
 | `DiscountAmount` | `decimal` | `decimal(18,0)` | Số tiền VNĐ giảm cho sản phẩm này. VD: `20000` |
 
+**Bảng `PromotionOrderDiscountTiers`** (nguồn chuẩn Promotion V8 cho type 1)
+| Cột | Kiểu SQL | Ràng buộc / Ghi chú |
+|---|---|---|
+| `PromotionId` | `int` | PK ghép + FK Promotions |
+| `TierLevel` | `int` | PK ghép; chỉ 1, 2, 3 |
+| `MinOrderValue` | `decimal(18,2)` | Số nguyên VND dương; tăng dần |
+| `DiscountAmount` | `decimal(18,2)` | Số nguyên VND dương; tăng dần và nhỏ hơn ngưỡng |
+
+**Bảng `PromotionVoucherDiscounts`** lưu mã uppercase unique, ngưỡng/tiền giảm, `UsageLimit`, `PerMemberLimit`, `MemberOnly`. **Bảng `VoucherRedemptions`** lưu một dòng duy nhất trên mỗi Order cùng trạng thái `Reserved(1)`, `Redeemed(2)`, `Released(3)` và timestamp tương ứng. Quan hệ xóa là `RESTRICT` để giữ lịch sử sử dụng.
+
+Order V8 bổ sung snapshot nullable `PromotionTierLevelAtTime`, `PromotionMinOrderValueAtTime`, `VoucherCodeAtTime`. Chi tiết migration/backfill và lifecycle xem [Promotion V8](17-promotion-v8-contract.md).
+
 > **Business Rule áp dụng KM:**
 > - **1 đơn hàng chỉ được áp tối đa 1 chương trình KM** — nhưng có thể dùng đồng thời với đổi điểm thành viên.
 > - Kiosk tính benefit thực tế của mọi Promotion hợp lệ, chọn benefit lớn nhất; đồng hạng chọn `PromotionId ASC`.
@@ -244,6 +257,7 @@ Hệ thống hỗ trợ **2 loại khuyến mãi**. Tất cả đều giảm b�
 > - ProductDiscount giảm theo từng đơn vị: `MIN(ConfiguredDiscount, UnitPriceAtTime) × Quantity`, cộng trên các sách thuộc cùng một Promotion.
 > - Không cộng nhiều Promotion; OrderDiscount và ProductDiscount không áp đồng thời. Promotion đã chọn được phép kết hợp điểm thành viên.
 > - `Orders.DiscountAmount` = số tiền giảm thực tế áp cho đơn (= OrderDiscount đã cap theo SubTotal hoặc Σ `DiscountPerUnitAtTime × Quantity` của ProductDiscount).
+> - Voucher quota tính `Reserved + Redeemed`; cancel/timeout giải phóng thành `Released`. Voucher không được auto-select, quảng cáo hoặc áp qua `PromotionId`.
 
 #### Snapshot migration V7.1
 

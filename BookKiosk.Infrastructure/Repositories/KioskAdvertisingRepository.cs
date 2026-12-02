@@ -21,16 +21,25 @@ public class KioskAdvertisingRepository : IKioskAdvertisingRepository
 
     public async Task<List<AdvertisingPromotionDto>> GetActivePromotionsAsync(DateTime utcNow)
     {
-        var rawList = await _context.Promotions
+        var promotions = await _context.Promotions
             .AsNoTracking()
+            .Include(p => p.OrderDiscountTiers)
+            .Include(p => p.OrderDiscount)
             .Where(p => p.IsActive 
                         && p.StartDate <= utcNow 
                         && utcNow <= p.EndDate
-                        && p.PromotionType == PromotionType.OrderDiscount 
-                        && p.OrderDiscount != null)
+                        && p.PromotionType == PromotionType.OrderDiscount
+                        && (p.OrderDiscountTiers.Any() || p.OrderDiscount != null))
             .OrderBy(p => p.EndDate)
             .ThenBy(p => p.PromotionId)
-            .Select(p => new AdvertisingPromotionDto
+            .ToListAsync();
+
+        var rawList = promotions.Select(p =>
+        {
+            // Advertising uses the highest configured tier. Voucher promotions are
+            // intentionally excluded because they require an explicit code.
+            var tier = p.OrderDiscountTiers.OrderByDescending(t => t.TierLevel).FirstOrDefault();
+            return new AdvertisingPromotionDto
             {
                 PromotionId = p.PromotionId,
                 Name = p.Name,
@@ -38,14 +47,21 @@ public class KioskAdvertisingRepository : IKioskAdvertisingRepository
                 PromotionType = p.PromotionType,
                 OrderDiscount = new AdvertisingOrderDiscountDto
                 {
-                    MinOrderValue = p.OrderDiscount!.MinOrderValue,
-                    DiscountAmount = p.OrderDiscount!.DiscountAmount
+                    MinOrderValue = tier?.MinOrderValue ?? p.OrderDiscount!.MinOrderValue,
+                    DiscountAmount = tier?.DiscountAmount ?? p.OrderDiscount!.DiscountAmount
                 },
+                OrderDiscountTiers = p.OrderDiscountTiers.OrderBy(t => t.TierLevel).Select(t =>
+                    new AdvertisingOrderDiscountTierDto
+                    {
+                        TierLevel = t.TierLevel,
+                        MinOrderValue = t.MinOrderValue,
+                        DiscountAmount = t.DiscountAmount
+                    }).ToList(),
                 ProductDiscounts = new List<AdvertisingProductDiscountDto>(),
                 StartDate = p.StartDate,
                 EndDate = p.EndDate
-            })
-            .ToListAsync();
+            };
+        }).ToList();
 
         // Chuẩn hóa DateTimeKind.Utc để JSON serialize luôn ra ISO 8601 có hậu tố 'Z'
         return rawList.Select(p => new AdvertisingPromotionDto
@@ -55,6 +71,7 @@ public class KioskAdvertisingRepository : IKioskAdvertisingRepository
             Description = p.Description,
             PromotionType = p.PromotionType,
             OrderDiscount = p.OrderDiscount,
+            OrderDiscountTiers = p.OrderDiscountTiers,
             ProductDiscounts = p.ProductDiscounts,
             StartDate = DateTime.SpecifyKind(p.StartDate, DateTimeKind.Utc),
             EndDate = DateTime.SpecifyKind(p.EndDate, DateTimeKind.Utc)

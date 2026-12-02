@@ -47,6 +47,7 @@ public interface IBookKioskApiClient
 
     /// <summary>Tạo đơn hàng + giữ kho + trả về link QR VietQR để hiển thị ở PaymentPage</summary>
     Task<ApiResponseDto<CheckoutResponseDto>?> CheckoutAsync(CheckoutRequestDto request);
+    Task<ApiResponseDto<CheckoutPreviewResponseDto>?> PreviewCheckoutAsync(CheckoutPreviewRequestDto request);
 
     /// <summary>Huỷ đơn (khi hết timeout đếm ngược ở PaymentPage)</summary>
     Task<ApiResponseDto<object>?> CancelOrderAsync(int orderId);

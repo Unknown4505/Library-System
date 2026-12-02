@@ -143,7 +143,8 @@ namespace BookKiosk.CMS.Controllers
                 query = query.Where(p =>
                     (p.Name != null && p.Name.ToLower().Contains(kw)) ||
                     (p.Description != null && p.Description.ToLower().Contains(kw)) ||
-                    (p.BookTitle != null && p.BookTitle.ToLower().Contains(kw)));
+                    (p.BookTitle != null && p.BookTitle.ToLower().Contains(kw)) ||
+                    (p.VoucherDiscount?.Code.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false));
             }
 
             // 4. Lọc theo tab trạng thái
@@ -182,6 +183,12 @@ namespace BookKiosk.CMS.Controllers
                 OrderDiscountAmount = 10000,
                 IsActive = true,
                 PromotionType = 1,
+                OrderDiscountTiers = new()
+                {
+                    new() { TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 10000 },
+                    new() { TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 30000 },
+                    new() { TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 60000 }
+                },
                 ProductDiscounts = new List<ProductDiscountItemViewModel>()
             };
 
@@ -224,13 +231,26 @@ namespace BookKiosk.CMS.Controllers
                         DiscountAmount = vm.OrderDiscountAmount ?? 0
                     }
                     : null,
+                OrderDiscountTiers = vm.PromotionType == 1 ? vm.OrderDiscountTiers.Select(t => new PromotionOrderDiscountTierDto
+                {
+                    TierLevel = t.TierLevel, MinOrderValue = t.MinOrderValue ?? 0, DiscountAmount = t.DiscountAmount ?? 0
+                }).ToList() : new(),
                 ProductDiscounts = vm.PromotionType == 2 && vm.ProductDiscounts != null
                     ? vm.ProductDiscounts.Select(p => new PromotionProductDiscountDto
                     {
                         BookId = p.BookId,
                         DiscountAmount = p.DiscountAmount
                     }).ToList()
-                    : new List<PromotionProductDiscountDto>()
+                    : new List<PromotionProductDiscountDto>(),
+                VoucherDiscount = vm.PromotionType == 3 ? new PromotionVoucherDiscountDto
+                {
+                    Code = (vm.VoucherCode ?? string.Empty).Trim().ToUpperInvariant(),
+                    MinOrderValue = vm.VoucherMinOrderValue ?? 0,
+                    DiscountAmount = vm.VoucherDiscountAmount ?? 0,
+                    UsageLimit = vm.VoucherUsageLimit,
+                    PerMemberLimit = vm.VoucherPerMemberLimit,
+                    MemberOnly = vm.VoucherMemberOnly
+                } : null
             };
 
             var result = await _apiClient.CreatePromotionAsync(dto);
@@ -280,8 +300,23 @@ namespace BookKiosk.CMS.Controllers
                 IsActive = promo.IsActive,
                 OrderMinOrderValue = promo.OrderDiscount?.MinOrderValue,
                 OrderDiscountAmount = promo.OrderDiscount?.DiscountAmount,
-                ProductDiscounts = new List<ProductDiscountItemViewModel>()
+                ProductDiscounts = new List<ProductDiscountItemViewModel>(),
+                OrderDiscountTiers = promo.OrderDiscountTiers.Select(t => new OrderDiscountTierViewModel
+                {
+                    TierLevel = t.TierLevel, MinOrderValue = t.MinOrderValue, DiscountAmount = t.DiscountAmount
+                }).ToList(),
+                VoucherCode = promo.VoucherDiscount?.Code,
+                VoucherMinOrderValue = promo.VoucherDiscount?.MinOrderValue,
+                VoucherDiscountAmount = promo.VoucherDiscount?.DiscountAmount,
+                VoucherUsageLimit = promo.VoucherDiscount?.UsageLimit,
+                VoucherPerMemberLimit = promo.VoucherDiscount?.PerMemberLimit,
+                VoucherMemberOnly = promo.VoucherDiscount?.MemberOnly ?? false,
+                IsLegacyOrderDiscount = promo.IsLegacyOrderDiscount
             };
+            foreach (var level in Enumerable.Range(1, 3))
+                if (vm.OrderDiscountTiers.All(t => t.TierLevel != level))
+                    vm.OrderDiscountTiers.Add(new OrderDiscountTierViewModel { TierLevel = level });
+            vm.OrderDiscountTiers = vm.OrderDiscountTiers.OrderBy(t => t.TierLevel).ToList();
 
             if (promo.PromotionType == 2 && promo.ProductDiscounts != null)
             {
@@ -315,6 +350,28 @@ namespace BookKiosk.CMS.Controllers
             }
 
             return View(vm);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Redemptions(int id, int page = 1)
+        {
+            var promotion = await _apiClient.GetPromotionByIdAsync(id);
+            if (!promotion.Success || promotion.Data?.PromotionType != 3)
+            {
+                TempData["ToastMessage"] = "Không tìm thấy chương trình voucher.";
+                TempData["ToastType"] = "error";
+                return RedirectToAction(nameof(Index));
+            }
+            var result = await _apiClient.GetVoucherRedemptionsAsync(id, page, 10);
+            if (!result.Success || result.Data == null)
+            {
+                TempData["ToastMessage"] = result.Message ?? "Không tải được lịch sử voucher.";
+                TempData["ToastType"] = "error";
+                return RedirectToAction(nameof(Index));
+            }
+            ViewBag.PromotionName = promotion.Data.Name;
+            ViewBag.PromotionId = id;
+            return View(result.Data);
         }
 
         /// <summary>
@@ -360,13 +417,26 @@ namespace BookKiosk.CMS.Controllers
                         DiscountAmount = vm.OrderDiscountAmount ?? 0
                     }
                     : null,
+                OrderDiscountTiers = vm.PromotionType == 1 ? vm.OrderDiscountTiers.Select(t => new PromotionOrderDiscountTierDto
+                {
+                    TierLevel = t.TierLevel, MinOrderValue = t.MinOrderValue ?? 0, DiscountAmount = t.DiscountAmount ?? 0
+                }).ToList() : new(),
                 ProductDiscounts = vm.PromotionType == 2 && vm.ProductDiscounts != null
                     ? vm.ProductDiscounts.Select(p => new PromotionProductDiscountDto
                     {
                         BookId = p.BookId,
                         DiscountAmount = p.DiscountAmount
                     }).ToList()
-                    : new List<PromotionProductDiscountDto>()
+                    : new List<PromotionProductDiscountDto>(),
+                VoucherDiscount = vm.PromotionType == 3 ? new PromotionVoucherDiscountDto
+                {
+                    Code = (vm.VoucherCode ?? string.Empty).Trim().ToUpperInvariant(),
+                    MinOrderValue = vm.VoucherMinOrderValue ?? 0,
+                    DiscountAmount = vm.VoucherDiscountAmount ?? 0,
+                    UsageLimit = vm.VoucherUsageLimit,
+                    PerMemberLimit = vm.VoucherPerMemberLimit,
+                    MemberOnly = vm.VoucherMemberOnly
+                } : null
             };
 
             var result = await _apiClient.UpdatePromotionAsync(id, dto);
@@ -486,23 +556,41 @@ namespace BookKiosk.CMS.Controllers
 
             if (vm.PromotionType == 1) // OrderDiscount
             {
-                if (!vm.OrderMinOrderValue.HasValue || vm.OrderMinOrderValue.Value < 0)
+                if (vm.OrderDiscountTiers.Count != 3 || !vm.OrderDiscountTiers.Select(t => t.TierLevel).OrderBy(x => x).SequenceEqual(new[] { 1, 2, 3 }))
                 {
-                    ModelState.AddModelError(nameof(vm.OrderMinOrderValue), "Giá trị đơn hàng tối thiểu không được âm.");
+                    ModelState.AddModelError(nameof(vm.OrderDiscountTiers), "Phải cấu hình đủ ba mức 1, 2, 3.");
                 }
-                else if (decimal.Truncate(vm.OrderMinOrderValue.Value) != vm.OrderMinOrderValue.Value)
+                else
                 {
-                    ModelState.AddModelError(nameof(vm.OrderMinOrderValue), "Giá trị đơn hàng tối thiểu phải là số nguyên (VNĐ).");
+                    var tiers = vm.OrderDiscountTiers.OrderBy(t => t.TierLevel).ToList();
+                    for (var i = 0; i < tiers.Count; i++)
+                    {
+                        var tier = tiers[i];
+                        if (!tier.MinOrderValue.HasValue || !tier.DiscountAmount.HasValue || tier.MinOrderValue <= 0 ||
+                            tier.DiscountAmount <= 0 || decimal.Truncate(tier.MinOrderValue.Value) != tier.MinOrderValue ||
+                            decimal.Truncate(tier.DiscountAmount.Value) != tier.DiscountAmount || tier.DiscountAmount >= tier.MinOrderValue)
+                            ModelState.AddModelError($"OrderDiscountTiers[{i}]", "Ngưỡng và tiền giảm phải là số nguyên VND dương; tiền giảm nhỏ hơn ngưỡng.");
+                    }
+                    if (!(tiers[0].MinOrderValue < tiers[1].MinOrderValue && tiers[1].MinOrderValue < tiers[2].MinOrderValue) ||
+                        !(tiers[0].DiscountAmount < tiers[1].DiscountAmount && tiers[1].DiscountAmount < tiers[2].DiscountAmount))
+                        ModelState.AddModelError(nameof(vm.OrderDiscountTiers), "Ngưỡng và tiền giảm phải tăng dần theo mức.");
                 }
-
-                if (!vm.OrderDiscountAmount.HasValue || vm.OrderDiscountAmount.Value <= 0)
-                {
-                    ModelState.AddModelError(nameof(vm.OrderDiscountAmount), "Số tiền giảm giá phải lớn hơn 0 đồng.");
-                }
-                else if (decimal.Truncate(vm.OrderDiscountAmount.Value) != vm.OrderDiscountAmount.Value)
-                {
-                    ModelState.AddModelError(nameof(vm.OrderDiscountAmount), "Số tiền giảm giá phải là số nguyên (VNĐ).");
-                }
+            }
+            else if (vm.PromotionType == 3)
+            {
+                var code = (vm.VoucherCode ?? string.Empty).Trim().ToUpperInvariant();
+                if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z0-9_-]{4,32}$"))
+                    ModelState.AddModelError(nameof(vm.VoucherCode), "Mã voucher dài 4–32 ký tự, chỉ gồm A-Z, 0-9, - hoặc _.");
+                if (!vm.VoucherMinOrderValue.HasValue || !vm.VoucherDiscountAmount.HasValue ||
+                    vm.VoucherMinOrderValue <= 0 || vm.VoucherDiscountAmount <= 0 ||
+                    vm.VoucherDiscountAmount >= vm.VoucherMinOrderValue ||
+                    decimal.Truncate(vm.VoucherMinOrderValue.Value) != vm.VoucherMinOrderValue ||
+                    decimal.Truncate(vm.VoucherDiscountAmount.Value) != vm.VoucherDiscountAmount)
+                    ModelState.AddModelError(nameof(vm.VoucherDiscountAmount), "Ngưỡng voucher phải lớn hơn tiền giảm và là số nguyên VND dương.");
+                if (vm.VoucherUsageLimit is < 1 || vm.VoucherPerMemberLimit is < 1)
+                    ModelState.AddModelError(nameof(vm.VoucherUsageLimit), "Giới hạn lượt nếu có phải >= 1.");
+                if (vm.VoucherPerMemberLimit.HasValue && !vm.VoucherMemberOnly)
+                    ModelState.AddModelError(nameof(vm.VoucherMemberOnly), "Giới hạn theo thành viên yêu cầu bật MemberOnly.");
             }
             else if (vm.PromotionType == 2) // ProductDiscount
             {

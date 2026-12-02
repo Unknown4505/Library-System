@@ -291,3 +291,13 @@ Backend không đổi Advertising #37 trong các task này. ProductDiscount ch�
 - Dependency bắt buộc: foundation/migration → BE-01 → BE-02 → BE-03; FE work đi sau contract/runtime tương ứng; Leader integration QA cuối.
 - Evidence: DTO serialization, migration static review, SQL transactional tests, Kiosk/POS response, zero-payable rollback, legacy receipt, QR amount và cancel/stock/points regression.
 - Backend BE-01/02/03 đã đủ runtime evidence và merge. FE-01/02 đã có targeted evidence riêng tại PR #58 HEAD `054d5f1` (9/9 final retest PASS) nhưng PR còn chờ merge; FE-03 đã merge qua PR #40. Browser/WPF visual và cross-layer E2E #48 vẫn chưa chạy, không được suy ra từ targeted PASS.
+
+## 11. Handoff Promotion V8.0 — implementation in working tree / final QA pending
+
+- **Domain/DB:** ba tier OrderDiscount, voucher config, redemption ledger và Order snapshot; migration additive, legacy chỉ backfill tier 1.
+- **Backend:** CRUD validation, checkout reservation, payment redeem, cancel/timeout release, history endpoint, analytics và Advertising exclusion.
+- **CMS:** editor ba loại, voucher history, shared money input, POS voucher và receipt/order snapshot.
+- **Kiosk:** nhập voucher, gửi checkout contract, receipt/PDF snapshot và Advertising ba tier; voucher không được quảng cáo.
+- **Mini HR money integration:** dùng shared formatter cho salary/rate/allowance/deduction; không format worked hours và giữ nullable theo employment type.
+
+Owner triển khai phải dùng [docs 17](17-promotion-v8-contract.md) làm single source. Build/unit targeted có thể chứng minh contract code, nhưng migration trên disposable SQL, HTTP concurrency, browser/WPF visual và cross-layer payment/cancel/timeout vẫn cần retest trước nghiệm thu. Không đánh dấu completed/E2E PASS ở lượt docs này.

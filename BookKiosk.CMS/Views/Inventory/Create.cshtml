@@ -330,7 +330,7 @@
                                    value="${item.quantity}" onchange="updateQuantity(${item.bookId}, this.value)" />
                         </td>
                         <td class="text-end">
-                            <input type="number" min="0" step="1000" class="form-control form-control-sm text-end font-monospace" 
+                            <input type="text" data-money-input class="form-control form-control-sm text-end font-monospace"
                                    value="${item.importPrice}" onchange="updateImportPrice(${item.bookId}, this.value)" />
                         </td>
                         <td class="text-end fw-bold text-success fs-6">
@@ -361,7 +361,8 @@
 
         // Cập nhật giá nhập
         function updateImportPrice(bookId, value) {
-            const price = parseFloat(value) || 0;
+            const parsed = window.BookKioskMoneyInput?.parse(value, { nullable: false });
+            const price = parsed?.valid ? parsed.value : 0;
             const item = draftItems.find(x => x.bookId === bookId);
             if (item) {
                 item.importPrice = Math.max(0, price);

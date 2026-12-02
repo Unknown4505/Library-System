@@ -19,6 +19,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.PointsUsedAmountAtTime)
             .HasPrecision(18, 2);
+        builder.Property(o => o.PromotionMinOrderValueAtTime).HasPrecision(18, 2);
+        builder.Property(o => o.VoucherCodeAtTime).HasMaxLength(32).IsUnicode(false);
         builder.Property(o => o.EmployeeCodeAtTime).HasMaxLength(50).IsUnicode(false);
         builder.Property(o => o.EmployeeNameAtTime).HasMaxLength(255);
         builder.HasIndex(o => o.EmployeeShiftAssignmentId);

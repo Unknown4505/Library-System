@@ -74,6 +74,12 @@ public class ExpiredOrderCleanupService : BackgroundService
                 {
                     _logger.LogInformation("Cancelled expired order: {OrderCode}", order.OrderCode);
 
+                    await context.VoucherRedemptions
+                        .Where(r => r.OrderId == order.OrderId && r.Status == VoucherRedemptionStatus.Reserved)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(r => r.Status, VoucherRedemptionStatus.Released)
+                            .SetProperty(r => r.ReleasedAt, DateTime.UtcNow), stoppingToken);
+
                     foreach (var detail in order.OrderDetails)
                     {
                         // Nhả tồn kho tạm giữ (Trừ đi số lượng trong ReservedQuantity)

@@ -15,5 +15,7 @@ public class Promotion : BaseEntity
     public bool IsActive { get; set; } = true;
 
     public PromotionOrderDiscount? OrderDiscount { get; set; }
+    public ICollection<PromotionOrderDiscountTier> OrderDiscountTiers { get; set; } = new List<PromotionOrderDiscountTier>();
     public ICollection<PromotionProductDiscount> ProductDiscounts { get; set; } = new List<PromotionProductDiscount>();
+    public PromotionVoucherDiscount? VoucherDiscount { get; set; }
 }
