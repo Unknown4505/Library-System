@@ -469,3 +469,9 @@ Cơ chế này đảm bảo không bao giờ bị bán lố sách (overselling) 
 **APPROVED DESIGN (HR-DEC-02):** Admin xem mọi Draft/Paid. Manager và Staff chỉ xem phiếu Paid của chính Employee có `Employees.UserId` khớp UserId JWT; không xem Draft hoặc phiếu người khác, và không có Employee liên kết thì deny. Manager không được xác nhận Paid. `HireDate` tiếp tục nullable. SalaryPayments chỉ là sổ ghi nhận thanh toán lương, không triển khai giao dịch chuyển tiền ngân hàng. API/Service **IMPLEMENTED IN BRANCH**; chưa MERGED, chưa SQL/full E2E PASS.
 
 DDL HR đã được đưa vào fresh-bootstrap `init.sql` theo migration `20261016071312_AddEmployeeSalaryLedger`, với guard tạo bảng/index và không có seed HR. Đây không phải bằng chứng database runtime đã migrate; điều kiện kiểm thử SQL QA nằm tại `12-workflow-handoff-and-scope.md`.
+
+# CMS-REPORTING-01 database note
+
+Analytics tái sử dụng schema hiện hữu (`Orders`, `OrderDetails`, `ImportReceipts`, `ImportReceiptDetails`, `Books`, `Members`, `PointTransactions`, `Employees`, `WorkShifts`, `EmployeeShiftAssignments`, `SalaryPayments`). Không thêm migration/schema. Aggregation thực hiện tại SQL qua EF Core projection/GroupBy; không tải toàn bộ giao dịch về memory và không tạo historical inventory giả.
+
+Các giới hạn snapshot lịch sử (point/category/employee) được ghi tại [Docs 16](16-cms-reporting-contract.md).

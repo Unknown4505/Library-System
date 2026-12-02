@@ -43,6 +43,20 @@ Tài liệu này là kế hoạch thực thi Task 12.1. Việc có test plan kh�
 | E2E-11 | Receipt/PDF mock | Order Paid có nhiều dòng | Gọi receipt → mở mock printer/PDF | Không thay đổi DB; dữ liệu đọc từ Order/OrderDetails | OrderCode, line, giá snapshot, giảm giá, điểm, total đúng; không lộ CostPrice/PII | Xóa file PDF test và dữ liệu DB | BLOCKED BE/FE/ENV |
 | E2E-12 | Heartbeat | KioskId tồn tại, worker bật | Chờ ít nhất hai chu kỳ; sau đó gửi Error hợp lệ | LastPingAt UTC tăng; incident được tạo đúng contract | 200 wrapper; CMS/status phản ánh thiết bị khi endpoint tổng hợp có sẵn | Resolve/xóa incident test | BLOCKED FE/ENV |
 | E2E-13 | CMS Reports | Có các order Paid/Cancelled nhiều tháng bằng dữ liệu test | Đăng nhập Admin → gọi revenue/top-books | Chỉ Paid được aggregate; không mutate DB | Wrapper typed DTO khớp tổng SQL; non-Admin bị từ chối | Xóa dataset report | BLOCKED AUTH/FE/ENV |
+
+### CMS-REPORTING-01 targeted QA (2026-12-01)
+
+| Gate | Kết quả |
+|---|---|
+| API/CMS Release build | PASS; chỉ còn NuGet advisory warnings có trước |
+| JavaScript syntax | PASS (`node --check analytics.js`) |
+| Disposable SQL targeted | PASS 9/9; DB `BookKiosk_QA_*` đã cleanup |
+| Legacy reporting regression | PASS 54/54 (`RevenueIntegrityTests`, `ReportApiTests`, `DashboardControllerTests`) |
+| Period/invalid/UTC+7/Paid-only/empty | PASS trong targeted scope |
+| POS-Kiosk, additive year, product detail | PASS trong targeted scope |
+| Browser smoke + screenshot | SKIP theo yêu cầu Leader; manual/full E2E pending |
+
+Không diễn giải targeted PASS thành full module E2E PASS. Test matrix đầy đủ và data limitations nằm tại [Docs 16](16-cms-reporting-contract.md).
 | E2E-14 | Security regression | Build Development và Release; key/token đúng/sai | Thử thiếu/sai API key, JWT role sai, F3 ở hai môi trường, maintenance dialog | Không thay đổi DB cho request bị chặn | 401 thiếu key, 403 key sai; F3 Release 404; không có password Production mặc định | Xóa secret test khỏi session, không commit | BLOCKED BE/FE/ENV |
 
 ### Kết quả thực thi gần nhất (2026-10-11)

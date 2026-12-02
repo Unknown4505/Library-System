@@ -1,0 +1,879 @@
+{
+  "Success": true,
+  "Database": "BookKiosk_Dev",
+  "Before": {
+    "Categories": 15,
+    "Areas": 15,
+    "Books": 60,
+    "Users": 20,
+    "Members": 360,
+    "PointTransactions": 11078,
+    "Employees": 20,
+    "SalaryPayments": 1092,
+    "WorkShifts": 648,
+    "EmployeeShiftAssignments": 1939,
+    "Suppliers": 20,
+    "ImportReceipts": 792,
+    "ImportReceiptDetails": 3960,
+    "Orders": 12455,
+    "OrderDetails": 31075,
+    "PaymentTransactions": 12592,
+    "Promotions": 150,
+    "PromotionOrderDiscounts": 75,
+    "PromotionProductDiscounts": 225,
+    "Kiosks": 12,
+    "KioskIncidents": 120
+  },
+  "After": {
+    "Categories": 15,
+    "Areas": 15,
+    "Books": 60,
+    "Users": 20,
+    "Members": 360,
+    "PointTransactions": 11078,
+    "Employees": 20,
+    "SalaryPayments": 1092,
+    "WorkShifts": 648,
+    "EmployeeShiftAssignments": 1939,
+    "Suppliers": 20,
+    "ImportReceipts": 792,
+    "ImportReceiptDetails": 3960,
+    "Orders": 12455,
+    "OrderDetails": 31075,
+    "PaymentTransactions": 12592,
+    "Promotions": 150,
+    "PromotionOrderDiscounts": 75,
+    "PromotionProductDiscounts": 225,
+    "Kiosks": 12,
+    "KioskIncidents": 120
+  },
+  "Validation": {
+    "Passed": true,
+    "Errors": []
+  },
+  "Aggregates": {
+    "MonthlyRevenue": [
+      {
+        "Year": 2021,
+        "Month": 1,
+        "Revenue": 168070000.00,
+        "Orders": 180
+      },
+      {
+        "Year": 2021,
+        "Month": 2,
+        "Revenue": 125809000.00,
+        "Orders": 140
+      },
+      {
+        "Year": 2021,
+        "Month": 3,
+        "Revenue": 148890000.00,
+        "Orders": 160
+      },
+      {
+        "Year": 2021,
+        "Month": 4,
+        "Revenue": 139555000.00,
+        "Orders": 155
+      },
+      {
+        "Year": 2021,
+        "Month": 5,
+        "Revenue": 153895000.00,
+        "Orders": 165
+      },
+      {
+        "Year": 2021,
+        "Month": 6,
+        "Revenue": 167913000.00,
+        "Orders": 185
+      },
+      {
+        "Year": 2021,
+        "Month": 7,
+        "Revenue": 177815000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2021,
+        "Month": 8,
+        "Revenue": 177440000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2021,
+        "Month": 9,
+        "Revenue": 177080000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2021,
+        "Month": 10,
+        "Revenue": 154185000.00,
+        "Orders": 170
+      },
+      {
+        "Year": 2021,
+        "Month": 11,
+        "Revenue": 162310000.00,
+        "Orders": 175
+      },
+      {
+        "Year": 2021,
+        "Month": 12,
+        "Revenue": 179575000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2022,
+        "Month": 1,
+        "Revenue": 166840000.00,
+        "Orders": 180
+      },
+      {
+        "Year": 2022,
+        "Month": 2,
+        "Revenue": 129328000.00,
+        "Orders": 140
+      },
+      {
+        "Year": 2022,
+        "Month": 3,
+        "Revenue": 149130000.00,
+        "Orders": 160
+      },
+      {
+        "Year": 2022,
+        "Month": 4,
+        "Revenue": 143454000.00,
+        "Orders": 155
+      },
+      {
+        "Year": 2022,
+        "Month": 5,
+        "Revenue": 154275000.00,
+        "Orders": 165
+      },
+      {
+        "Year": 2022,
+        "Month": 6,
+        "Revenue": 172072000.00,
+        "Orders": 185
+      },
+      {
+        "Year": 2022,
+        "Month": 7,
+        "Revenue": 178525000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2022,
+        "Month": 8,
+        "Revenue": 182499000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2022,
+        "Month": 9,
+        "Revenue": 176640000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2022,
+        "Month": 10,
+        "Revenue": 158203000.00,
+        "Orders": 170
+      },
+      {
+        "Year": 2022,
+        "Month": 11,
+        "Revenue": 162620000.00,
+        "Orders": 175
+      },
+      {
+        "Year": 2022,
+        "Month": 12,
+        "Revenue": 182716000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2023,
+        "Month": 1,
+        "Revenue": 167910000.00,
+        "Orders": 180
+      },
+      {
+        "Year": 2023,
+        "Month": 2,
+        "Revenue": 132809000.00,
+        "Orders": 140
+      },
+      {
+        "Year": 2023,
+        "Month": 3,
+        "Revenue": 148850000.00,
+        "Orders": 160
+      },
+      {
+        "Year": 2023,
+        "Month": 4,
+        "Revenue": 146515000.00,
+        "Orders": 155
+      },
+      {
+        "Year": 2023,
+        "Month": 5,
+        "Revenue": 153865000.00,
+        "Orders": 165
+      },
+      {
+        "Year": 2023,
+        "Month": 6,
+        "Revenue": 175084000.00,
+        "Orders": 185
+      },
+      {
+        "Year": 2023,
+        "Month": 7,
+        "Revenue": 178375000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2023,
+        "Month": 8,
+        "Revenue": 186211000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2023,
+        "Month": 9,
+        "Revenue": 177650000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2023,
+        "Month": 10,
+        "Revenue": 162447000.00,
+        "Orders": 170
+      },
+      {
+        "Year": 2023,
+        "Month": 11,
+        "Revenue": 162350000.00,
+        "Orders": 175
+      },
+      {
+        "Year": 2023,
+        "Month": 12,
+        "Revenue": 186366000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2024,
+        "Month": 1,
+        "Revenue": 172030000.00,
+        "Orders": 180
+      },
+      {
+        "Year": 2024,
+        "Month": 2,
+        "Revenue": 138595000.00,
+        "Orders": 140
+      },
+      {
+        "Year": 2024,
+        "Month": 3,
+        "Revenue": 152275000.00,
+        "Orders": 160
+      },
+      {
+        "Year": 2024,
+        "Month": 4,
+        "Revenue": 152580000.00,
+        "Orders": 155
+      },
+      {
+        "Year": 2024,
+        "Month": 5,
+        "Revenue": 158150000.00,
+        "Orders": 165
+      },
+      {
+        "Year": 2024,
+        "Month": 6,
+        "Revenue": 171645000.00,
+        "Orders": 185
+      },
+      {
+        "Year": 2024,
+        "Month": 7,
+        "Revenue": 182100000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2024,
+        "Month": 8,
+        "Revenue": 182267000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2024,
+        "Month": 9,
+        "Revenue": 181665000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2024,
+        "Month": 10,
+        "Revenue": 159081000.00,
+        "Orders": 170
+      },
+      {
+        "Year": 2024,
+        "Month": 11,
+        "Revenue": 166445000.00,
+        "Orders": 175
+      },
+      {
+        "Year": 2024,
+        "Month": 12,
+        "Revenue": 183924000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2025,
+        "Month": 1,
+        "Revenue": 171940000.00,
+        "Orders": 180
+      },
+      {
+        "Year": 2025,
+        "Month": 2,
+        "Revenue": 131907000.00,
+        "Orders": 140
+      },
+      {
+        "Year": 2025,
+        "Month": 3,
+        "Revenue": 152285000.00,
+        "Orders": 160
+      },
+      {
+        "Year": 2025,
+        "Month": 4,
+        "Revenue": 146023000.00,
+        "Orders": 155
+      },
+      {
+        "Year": 2025,
+        "Month": 5,
+        "Revenue": 157740000.00,
+        "Orders": 165
+      },
+      {
+        "Year": 2025,
+        "Month": 6,
+        "Revenue": 175498000.00,
+        "Orders": 185
+      },
+      {
+        "Year": 2025,
+        "Month": 7,
+        "Revenue": 182820000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2025,
+        "Month": 8,
+        "Revenue": 187400000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2025,
+        "Month": 9,
+        "Revenue": 180645000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2025,
+        "Month": 10,
+        "Revenue": 162213000.00,
+        "Orders": 170
+      },
+      {
+        "Year": 2025,
+        "Month": 11,
+        "Revenue": 166465000.00,
+        "Orders": 175
+      },
+      {
+        "Year": 2025,
+        "Month": 12,
+        "Revenue": 187636000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2026,
+        "Month": 1,
+        "Revenue": 173010000.00,
+        "Orders": 180
+      },
+      {
+        "Year": 2026,
+        "Month": 2,
+        "Revenue": 134224000.00,
+        "Orders": 140
+      },
+      {
+        "Year": 2026,
+        "Month": 3,
+        "Revenue": 152875000.00,
+        "Orders": 160
+      },
+      {
+        "Year": 2026,
+        "Month": 4,
+        "Revenue": 149965000.00,
+        "Orders": 155
+      },
+      {
+        "Year": 2026,
+        "Month": 5,
+        "Revenue": 157620000.00,
+        "Orders": 165
+      },
+      {
+        "Year": 2026,
+        "Month": 6,
+        "Revenue": 178809000.00,
+        "Orders": 185
+      },
+      {
+        "Year": 2026,
+        "Month": 7,
+        "Revenue": 183250000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2026,
+        "Month": 8,
+        "Revenue": 191121000.00,
+        "Orders": 195
+      },
+      {
+        "Year": 2026,
+        "Month": 9,
+        "Revenue": 181945000.00,
+        "Orders": 190
+      },
+      {
+        "Year": 2026,
+        "Month": 10,
+        "Revenue": 165874000.00,
+        "Orders": 170
+      },
+      {
+        "Year": 2026,
+        "Month": 11,
+        "Revenue": 166775000.00,
+        "Orders": 175
+      },
+      {
+        "Year": 2026,
+        "Month": 12,
+        "Revenue": 20010000.00,
+        "Orders": 20
+      }
+    ],
+    "YearlyRevenue": [
+      {
+        "Year": 2021,
+        "Revenue": 1932537000.00,
+        "Orders": 2100
+      },
+      {
+        "Year": 2022,
+        "Revenue": 1956302000.00,
+        "Orders": 2100
+      },
+      {
+        "Year": 2023,
+        "Revenue": 1978432000.00,
+        "Orders": 2100
+      },
+      {
+        "Year": 2024,
+        "Revenue": 2000757000.00,
+        "Orders": 2100
+      },
+      {
+        "Year": 2025,
+        "Revenue": 2002572000.00,
+        "Orders": 2100
+      },
+      {
+        "Year": 2026,
+        "Revenue": 1855478000.00,
+        "Orders": 1925
+      }
+    ],
+    "QuarterlyRevenue": [
+      {
+        "Year": 2021,
+        "Quarter": 1,
+        "Revenue": 442769000.00,
+        "Orders": 480
+      },
+      {
+        "Year": 2021,
+        "Quarter": 2,
+        "Revenue": 461363000.00,
+        "Orders": 505
+      },
+      {
+        "Year": 2021,
+        "Quarter": 3,
+        "Revenue": 532335000.00,
+        "Orders": 575
+      },
+      {
+        "Year": 2021,
+        "Quarter": 4,
+        "Revenue": 496070000.00,
+        "Orders": 540
+      },
+      {
+        "Year": 2022,
+        "Quarter": 1,
+        "Revenue": 445298000.00,
+        "Orders": 480
+      },
+      {
+        "Year": 2022,
+        "Quarter": 2,
+        "Revenue": 469801000.00,
+        "Orders": 505
+      },
+      {
+        "Year": 2022,
+        "Quarter": 3,
+        "Revenue": 537664000.00,
+        "Orders": 575
+      },
+      {
+        "Year": 2022,
+        "Quarter": 4,
+        "Revenue": 503539000.00,
+        "Orders": 540
+      },
+      {
+        "Year": 2023,
+        "Quarter": 1,
+        "Revenue": 449569000.00,
+        "Orders": 480
+      },
+      {
+        "Year": 2023,
+        "Quarter": 2,
+        "Revenue": 475464000.00,
+        "Orders": 505
+      },
+      {
+        "Year": 2023,
+        "Quarter": 3,
+        "Revenue": 542236000.00,
+        "Orders": 575
+      },
+      {
+        "Year": 2023,
+        "Quarter": 4,
+        "Revenue": 511163000.00,
+        "Orders": 540
+      },
+      {
+        "Year": 2024,
+        "Quarter": 1,
+        "Revenue": 462900000.00,
+        "Orders": 480
+      },
+      {
+        "Year": 2024,
+        "Quarter": 2,
+        "Revenue": 482375000.00,
+        "Orders": 505
+      },
+      {
+        "Year": 2024,
+        "Quarter": 3,
+        "Revenue": 546032000.00,
+        "Orders": 575
+      },
+      {
+        "Year": 2024,
+        "Quarter": 4,
+        "Revenue": 509450000.00,
+        "Orders": 540
+      },
+      {
+        "Year": 2025,
+        "Quarter": 1,
+        "Revenue": 456132000.00,
+        "Orders": 480
+      },
+      {
+        "Year": 2025,
+        "Quarter": 2,
+        "Revenue": 479261000.00,
+        "Orders": 505
+      },
+      {
+        "Year": 2025,
+        "Quarter": 3,
+        "Revenue": 550865000.00,
+        "Orders": 575
+      },
+      {
+        "Year": 2025,
+        "Quarter": 4,
+        "Revenue": 516314000.00,
+        "Orders": 540
+      },
+      {
+        "Year": 2026,
+        "Quarter": 1,
+        "Revenue": 460109000.00,
+        "Orders": 480
+      },
+      {
+        "Year": 2026,
+        "Quarter": 2,
+        "Revenue": 486394000.00,
+        "Orders": 505
+      },
+      {
+        "Year": 2026,
+        "Quarter": 3,
+        "Revenue": 556316000.00,
+        "Orders": 575
+      },
+      {
+        "Year": 2026,
+        "Quarter": 4,
+        "Revenue": 352659000.00,
+        "Orders": 365
+      }
+    ],
+    "TotalRevenue": 11726078000.00,
+    "PosRevenue": 8196495000.00,
+    "KioskRevenue": 3529583000.00,
+    "CashRevenue": 4681446000.00,
+    "QrRevenue": 7044632000.00,
+    "ImportValue": 6200010000.00,
+    "ImportQuantity": 59400,
+    "PointsEarned": 932566,
+    "PointsRedeemed": 17730,
+    "FinalizedWorkedHours": 5216.00,
+    "PaidSalary": 7687281000,
+    "TopBooks": [
+      {
+        "BookId": 151,
+        "Title": "D\u1EBF M\u00E8n Phi\u00EAu L\u01B0u K\u00FD - B\u1EA3n 2",
+        "Quantity": 1161,
+        "Revenue": 171198000.0000
+      },
+      {
+        "BookId": 161,
+        "Title": "L\u01B0\u1EE3c S\u1EED Th\u1EDDi Gian - B\u1EA3n 2",
+        "Quantity": 1161,
+        "Revenue": 229088000.0000
+      },
+      {
+        "BookId": 143,
+        "Title": "Kinh T\u1EBF H\u1ECDc H\u00E0i H\u01B0\u1EDBc - B\u1EA3n 1",
+        "Quantity": 1159,
+        "Revenue": 124348000.0000
+      },
+      {
+        "BookId": 169,
+        "Title": "Ngh\u1EC7 Thu\u1EADt Tinh T\u1EBF C\u1EE7a Vi\u1EC7c \u0110\u1EBFch Quan T\u00E2m - B\u1EA3n 2",
+        "Quantity": 1156,
+        "Revenue": 274507000.0000
+      },
+      {
+        "BookId": 133,
+        "Title": "Nh\u00E0 Gi\u1EA3 Kim - B\u1EA3n 1",
+        "Quantity": 1153,
+        "Revenue": 66234000.0000
+      }
+    ],
+    "TopCategories": [
+      {
+        "CategoryId": 41,
+        "Category": "V\u0103n h\u1ECDc n\u01B0\u1EDBc ngo\u00E0i",
+        "Quantity": 5297,
+        "Revenue": 1072666000.0000
+      },
+      {
+        "CategoryId": 40,
+        "Category": "K\u1EF9 n\u0103ng s\u1ED1ng",
+        "Quantity": 5376,
+        "Revenue": 1060577000.0000
+      },
+      {
+        "CategoryId": 38,
+        "Category": "V\u0103n H\u1ECDc",
+        "Quantity": 5455,
+        "Revenue": 1019626000.0000
+      },
+      {
+        "CategoryId": 39,
+        "Category": "Kinh t\u1EBF",
+        "Quantity": 5290,
+        "Revenue": 1017590000.0000
+      },
+      {
+        "CategoryId": 36,
+        "Category": "S\u00E1ch Thi\u1EBFu Nhi",
+        "Quantity": 5408,
+        "Revenue": 959160000.0000
+      }
+    ],
+    "TopSuppliers": [
+      {
+        "SupplierId": 46,
+        "Supplier": "Nh\u00E0 cung c\u1EA5p Demo 04",
+        "Quantity": 3330,
+        "ImportValue": 353333000.0000
+      },
+      {
+        "SupplierId": 52,
+        "Supplier": "Nh\u00E0 cung c\u1EA5p Demo 10",
+        "Quantity": 3365,
+        "ImportValue": 352127500.0000
+      },
+      {
+        "SupplierId": 45,
+        "Supplier": "Nh\u00E0 cung c\u1EA5p Demo 03",
+        "Quantity": 3315,
+        "ImportValue": 351650500.0000
+      },
+      {
+        "SupplierId": 51,
+        "Supplier": "Nh\u00E0 cung c\u1EA5p Demo 09",
+        "Quantity": 3350,
+        "ImportValue": 348750000.0000
+      },
+      {
+        "SupplierId": 48,
+        "Supplier": "Nh\u00E0 cung c\u1EA5p Demo 06",
+        "Quantity": 3305,
+        "ImportValue": 348236500.0000
+      }
+    ],
+    "TopMembers": [
+      {
+        "MemberId": 758,
+        "Member": "Th\u00E0nh vi\u00EAn Demo 155",
+        "Orders": 29,
+        "Revenue": 35011000.00
+      },
+      {
+        "MemberId": 832,
+        "Member": "Th\u00E0nh vi\u00EAn Demo 229",
+        "Orders": 30,
+        "Revenue": 34593000.00
+      },
+      {
+        "MemberId": 938,
+        "Member": "Th\u00E0nh vi\u00EAn Demo 335",
+        "Orders": 29,
+        "Revenue": 34551000.00
+      },
+      {
+        "MemberId": 652,
+        "Member": "Th\u00E0nh vi\u00EAn Demo 049",
+        "Orders": 29,
+        "Revenue": 34127000.00
+      },
+      {
+        "MemberId": 772,
+        "Member": "Th\u00E0nh vi\u00EAn Demo 169",
+        "Orders": 30,
+        "Revenue": 33838000.00
+      }
+    ],
+    "TopPromotions": [
+      {
+        "PromotionId": 310,
+        "Promotion": "\u01AFu \u0111\u00E3i h\u00F3a \u0111\u01A1n 007",
+        "Uses": 38,
+        "Discount": 380000.00
+      },
+      {
+        "PromotionId": 312,
+        "Promotion": "\u01AFu \u0111\u00E3i h\u00F3a \u0111\u01A1n 009",
+        "Uses": 38,
+        "Discount": 570000.00
+      },
+      {
+        "PromotionId": 322,
+        "Promotion": "\u01AFu \u0111\u00E3i h\u00F3a \u0111\u01A1n 019",
+        "Uses": 38,
+        "Discount": 380000.00
+      },
+      {
+        "PromotionId": 324,
+        "Promotion": "\u01AFu \u0111\u00E3i h\u00F3a \u0111\u01A1n 021",
+        "Uses": 38,
+        "Discount": 570000.00
+      },
+      {
+        "PromotionId": 334,
+        "Promotion": "\u01AFu \u0111\u00E3i h\u00F3a \u0111\u01A1n 031",
+        "Uses": 38,
+        "Discount": 380000.00
+      }
+    ],
+    "TopEmployees": [
+      {
+        "EmployeeCode": "NV009",
+        "Employee": "Nh\u00E2n vi\u00EAn Demo 09",
+        "Orders": 619,
+        "Revenue": 620302000.00
+      },
+      {
+        "EmployeeCode": "NV005",
+        "Employee": "Nh\u00E2n vi\u00EAn Demo 05",
+        "Orders": 646,
+        "Revenue": 618513000.00
+      },
+      {
+        "EmployeeCode": "NV011",
+        "Employee": "Nh\u00E2n vi\u00EAn Demo 11",
+        "Orders": 617,
+        "Revenue": 609787000.00
+      },
+      {
+        "EmployeeCode": "NV003",
+        "Employee": "Nh\u00E2n vi\u00EAn Demo 03",
+        "Orders": 565,
+        "Revenue": 594731000.00
+      },
+      {
+        "EmployeeCode": "NV002",
+        "Employee": "Nh\u00E2n vi\u00EAn Demo 02",
+        "Orders": 605,
+        "Revenue": 593257000.00
+      }
+    ]
+  },
+  "RepresentativeCodes": {
+    "Admin": "admin",
+    "Manager": "manager.demo",
+    "Staff": "staff.demo",
+    "BookBarcode": "8935244878235",
+    "PendingOrder": "DEMO-PENDING-001",
+    "KioskMac": "00-14-22-01-23-45"
+  }
+}

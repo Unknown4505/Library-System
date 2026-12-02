@@ -183,3 +183,9 @@ Luồng chuẩn theo [CMS-SOFT-DELETE-01](15-cms-soft-delete-contract.md):
 5. Sau success, FE tải lại trang hiện tại từ API; nếu trang rỗng thì chuyển về trang hợp lệ gần nhất. Sau failure, FE giữ trạng thái cũ và hiển thị lý do từ Backend.
 
 Backend phải xử lý race với checkout/reservation, tạo phiếu nhập, gán FK và restore; pre-check không thay thế transaction/constraint. Trạng thái hiện tại là **QA PENDING**, chưa có HTTP/SQL/browser evidence.
+
+# CMS analytics pipeline (CMS-REPORTING-01)
+
+`Admin filter (month/quarter/year)` → `CMS /Reports/Data proxy` → `Admin-only /api/reports/{section}` → `ReportPeriodResolver UTC+7` → `EF Core GroupBy/projection trên SQL` → `typed period/summary/series/breakdowns/rankings/details` → `shared analytics.js` → `KPI/chart/Top 5/detail/CSV`.
+
+Sales/promotion lấy Paid Order theo CompletedAt; import theo receipt CreatedAt; member/point/HR dùng nguồn thời gian được chốt tại [Docs 16](16-cms-reporting-contract.md). Pipeline reporting chỉ đọc dữ liệu, không mutate checkout, payment, salary hoặc promotion engine.

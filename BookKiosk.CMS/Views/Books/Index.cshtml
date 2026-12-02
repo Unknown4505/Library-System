@@ -209,6 +209,10 @@
                                 <!-- Thao tác -->
                                 <td class="text-end pe-4">
                                     <div class="btn-group btn-group-sm">
+                                        <a asp-controller="Reports" asp-action="Index" asp-route-tab="products" asp-route-bookId="@book.BookId"
+                                           class="btn btn-outline-success" title="Xem thống kê sách">
+                                            <i class="fas fa-chart-column"></i>
+                                        </a>
                                         <!-- Nút Sửa: Cả Admin và Staff đều có quyền -->
                                         <a asp-action="Edit" asp-route-id="@book.BookId" class="btn btn-outline-primary" title="Chỉnh sửa sách">
                                             <i class="fas fa-edit"></i>
