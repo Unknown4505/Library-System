@@ -1,6 +1,7 @@
 using BookKiosk.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using BookKiosk.Application.DTOs.Reports;
 
 namespace BookKiosk.API.Controllers;
 
@@ -26,5 +27,35 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetTopSellingBooks([FromQuery] int top = 10)
     {
         return Ok(await _reportService.GetTopSellingBooksAsync(top));
+    }
+
+    [HttpGet("overview")]
+    public Task<IActionResult> GetOverview([FromQuery] ReportPeriodFilter filter) => Analytics("overview", filter);
+
+    [HttpGet("sales")]
+    public Task<IActionResult> GetSales([FromQuery] ReportPeriodFilter filter) => Analytics("sales", filter);
+
+    [HttpGet("products")]
+    public Task<IActionResult> GetProducts([FromQuery] ReportPeriodFilter filter) => Analytics("products", filter);
+
+    [HttpGet("products/{bookId:int}")]
+    public Task<IActionResult> GetProduct(int bookId, [FromQuery] ReportPeriodFilter filter) => Analytics("products", filter, bookId);
+
+    [HttpGet("inventory")]
+    public Task<IActionResult> GetInventory([FromQuery] ReportPeriodFilter filter) => Analytics("inventory", filter);
+
+    [HttpGet("members")]
+    public Task<IActionResult> GetMembers([FromQuery] ReportPeriodFilter filter) => Analytics("members", filter);
+
+    [HttpGet("promotions")]
+    public Task<IActionResult> GetPromotions([FromQuery] ReportPeriodFilter filter) => Analytics("promotions", filter);
+
+    [HttpGet("hr")]
+    public Task<IActionResult> GetHr([FromQuery] ReportPeriodFilter filter) => Analytics("hr", filter);
+
+    private async Task<IActionResult> Analytics(string section, ReportPeriodFilter filter, int? routeBookId = null)
+    {
+        var response = await _reportService.GetAnalyticsAsync(section, filter, routeBookId);
+        return response.Success ? Ok(response) : BadRequest(response);
     }
 }

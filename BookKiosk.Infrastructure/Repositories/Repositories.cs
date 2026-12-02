@@ -249,7 +249,7 @@ public class PromotionRepository : IPromotionRepository
     }
 }
 
-public class ReportRepository : IReportRepository
+public partial class ReportRepository : IReportRepository
 {
     private readonly ApplicationDbContext _context;
     public ReportRepository(ApplicationDbContext context) => _context = context;

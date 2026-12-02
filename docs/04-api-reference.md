@@ -442,6 +442,18 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 
 ### 3.7 Reports (contract typed response)
 
+> **CMS-REPORTING-01 extension:** contract analytics tháng/quý/năm tại [16-cms-reporting-contract.md](16-cms-reporting-contract.md). Tất cả route dưới đây Admin-only, dùng UTC+7 và trả `ApiResponseDto<AnalyticsReportDto>`; hai route legacy bên dưới vẫn giữ tương thích.
+
+- `GET /api/reports/overview`
+- `GET /api/reports/sales`
+- `GET /api/reports/products` và `GET /api/reports/products/{bookId}`
+- `GET /api/reports/inventory`
+- `GET /api/reports/members`
+- `GET /api/reports/promotions`
+- `GET /api/reports/hr`
+
+Query period/filter, typed response, metric keys và giới hạn lịch sử được chốt tại Docs 16. Tổ hợp query invalid trả 400; detail cố định 10 items/trang.
+
 - `GET /api/reports/revenue?year={year}` → `ApiResponseDto<RevenueReportDto>` gồm `year` và `data[] { month, revenue, totalOrders }`.
 - `GET /api/reports/top-books?top={n}` → `ApiResponseDto<List<TopSellingBookDto>>` gồm `bookId`, `title`, `imageUrl`, `totalSold`, `totalRevenue`.
 - Cả hai endpoint chỉ dành cho JWT role `Admin`; tiền chỉ tính từ order `Paid`.

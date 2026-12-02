@@ -138,6 +138,8 @@ Tài liệu này đặc tả các yêu cầu phần mềm theo cấu trúc phân
   * **Output:** Validate trước, thay thế detail trong một transaction; lỗi rollback, không để bản ghi cũ dư lại và không tính lại đơn đã chốt.
 
 ### 2.5. Báo cáo & Thống kê
+
+**FR-REPORT-ANALYTICS-01:** Admin chọn tháng/quý/năm, năm, kiểu nhóm và dimension hợp lệ để xem Dashboard/Reports cho bán hàng, sản phẩm, kho, thành viên, khuyến mãi và nhân sự. KPI/chart/Top 5/detail/CSV phải dùng cùng period/filter, UTC+7 `[fromUtc,toUtcExclusive)`, Paid-only theo CompletedAt và không giả lập số khi API invalid. Product analytics phải tra cứu được mọi BookId kể cả inactive. Chi tiết và giới hạn dữ liệu xem [Docs 16](16-cms-reporting-contract.md).
 * **2.5.1. Xem Dashboard Doanh thu**
   * **Input:** Khoảng thời gian (Ngày/Tuần/Tháng).
   * **Output:** Biểu đồ/bảng số liệu doanh thu tổng, có phân nhóm Kiosk vs Bán tại quầy.

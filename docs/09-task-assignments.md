@@ -159,6 +159,8 @@ Tài liệu này quy định tiến độ thực hiện dự án (15 tuần) và
 
 **PR #64 Reports note — MERGED:** Backend Revenue không thiếu: `GET /api/reports/revenue` và `GET /api/reports/top-books` **IMPLEMENTED**. PR #64 merge commit `3253d64` chứa FE validation/normalization, recovery, Top Books independence và AJAX rollback; Task 11.3 implementation hoàn thành. Real CMS↔Backend↔SQL E2E vẫn phải chạy riêng.
 
+**CMS-REPORTING-01 — IMPLEMENTED / FINAL E2E PENDING (Leader):** mở rộng ReportService/Repository và CMS thành analytics tháng/quý/năm cho Sales, Product, Inventory, Member, Promotion và HR; Dashboard/Reports dùng chung module config-driven. Legacy revenue/top-books vẫn giữ. Release build và targeted disposable-SQL 9/9 PASS; browser visual QA được Leader yêu cầu SKIP nên không được ghi full E2E PASS. Contract/evidence: [Docs 16](16-cms-reporting-contract.md).
+
 **REVENUE-NEGATIVE-01 + POLICY-REV-01 — APPROVED / MERGED VIA PR #86 (updated 13/11/2026):** Paid Order hợp lệ phải có `TotalAmount > 0`; monthly Revenue/TotalOrders không âm. Leader đã APPROVE snapshot-authoritative mismatch classification: initial snapshot phân loại reconciliation, còn current persisted amount đã khóa guard nhánh Paid. PR #86 exact HEAD `c341077b922cdba67ebc0ed0eae7ef924dbc90a2` đã merge qua `a971bc0`, giữ Users và Revenue/POLICY behavior. Full CMS/Kiosk E2E chưa chạy, không có migration/constraint mới; merge và targeted QA không thay thế E2E.
 
 ### MODULE 12: KIỂM THỬ, BÁO CÁO & ĐÓNG GÓI

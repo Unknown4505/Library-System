@@ -87,6 +87,8 @@ Không thay precision 11 cột cũ, không seed lương, không sửa migration 
 | Hồ sơ nhân viên | R/W | Theo policy | Self only | PLANNED |
 | Sổ lương | Create/Pay/Read all | Own Paid only; không pay | Own Paid only | BE+FE INTEGRATED / NOT MERGED; full E2E pending |
 | Reports | Yes | No | No | Contract hiện tại Admin-only |
+
+**CMS-REPORTING-01 handoff:** Leader đã triển khai cả BE/FE analytics; không chuyển ownership sang Thiện/Khang trong scope này. Contract dùng chung nằm tại [Docs 16](16-cms-reporting-contract.md). Build + targeted SQL PASS, browser/manual/full E2E còn pending; không đóng các gate lịch sử chỉ từ targeted evidence.
 | Kiosk receipt | API key thiết bị | API key thiết bị | API key thiết bị | #28/#29 MERGED / TARGETED QA VERIFIED; UI/E2E NOT RUN |
 
 ## 4. Traceability nghiệp vụ và sơ đồ

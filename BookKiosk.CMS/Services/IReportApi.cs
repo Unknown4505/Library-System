@@ -9,5 +9,6 @@ namespace BookKiosk.CMS.Services
     {
         Task<ApiResult<RevenueReportResponseDto>> GetRevenueByMonthAsync(int year);
         Task<ApiResult<IEnumerable<TopSellingBookDto>>> GetTopSellingBooksAsync(int top = 10);
+        Task<ApiResult<AnalyticsReportResponseDto>> GetAnalyticsAsync(string section, string queryString);
     }
 }

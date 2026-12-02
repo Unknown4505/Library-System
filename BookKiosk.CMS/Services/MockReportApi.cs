@@ -87,5 +87,8 @@ namespace BookKiosk.CMS.Services
             var result = _topBooks.Take(top).ToList();
             return Task.FromResult(ApiResult<IEnumerable<TopSellingBookDto>>.Ok(result));
         }
+
+        public Task<ApiResult<AnalyticsReportResponseDto>> GetAnalyticsAsync(string section, string queryString) =>
+            Task.FromResult(ApiResult<AnalyticsReportResponseDto>.Fail("Analytics không sử dụng dữ liệu mock. Hãy kết nối Backend thật.", 503));
     }
 }
