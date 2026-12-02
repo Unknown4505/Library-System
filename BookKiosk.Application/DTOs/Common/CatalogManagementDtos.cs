@@ -23,7 +23,7 @@ public abstract class CatalogManagementFilterDto
     public int PageSize { get; set; } = 10;
 
     public (int Page, int PageSize) NormalizePagination() =>
-        PaginationGuard.Normalize(Page, PageSize, defaultPageSize: 10, maxPageSize: 100);
+        PaginationGuard.Normalize(Page, PageSize, defaultPageSize: 10, maxPageSize: 10);
 }
 
 public sealed class BookManagementFilterDto : CatalogManagementFilterDto

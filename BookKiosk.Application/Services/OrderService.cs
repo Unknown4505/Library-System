@@ -880,6 +880,7 @@ public class OrderService : IOrderService
     {
         var keyword = !string.IsNullOrWhiteSpace(filter.Keyword) ? filter.Keyword : filter.OrderCode;
 
+        var (page, pageSize) = PaginationGuard.Normalize(filter.Page, filter.PageSize, 10, 10);
         var (orders, totalCount) = await _orderRepository.GetOrdersPagedAsync(
             filter.FromDate,
             filter.ToDate,
@@ -888,8 +889,8 @@ public class OrderService : IOrderService
             filter.PaymentMethod,
             keyword,
             filter.NeedsSupportOnly,
-            Math.Max(1, filter.Page),
-            Math.Clamp(filter.PageSize, 1, 100));
+            page,
+            pageSize);
 
         var items = orders.Select(o => new OrderListItemDto
         {
@@ -915,8 +916,8 @@ public class OrderService : IOrderService
         {
             Items = items,
             TotalCount = totalCount,
-            Page = filter.Page,
-            PageSize = filter.PageSize
+            Page = page,
+            PageSize = pageSize
         };
     }
 

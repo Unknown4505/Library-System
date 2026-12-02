@@ -30,6 +30,7 @@ public interface IUserRepository
 public interface ISupplierRepository
 {
     Task<IEnumerable<Supplier>> GetAllAsync();
+    Task<(IEnumerable<Supplier> Items, int TotalCount)> GetPagedAsync(int page, int pageSize, string? keyword, bool? isActive);
     Task<Supplier?> GetByIdAsync(int id);
     Task<bool> HasLinkedReceiptsAsync(int id);
     Task AddAsync(Supplier supplier);
@@ -44,6 +45,7 @@ public interface IMemberRepository
     Task<bool> CheckPhoneExistsAsync(string phone);
     Task AddAsync(Member member);
     Task<IEnumerable<PointTransaction>> GetPointHistoryAsync(int memberId);
+    Task<(IEnumerable<PointTransaction> Items, int TotalCount)> GetPointHistoryPagedAsync(int memberId, int page, int pageSize);
     Task AddPointTransactionAsync(PointTransaction transaction);
     Task<bool> TryDeductPointsAsync(int memberId, int points);
     Task AddPointsAsync(int memberId, int points);
@@ -53,6 +55,7 @@ public interface IPromotionRepository
 {
     Task<IEnumerable<Promotion>> GetAllActiveAsync();
     Task<IEnumerable<Promotion>> GetAllAsync();
+    Task<(IEnumerable<Promotion> Items, int TotalCount)> GetPagedAsync(int page, int pageSize);
     Task<Promotion?> GetByIdAsync(int id);
     Task AddAsync(Promotion promotion);
     Task<bool> ToggleActiveAsync(int id, bool isActive);
@@ -71,7 +74,8 @@ public interface IInventoryRepository
 {
     Task AddImportReceiptAsync(ImportReceipt receipt);
     Task<Book?> GetBookByIdAsync(int bookId);
-    Task<IEnumerable<Book>> GetStockAsync(bool lowOnly = false, string? keyword = null);
+    Task<(IEnumerable<Book> Items, int TotalCount)> GetStockPagedAsync(bool lowOnly, string? keyword, int page, int pageSize);
+    Task<bool> IsSupplierActiveAsync(int supplierId);
     Task<bool> AdjustStockAsync(int bookId, int actualQuantity);
     Task<(IEnumerable<ImportReceipt> Items, int TotalCount)> GetReceiptsPagedAsync(int? supplierId, System.DateTime? fromDate, System.DateTime? toDate, int page, int pageSize);
     Task<ImportReceipt?> GetReceiptDetailAsync(int id);

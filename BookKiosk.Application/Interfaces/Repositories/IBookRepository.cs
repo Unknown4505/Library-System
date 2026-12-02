@@ -12,12 +12,15 @@ public interface IBookRepository
     /// </summary>
     Task<(IEnumerable<Book> Items, int TotalCount)> GetPagedAsync(
         int page, int pageSize, string? keyword, int? categoryId);
+    Task<(IEnumerable<Book> Items, int TotalCount)> GetManagementPagedAsync(
+        int page, int pageSize, string? keyword, int? categoryId, bool? isActive);
 
     Task<Book?> GetByIdAsync(int id);
     Task<Book?> GetByBarcodeAsync(string barcode);
     Task<bool> IsBarcodeExistsAsync(string barcode);
     Task AddAsync(Book book);
     Task UpdateAsync(Book book);
+    Task SetStatusAsync(int id, bool isActive);
     Task DeleteAsync(Book book);
 }
 

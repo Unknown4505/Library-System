@@ -9,7 +9,7 @@ public sealed class EmployeeFilterDto
     public EmploymentType? EmploymentType { get; set; }
     public bool? IsActive { get; set; }
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 
 public sealed class EmployeeDto

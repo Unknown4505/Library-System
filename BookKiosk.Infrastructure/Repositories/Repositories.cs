@@ -84,6 +84,14 @@ public class MemberRepository : IMemberRepository
     public async Task<bool> CheckPhoneExistsAsync(string phone) => await _context.Members.AnyAsync(m => m.PhoneNumber == phone);
     public async Task AddAsync(Member member) => await _context.Members.AddAsync(member);
     public async Task<IEnumerable<PointTransaction>> GetPointHistoryAsync(int memberId) => await _context.PointTransactions.Where(p => p.MemberId == memberId).OrderByDescending(p => p.CreatedAt).ToListAsync();
+    public async Task<(IEnumerable<PointTransaction> Items, int TotalCount)> GetPointHistoryPagedAsync(int memberId, int page, int pageSize)
+    {
+        var query = _context.PointTransactions.AsNoTracking().Where(p => p.MemberId == memberId);
+        var totalCount = await query.CountAsync();
+        var items = await query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PointTransactionId)
+            .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
+        return (items, totalCount);
+    }
     public async Task AddPointTransactionAsync(PointTransaction transaction) => await _context.PointTransactions.AddAsync(transaction);
     public async Task<bool> TryDeductPointsAsync(int memberId, int points)
     {
@@ -172,7 +180,22 @@ public class SupplierRepository : ISupplierRepository
 {
     private readonly ApplicationDbContext _context;
     public SupplierRepository(ApplicationDbContext context) => _context = context;
-    public async Task<IEnumerable<Supplier>> GetAllAsync() => await _context.Suppliers.OrderByDescending(s => s.SupplierId).ToListAsync();
+    public async Task<IEnumerable<Supplier>> GetAllAsync() => await _context.Suppliers.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.SupplierId).ToListAsync();
+    public async Task<(IEnumerable<Supplier> Items, int TotalCount)> GetPagedAsync(int page, int pageSize, string? keyword, bool? isActive)
+    {
+        var query = _context.Suppliers.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            query = query.Where(s => s.Name.Contains(value) || (s.ContactName != null && s.ContactName.Contains(value)) ||
+                (s.PhoneNumber != null && s.PhoneNumber.Contains(value)) || (s.Email != null && s.Email.Contains(value)));
+        }
+        if (isActive.HasValue) query = query.Where(s => s.IsActive == isActive.Value);
+        var totalCount = await query.CountAsync();
+        var items = await query.OrderBy(s => s.Name).ThenBy(s => s.SupplierId)
+            .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
+        return (items, totalCount);
+    }
     public async Task<Supplier?> GetByIdAsync(int id) => await _context.Suppliers.FindAsync(id);
     public async Task<bool> HasLinkedReceiptsAsync(int id) => await _context.ImportReceipts.AnyAsync(r => r.SupplierId == id);
     public async Task AddAsync(Supplier supplier) => await _context.Suppliers.AddAsync(supplier);
@@ -207,6 +230,14 @@ public class PromotionRepository : IPromotionRepository
             .Include(p => p.ProductDiscounts)
             .OrderByDescending(p => p.PromotionId)
             .ToListAsync();
+    public async Task<(IEnumerable<Promotion> Items, int TotalCount)> GetPagedAsync(int page, int pageSize)
+    {
+        var query = _context.Promotions.AsNoTracking().Include(p => p.OrderDiscount).Include(p => p.ProductDiscounts);
+        var totalCount = await query.CountAsync();
+        var items = await query.OrderByDescending(p => p.PromotionId)
+            .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
+        return (items, totalCount);
+    }
     public async Task<Promotion?> GetByIdAsync(int id) =>
         await _context.Promotions
             .Include(p => p.OrderDiscount)
@@ -288,7 +319,7 @@ public class InventoryRepository : IInventoryRepository
     public InventoryRepository(ApplicationDbContext context) => _context = context;
     public async Task AddImportReceiptAsync(ImportReceipt receipt) => await _context.ImportReceipts.AddAsync(receipt);
     public async Task<Book?> GetBookByIdAsync(int bookId) => await _context.Books.FindAsync(bookId);
-    public async Task<IEnumerable<Book>> GetStockAsync(bool lowOnly = false, string? keyword = null)
+    public async Task<(IEnumerable<Book> Items, int TotalCount)> GetStockPagedAsync(bool lowOnly, string? keyword, int page, int pageSize)
     {
         var query = _context.Books
             .Include(b => b.Category)
@@ -307,8 +338,13 @@ public class InventoryRepository : IInventoryRepository
             query = query.Where(b => (b.StockQuantity - b.ReservedQuantity) <= 5);
         }
 
-        return await query.OrderByDescending(b => b.BookId).ToListAsync();
+        var totalCount = await query.CountAsync();
+        var items = await query.OrderBy(b => b.Title).ThenBy(b => b.BookId)
+            .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
+        return (items, totalCount);
     }
+    public Task<bool> IsSupplierActiveAsync(int supplierId) =>
+        _context.Suppliers.AnyAsync(s => s.SupplierId == supplierId && s.IsActive);
     public async Task<bool> AdjustStockAsync(int bookId, int actualQuantity)
     {
         var book = await _context.Books.FindAsync(bookId);

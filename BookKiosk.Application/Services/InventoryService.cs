@@ -12,7 +12,7 @@ namespace BookKiosk.Application.Services;
 public interface IInventoryService
 {
     Task<ApiResponseDto<object>> ImportStockAsync(ImportReceipt receipt);
-    Task<IEnumerable<StockItemDto>> GetStockAsync(bool lowOnly = false, string? keyword = null);
+    Task<PaginatedResultDto<StockItemDto>> GetStockAsync(bool lowOnly, string? keyword, int page, int pageSize);
     Task<bool> AdjustStockAsync(AdjustStockDto dto, int userId);
     Task<PaginatedResultDto<ImportReceiptDto>> GetReceiptsAsync(int? supplierId, DateTime? fromDate, DateTime? toDate, int page, int pageSize);
     Task<ImportReceiptDetailDto> GetReceiptByIdAsync(int id);
@@ -34,6 +34,8 @@ public class InventoryService : IInventoryService
     {
         if (receipt.ImportReceiptDetails == null || !receipt.ImportReceiptDetails.Any())
             return ApiResponseDto<object>.Error("BAD_REQUEST", "Phiếu nhập kho không có chi tiết sách.");
+        if (!await _inventoryRepository.IsSupplierActiveAsync(receipt.SupplierId))
+            return ApiResponseDto<object>.Error("CONFLICT", "Nhà cung cấp không tồn tại hoặc đã ngừng hoạt động.");
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -66,17 +68,18 @@ public class InventoryService : IInventoryService
 
             return ApiResponseDto<object>.Ok(new { Message = "Nhập kho thành công", ReceiptId = receipt.ImportReceiptId });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             await _unitOfWork.RollbackAsync();
-            return ApiResponseDto<object>.Error("INTERNAL_ERROR", $"Lỗi khi nhập kho: {ex.Message}");
+            return ApiResponseDto<object>.Error("INTERNAL_ERROR", "Không thể nhập kho. Vui lòng thử lại sau.");
         }
     }
 
-    public async Task<IEnumerable<StockItemDto>> GetStockAsync(bool lowOnly = false, string? keyword = null)
+    public async Task<PaginatedResultDto<StockItemDto>> GetStockAsync(bool lowOnly, string? keyword, int page, int pageSize)
     {
-        var books = await _inventoryRepository.GetStockAsync(lowOnly, keyword);
-        return books.Select(b => new StockItemDto
+        (page, pageSize) = PaginationGuard.Normalize(page, pageSize, defaultPageSize: 10, maxPageSize: 10);
+        var (books, totalCount) = await _inventoryRepository.GetStockPagedAsync(lowOnly, keyword, page, pageSize);
+        var items = books.Select(b => new StockItemDto
         {
             BookId = b.BookId,
             Barcode = b.Barcode,
@@ -92,6 +95,8 @@ public class InventoryService : IInventoryService
             SellingPrice = b.SellingPrice,
             IsActive = b.IsActive
         }).ToList();
+        return new PaginatedResultDto<StockItemDto>
+        { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize };
     }
 
     public async Task<bool> AdjustStockAsync(AdjustStockDto dto, int userId)
@@ -128,12 +133,13 @@ public class InventoryService : IInventoryService
 
     public async Task<PaginatedResultDto<ImportReceiptDto>> GetReceiptsAsync(int? supplierId, DateTime? fromDate, DateTime? toDate, int page, int pageSize)
     {
+        (page, pageSize) = PaginationGuard.Normalize(page, pageSize, 10, 10);
         var (receipts, totalCount) = await _inventoryRepository.GetReceiptsPagedAsync(
             supplierId,
             fromDate,
             toDate,
-            Math.Max(1, page),
-            Math.Clamp(pageSize, 1, 100));
+            page,
+            pageSize);
 
         var items = receipts.Select(r => new ImportReceiptDto
         {
@@ -206,6 +212,9 @@ public class InventoryService : IInventoryService
         await _unitOfWork.BeginTransactionAsync();
         try
         {
+            if (!await _inventoryRepository.IsSupplierActiveAsync(dto.SupplierId))
+                throw new InvalidOperationException("Nhà cung cấp không tồn tại hoặc đã ngừng hoạt động.");
+
             decimal totalAmount = items.Sum(i => i.Quantity * (i.CostPrice > 0 ? i.CostPrice : i.ImportPrice));
 
             var receipt = new ImportReceipt

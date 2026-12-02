@@ -31,6 +31,11 @@ public class BooksController : ControllerBase
         return Ok(response);
     }
 
+    [HttpGet("management")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetManagementBooks([FromQuery] BookManagementFilterDto filter) =>
+        Ok(await _bookService.GetManagementBooksAsync(filter));
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetBookById(int id)
     {
@@ -96,6 +101,16 @@ public class BooksController : ControllerBase
             return NotFound(response);
 
         return Ok(response);
+    }
+
+    [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] CatalogStatusRequestDto request)
+    {
+        if (!request.IsActive.HasValue)
+            return BadRequest(ApiResponseDto<object>.Error("VALIDATION_ERROR", "isActive là bắt buộc."));
+        var response = await _bookService.SetBookStatusAsync(id, request.IsActive.Value);
+        return response.Success ? Ok(response) : NotFound(response);
     }
 
     [HttpPost("upload-image")]

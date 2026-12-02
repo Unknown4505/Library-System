@@ -13,7 +13,7 @@ namespace BookKiosk.Application.Services;
 
 public interface IPromotionService
 {
-    Task<ApiResponseDto<IEnumerable<PromotionDto>>> GetPromotionsAsync();
+    Task<ApiResponseDto<PaginatedResultDto<PromotionDto>>> GetPromotionsAsync(int page, int pageSize);
     Task<ApiResponseDto<PromotionDto>> GetPromotionByIdAsync(int id);
     Task<ApiResponseDto<PromotionDto>> CreatePromotionAsync(CreatePromotionDto request);
     Task<ApiResponseDto<PromotionDto>> UpdatePromotionAsync(int id, UpdatePromotionDto request);
@@ -35,10 +35,12 @@ public class PromotionService : IPromotionService
         _mapper = mapper;
     }
 
-    public async Task<ApiResponseDto<IEnumerable<PromotionDto>>> GetPromotionsAsync()
+    public async Task<ApiResponseDto<PaginatedResultDto<PromotionDto>>> GetPromotionsAsync(int page, int pageSize)
     {
-        var promotions = await _promotionRepository.GetAllAsync();
-        return ApiResponseDto<IEnumerable<PromotionDto>>.Ok(promotions.Select(MapToDto).ToList());
+        (page, pageSize) = PaginationGuard.Normalize(page, pageSize, 10, 10);
+        var (promotions, totalCount) = await _promotionRepository.GetPagedAsync(page, pageSize);
+        return ApiResponseDto<PaginatedResultDto<PromotionDto>>.Ok(new()
+        { Items = promotions.Select(MapToDto).ToList(), TotalCount = totalCount, Page = page, PageSize = pageSize });
     }
 
     public async Task<ApiResponseDto<PromotionDto>> GetPromotionByIdAsync(int id)

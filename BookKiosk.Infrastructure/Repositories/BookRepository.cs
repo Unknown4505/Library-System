@@ -2,6 +2,10 @@ using BookKiosk.Application.Interfaces.Repositories;
 using BookKiosk.Domain.Entities;
 using BookKiosk.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using BookKiosk.Application.Exceptions;
+using BookKiosk.Domain.Enums;
+using System.Data;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace BookKiosk.Infrastructure.Repositories;
 
@@ -76,6 +80,28 @@ public class BookRepository : IBookRepository
         return (items, totalCount);
     }
 
+    public async Task<(IEnumerable<Book> Items, int TotalCount)> GetManagementPagedAsync(
+        int page, int pageSize, string? keyword, int? categoryId, bool? isActive)
+    {
+        var query = _context.Books.Include(b => b.Category).Include(b => b.Area).AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            if (value.Length > 500) return (Array.Empty<Book>(), 0);
+            query = query.Where(b => b.Title.Contains(value) || b.Author.Contains(value) || b.Barcode.Contains(value) ||
+                (b.Publisher != null && b.Publisher.Contains(value)) ||
+                (b.Category != null && b.Category.Name.Contains(value)) ||
+                (b.Area != null && b.Area.Name.Contains(value)));
+        }
+        if (categoryId.HasValue) query = query.Where(b => b.CategoryId == categoryId.Value);
+        if (isActive.HasValue) query = query.Where(b => b.IsActive == isActive.Value);
+        var totalCount = await query.CountAsync();
+        var offset = BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize);
+        var items = offset >= totalCount ? new List<Book>() : await query
+            .OrderBy(b => b.Title).ThenBy(b => b.BookId).Skip(offset).Take(pageSize).ToListAsync();
+        return (items, totalCount);
+    }
+
     public async Task<Book?> GetByIdAsync(int id)
     {
         return await _context.Books
@@ -99,14 +125,64 @@ public class BookRepository : IBookRepository
 
     public async Task AddAsync(Book book)
     {
+        await using var transaction = await BeginSerializableIfSupportedAsync();
+        await ValidatePlacementAsync(book.CategoryId, book.AreaId);
         await _context.Books.AddAsync(book);
         await _context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
     }
 
     public async Task UpdateAsync(Book book)
     {
+        await using var transaction = await BeginSerializableIfSupportedAsync();
+        await ValidatePlacementAsync(book.CategoryId, book.AreaId);
+        var wasActive = _context.Entry(book).OriginalValues.GetValue<bool>(nameof(Book.IsActive));
+        if (wasActive && !book.IsActive)
+        {
+            var hasPendingOrder = await _context.OrderDetails.AnyAsync(d => d.BookId == book.BookId &&
+                d.Order != null && d.Order.OrderStatus == OrderStatus.Pending);
+            if (book.ReservedQuantity > 0 || hasPendingOrder)
+                throw new ConflictException("Không thể ngừng kinh doanh sách đang được giữ chỗ hoặc thuộc đơn hàng chờ thanh toán.");
+        }
         _context.Books.Update(book);
         await _context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
+    }
+
+    public async Task SetStatusAsync(int id, bool isActive)
+    {
+        await using var transaction = await BeginSerializableIfSupportedAsync();
+        var book = await _context.Books.FirstOrDefaultAsync(b => b.BookId == id)
+            ?? throw new KeyNotFoundException($"Không tìm thấy sách với ID = {id}");
+        if (book.IsActive == isActive) { if (transaction != null) await transaction.CommitAsync(); return; }
+        if (isActive)
+        {
+            await ValidatePlacementAsync(book.CategoryId, book.AreaId);
+        }
+        else
+        {
+            var hasPendingOrder = await _context.OrderDetails.AnyAsync(d => d.BookId == id &&
+                d.Order != null && d.Order.OrderStatus == OrderStatus.Pending);
+            if (book.ReservedQuantity > 0 || hasPendingOrder)
+                throw new ConflictException("Không thể ngừng kinh doanh sách đang được giữ chỗ hoặc thuộc đơn hàng chờ thanh toán.");
+        }
+        book.IsActive = isActive;
+        await _context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
+    }
+
+    private async Task ValidatePlacementAsync(int categoryId, int? areaId)
+    {
+        if (!await _context.Categories.AnyAsync(c => c.CategoryId == categoryId && c.IsActive))
+            throw new ConflictException("Danh mục không tồn tại hoặc đã ngừng hoạt động.");
+        if (areaId.HasValue && !await _context.Areas.AnyAsync(a => a.AreaId == areaId.Value && a.IsActive))
+            throw new ConflictException("Khu vực không tồn tại hoặc đã ngừng hoạt động.");
+    }
+
+    private async Task<IDbContextTransaction?> BeginSerializableIfSupportedAsync()
+    {
+        if (!_context.Database.IsRelational()) return null;
+        return await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
     }
 
     public async Task DeleteAsync(Book book)
