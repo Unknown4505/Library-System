@@ -20,7 +20,7 @@
 
     // Helper định dạng tiền VNĐ chuẩn hiển thị
     function formatMoneyVnd(amount) {
-        return window.CmsCurrency.formatVnd(amount ?? 0);
+        return window.BookKioskMoneyInput.formatVnd(amount ?? 0);
     }
 
     // Helper định dạng ngày giờ VN
@@ -1432,7 +1432,7 @@
 
             // 5. Khởi tạo tính tiền thối lại (P2)
             const cashInput = document.getElementById('cashGivenInput');
-            if (cashInput) window.CmsCurrency.setValue(cashInput, '');
+            if (cashInput) window.BookKioskMoneyInput.setValue(cashInput, '');
             calculateCashChange();
 
             // 6. Khởi động Timer đếm ngược (RemainingSeconds từ server, đồng hồ JS dùng performance.now)

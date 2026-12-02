@@ -115,6 +115,18 @@
         return result;
     }
 
+    function format(value) {
+        if (value == null || value === '') return '';
+        const numeric = Number(value);
+        return Number.isFinite(numeric) ? formatter.format(numeric) : String(value);
+    }
+
+    function formatVnd(value) {
+        if (value == null || value === '') return '—';
+        const numeric = Number(value);
+        return Number.isFinite(numeric) ? `${formatter.format(numeric)} ₫` : '—';
+    }
+
     function attach(input) {
         if (!input || attached.has(input)) return;
         attached.add(input);
@@ -207,7 +219,8 @@
         getValue,
         setValue,
         setError,
-        format: value => value == null ? '' : formatter.format(Number(value))
+        format,
+        formatVnd
     });
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => enhance());

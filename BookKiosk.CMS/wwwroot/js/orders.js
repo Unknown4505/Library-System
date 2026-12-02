@@ -28,7 +28,7 @@
     }
 
     function formatMoneyVnd(amount) {
-        return window.CmsCurrency.formatVnd(amount ?? 0);
+        return window.BookKioskMoneyInput.formatVnd(amount ?? 0);
     }
 
     function formatDateTime(dtStr) {
