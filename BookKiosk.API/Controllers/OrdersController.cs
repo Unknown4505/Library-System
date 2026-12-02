@@ -46,6 +46,15 @@ public class OrdersController : ControllerBase
         }
     }
 
+    [HttpPost("kiosk/checkout-preview")]
+    public async Task<IActionResult> PreviewKiosk([FromBody] CheckoutPreviewRequestDto request)
+    {
+        try { return Ok(ApiResponseDto<CheckoutPreviewResponseDto>.Ok(await _orderService.PreviewKioskAsync(request))); }
+        catch (ArgumentException ex) { return BadRequest(ApiResponseDto<object>.Error("BAD_REQUEST", ex.Message)); }
+        catch (KeyNotFoundException ex) { return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message)); }
+        catch (InvalidOperationException ex) { return Conflict(ApiResponseDto<object>.Error("CONFLICT", ex.Message)); }
+    }
+
     [HttpPost("kiosk/{orderId}/cancel")]
     public async Task<IActionResult> CancelOrder(int orderId)
     {
@@ -128,6 +137,17 @@ public class OrdersController : ControllerBase
         {
             return Conflict(ApiResponseDto<object>.Error("CONFLICT", ex.Message));
         }
+    }
+
+    [HttpPost("counter/checkout-preview")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Staff")]
+    [ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
+    public async Task<IActionResult> PreviewCounter([FromBody] CheckoutPreviewRequestDto request)
+    {
+        try { return Ok(ApiResponseDto<CheckoutPreviewResponseDto>.Ok(await _orderService.PreviewCounterAsync(request))); }
+        catch (ArgumentException ex) { return BadRequest(ApiResponseDto<object>.Error("BAD_REQUEST", ex.Message)); }
+        catch (KeyNotFoundException ex) { return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message)); }
+        catch (InvalidOperationException ex) { return Conflict(ApiResponseDto<object>.Error("CONFLICT", ex.Message)); }
     }
 
     [HttpPost("counter/{orderId}/confirm-payment")]

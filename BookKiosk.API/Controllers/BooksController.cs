@@ -13,11 +13,14 @@ public class BooksController : ControllerBase
     private readonly IBookService _bookService;
 
     private readonly IWebHostEnvironment _environment;
+    private readonly Services.PublicApiUrlProvider _publicApiUrl;
 
-    public BooksController(IBookService bookService, IWebHostEnvironment environment)
+    public BooksController(IBookService bookService, IWebHostEnvironment environment,
+        Services.PublicApiUrlProvider publicApiUrl)
     {
         _bookService = bookService;
         _environment = environment;
+        _publicApiUrl = publicApiUrl;
     }
 
     [HttpGet]
@@ -129,9 +132,7 @@ public class BooksController : ControllerBase
             throw;
         }
 
-        // CMS và API chạy trên hai origin khác nhau. URL tương đối sẽ bị trình duyệt
-        // ghép vào origin của CMS và làm ảnh đã upload không hiển thị.
-        var fileUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/uploads/books/{uniqueFileName}";
+        var fileUrl = _publicApiUrl.BookCover(uniqueFileName);
         return Ok(ApiResponseDto<string>.Ok(fileUrl, "Tải ảnh bìa thành công."));
     }
 

@@ -184,6 +184,18 @@ Luồng chuẩn theo [CMS-SOFT-DELETE-01](15-cms-soft-delete-contract.md):
 
 Backend phải xử lý race với checkout/reservation, tạo phiếu nhập, gán FK và restore; pre-check không thay thế transaction/constraint. Trạng thái hiện tại là **QA PENDING**, chưa có HTTP/SQL/browser evidence.
 
+---
+
+## 6. Promotion V8.0 — implementation pending final integration QA
+
+- `OrderDiscount` có đúng ba mức tăng dần; Checkout áp dụng mức đủ điều kiện cao nhất.
+- `VoucherDiscount` chỉ được áp dụng khi client gửi mã voucher rõ ràng. Mã được chuẩn hóa trim + uppercase; không tự chọn và không xuất hiện trong Advertising.
+- Mỗi đơn chỉ dùng một Promotion. Promotion được tính trước điểm thành viên; số tiền phải trả không được bằng hoặc nhỏ hơn 0.
+- Checkout giữ quota voucher bằng trạng thái `Reserved`; thanh toán chuyển sang `Redeemed`; hủy, timeout hoặc rollback chuyển sang `Released`. Quota tính cả `Reserved + Redeemed` để chống vượt hạn mức khi đồng thời.
+- Receipt, PDF, Orders và analytics đọc snapshot đã lưu, không tính lại từ cấu hình Promotion hiện tại.
+
+Contract chi tiết và trạng thái kiểm chứng nằm tại [Promotion V8.0 Contract](17-promotion-v8-contract.md). Migration/runtime SQL và browser/WPF E2E vẫn **RETEST REQUIRED**, không suy ra PASS từ source hoặc build.
+
 # CMS analytics pipeline (CMS-REPORTING-01)
 
 `Admin filter (month/quarter/year)` → `CMS /Reports/Data proxy` → `Admin-only /api/reports/{section}` → `ReportPeriodResolver UTC+7` → `EF Core GroupBy/projection trên SQL` → `typed period/summary/series/breakdowns/rankings/details` → `shared analytics.js` → `KPI/chart/Top 5/detail/CSV`.

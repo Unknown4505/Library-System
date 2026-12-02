@@ -49,12 +49,15 @@ Dự án Kiosk bắt buộc tuân theo mô hình **MVVM (Model - View - ViewMode
   - Gọi API kiểm tra thành viên.
   - Hiển thị số điểm hiện có và hỏi khách muốn dùng bao nhiêu điểm để giảm giá.
   - Có nút "Bỏ qua" nếu khách không phải thành viên.
+  - Có thể nhập voucher ở bước này. Kiosk gửi `voucherCode` rõ ràng khi Checkout; không tự tìm/chọn voucher và không gửi voucher qua `promotionId`.
+  - Mã voucher được Backend xác nhận chính thức. UI không tự hứa mức giảm, quota hoặc điều kiện thành viên trước response Checkout.
 
 ### 4. Màn hình Thanh toán (Checkout / QR Screen)
 - **Giao diện:** Hiển thị tổng tiền và 1 mã QR code lớn ở giữa màn hình.
 - **Logic:**
   - Gọi API `POST /api/orders/kiosk/checkout` để lấy mã QR.
   - Giá catalog/cart trước checkout là giá niêm yết. Promotion, điểm và tổng cuối cùng phải lấy từ response Backend; FE không tự chọn Promotion hoặc tự tính final price.
+  - Khi không nhập voucher, Backend có thể tự chọn `OrderDiscount`/`ProductDiscount` có lợi nhất. Khi có voucher, chỉ voucher hợp lệ được xét và không stack với Promotion khác.
   - Hiển thị `promotionName`, `discountAmount`, `pointsUsedAmount` và item breakdown `discountPerUnit`/`netLineTotal` do Backend trả về. Empty/null promotion phải có trạng thái không giảm giá rõ ràng.
   - HTTP 400 `BAD_REQUEST` khi tổng sau giảm `<= 0` hoặc payload không hợp lệ phải hiển thị message tiếng Việt, giữ người dùng ở bước có thể chỉnh điểm/giỏ và không dựng QR cục bộ.
   - Polling mỗi **3 giây** qua `GET /api/orders/kiosk/{orderId}/payment-status` (contract hiện tại; SignalR chưa triển khai).
@@ -98,6 +101,8 @@ App Startup → Idle Advertising → Touch → SearchPage
 | Sách mới về | Ảnh bìa, tên, giá; lần nhập kho gần nhất trong 30 ngày UTC; distinct book; active/còn hàng; sort lần nhập giảm dần rồi `BookId ASC`; tối đa 10 | **BACKEND IMPLEMENTED / TARGETED QA PASS** |
 | Sách bán chạy | Chỉ order `Paid` trong 30 ngày UTC; sum quantity; active/còn hàng; sort tổng bán giảm dần rồi `BookId ASC`; tối đa 10; không dùng cart local/Pending/Cancelled | **BACKEND IMPLEMENTED / TARGETED QA PASS** |
 | Ảnh bìa | Ghép URL tương đối với API base URL; ảnh lỗi dùng placeholder UI đã duyệt | **AVAILABLE** — `BookDto.ImageUrl`, top-books `imageUrl` và static files hiện hữu |
+
+Promotion V8.0 giữ Advertising chỉ cho `OrderDiscount` tự động và có thể hiển thị ba tier đã cấu hình. `VoucherDiscount` luôn bị loại khỏi slideshow; ProductDiscount không được quảng cáo như ưu đãi toàn đơn. Source V8.0 hiện có trong working tree nhưng browser/WPF/real-API E2E vẫn **RETEST REQUIRED**.
 
 Contract V1, DTO/nullability, enum `promotionType=1/2`, JSON mẫu và error semantics nằm tại [`docs/04-api-reference.md` mục 3.9](04-api-reference.md). Backend #37 đã **IMPLEMENTED / MERGED / TARGETED QA VERIFIED**; FE #38 ở PR #54 HEAD `9431b33` đã **IMPLEMENTED / TARGETED QA VERIFIED** và không được hardcode dữ liệu giả thành quảng cáo thật. Final WPF visual, Search inactivity 60 giây và Paid E2E chưa đủ evidence để gọi là E2E PASS.
 

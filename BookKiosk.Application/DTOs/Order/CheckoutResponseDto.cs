@@ -10,6 +10,9 @@ public class CheckoutResponseDto
     public int? PromotionId { get; set; }
     public string? PromotionName { get; set; }
     public PromotionType? PromotionType { get; set; }
+    public int? AppliedTierLevel { get; set; }
+    public decimal? AppliedMinOrderValue { get; set; }
+    public string? VoucherCodeAtTime { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal PointsUsedAmount { get; set; }
     public decimal TotalAmount { get; set; }

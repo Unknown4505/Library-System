@@ -315,6 +315,22 @@ Acceptance bắt buộc:
 
 Backend targeted QA đã kiểm tra JSON/enum/collection/legacy/item breakdown trên SQL QA disposable và PASS ở PR #52. FE ProductDiscount implementation tại PR #58 HEAD `054d5f1` đã vượt final targeted retest 9/9: nested POS DTO, selection/server-authoritative totals, payable `<= 0`, positive checkout breakdown và BAD_REQUEST. PR #58 vẫn chờ merge; browser/WPF UI và cross-layer E2E #48 chưa chạy, nên không gọi full feature E2E PASS.
 
+## 9.1 Promotion V8.0 — acceptance matrix
+
+Tất cả ca dưới đây là **RETEST REQUIRED / NOT RUN** cho đến khi chạy trên exact SHA chứa V8; không kế thừa PASS V7.1.
+
+| ID | Kịch bản | Expected | Trạng thái |
+|---|---|---|---|
+| PV8-TIER-01 | Tạo/sửa type 1 với 0/1/2/4 mức, mức trùng hoặc không tăng | Reject nguyên tử; chỉ đúng mức 1/2/3 tăng dần được lưu | RETEST REQUIRED |
+| PV8-TIER-02 | SubTotal dưới M1, tại biên M1/M2/M3 và trên M3 | Không giảm dưới M1; áp đúng mức cao nhất tại mỗi biên | RETEST REQUIRED |
+| PV8-VOUCHER-01 | Mã thường/space, sai format, expired/inactive, thiếu member | Chuẩn hóa uppercase; invalid reject, không fallback | RETEST REQUIRED |
+| PV8-VOUCHER-02 | Hai checkout tranh lượt cuối | Chỉ một Reserved thành công; không oversubscribe | RETEST REQUIRED |
+| PV8-LIFE-01 | Pending→Paid, cancel, timeout, webhook replay | Reserved→Redeemed/Released đúng một lần | RETEST REQUIRED |
+| PV8-SNAPSHOT-01 | Sửa promotion sau Paid rồi đọc receipt/order/PDF | Hiển thị snapshot tier/code/totals cũ, không tính lại | RETEST REQUIRED |
+| PV8-COMPAT-01 | ProductDiscount V7.1 và legacy one-level | V7.1 không regression; legacy chỉ backfill tier 1 | RETEST REQUIRED |
+| PV8-ADS-01 | Type 1 ba mức và type 3 | Ads hiển thị top tier type 1; loại voucher | RETEST REQUIRED |
+| MONEY-01 | Static/dynamic CMS money fields và Mini HR nullable | Format VND đúng, submit numeric; giờ làm không bị format | RETEST REQUIRED |
+
 ## 10. CMS-SOFT-DELETE-01 — acceptance plan
 
 Canonical contract: [docs/15](15-cms-soft-delete-contract.md). Backend [#123](https://github.com/Unknown4505/Library-System/issues/123), Frontend [#124](https://github.com/Unknown4505/Library-System/issues/124), pagination dependencies [#121](https://github.com/Unknown4505/Library-System/issues/121)/[#122](https://github.com/Unknown4505/Library-System/issues/122). Tất cả ca dưới đây là **PENDING — NOT RUN**; docs approval không phải test evidence.

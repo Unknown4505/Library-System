@@ -7,7 +7,8 @@
     const get = id => document.getElementById(id);
     const set = (id, value) => {
         const input = get(id);
-        input.value = value ?? '';
+        if (input.matches('[data-money-input]')) window.BookKioskMoneyInput?.setValue(input, value);
+        else input.value = value ?? '';
         window.BookKioskDateTimePicker?.sync(input);
     };
     const value = id => get(id).value.trim();
@@ -151,12 +152,14 @@
         return n;
     };
     const money = (id, empty = null) => {
-        const raw = value(id);
-        if (!raw) return empty;
-        if (!/^\d{1,18}$/.test(raw)) throw new FieldError(id, 'Số tiền phải là số nguyên không âm, tối đa 18 chữ số.');
-        return raw;
+        const input = get(id);
+        const result = window.BookKioskMoneyInput?.getValue(input, { nullable: empty == null });
+        if (!result?.valid) throw new FieldError(id, result?.message || 'Số tiền không hợp lệ.');
+        if (result.value == null) return empty;
+        return result.value;
     };
-    const vnd = amount => amount == null ? '—' : String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' ₫';
+    const vnd = amount => amount == null ? '—' :
+        new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Number(amount)) + ' đ';
     const displayDate = raw => {
         const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw ?? '');
         return match ? [match[3], match[2], match[1]].join('/') : (raw ?? '—');
@@ -243,8 +246,14 @@
     }
 
     function toggleRate() {
-        get('employee-base-rate').parentElement.hidden = value('employee-form-type') !== types[0];
-        get('employee-hourly-rate').parentElement.hidden = value('employee-form-type') !== types[1];
+        const monthly = value('employee-form-type') === types[0];
+        const hourly = value('employee-form-type') === types[1];
+        get('employee-base-rate').closest('.col-12').hidden = !monthly;
+        get('employee-hourly-rate').closest('.col-12').hidden = !hourly;
+        get('employee-base-rate').disabled = !monthly;
+        get('employee-hourly-rate').disabled = !hourly;
+        if (monthly) window.BookKioskMoneyInput?.setValue(get('employee-hourly-rate'), null);
+        if (hourly) window.BookKioskMoneyInput?.setValue(get('employee-base-rate'), null);
     }
 
     function editEmployee(item = null) {

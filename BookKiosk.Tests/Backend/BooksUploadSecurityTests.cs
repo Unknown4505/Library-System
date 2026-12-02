@@ -9,6 +9,7 @@ using ImageMagick;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 
 namespace BookKiosk.Tests.Backend;
 
@@ -46,11 +47,88 @@ public class BooksUploadSecurityTests : IClassFixture<DisposableSqlQa>
         Assert.Equal(HttpStatusCode.OK,response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var url = json.RootElement.GetProperty("data").GetString()!;
-        Assert.Matches(@"^https://localhost/uploads/books/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$",url);
+        Assert.Matches(@"^https://api\.bookkiosk\.test/uploads/books/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$",url);
         Assert.Equal(1,FileCount(host));
         var saved=await File.ReadAllBytesAsync(Path.Combine(host.UploadRoot,Path.GetFileName(new Uri(url).AbsolutePath)));
         Assert.Equal(format,new MagickImageInfo(saved).Format.ToString().ToUpperInvariant());
         Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Untrusted_host_header_is_rejected_before_cover_is_written()
+    {
+        using var host=new BooksApiTestHost();
+        using var client=host.Client("Admin");
+        using var request=new HttpRequestMessage(HttpMethod.Post,"/api/books/upload-image")
+        {
+            Content=Upload(Image("PNG"),"cover.png","image/png")
+        };
+        request.Headers.Host="attacker.example";
+
+        var response=await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest,response.StatusCode);
+        Assert.Equal(0,FileCount(host));
+    }
+
+    [Fact]
+    public async Task Forwarded_host_spoof_cannot_change_configured_public_cover_url()
+    {
+        using var host=new BooksApiTestHost();
+        using var client=host.Client("Admin");
+        using var request=new HttpRequestMessage(HttpMethod.Post,"/api/books/upload-image")
+        {
+            Content=Upload(Image("PNG"),"cover.png","image/png")
+        };
+        request.Headers.Add("X-Forwarded-Host","attacker.example");
+        request.Headers.Add("X-Forwarded-Proto","http");
+
+        var response=await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var url=json.RootElement.GetProperty("data").GetString()!;
+        Assert.StartsWith("https://api.bookkiosk.test/uploads/books/",url,StringComparison.Ordinal);
+        Assert.DoesNotContain("attacker.example",url,StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1,FileCount(host));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("/relative")]
+    [InlineData("ftp://api.bookkiosk.test/")]
+    [InlineData("https://user:password@api.bookkiosk.test/")]
+    [InlineData("https://api.bookkiosk.test/?redirect=evil")]
+    [InlineData("https://api.bookkiosk.test/#fragment")]
+    public void Missing_or_unsafe_public_base_url_fails_closed(string? configuredUrl)
+    {
+        var configuration=new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string,string?>
+            {
+                [BackendApi::BookKiosk.API.Services.PublicApiUrlProvider.ConfigurationKey]=configuredUrl
+            }).Build();
+
+        Assert.Throws<InvalidOperationException>(()=>
+        {
+            _=new BackendApi::BookKiosk.API.Services.PublicApiUrlProvider(configuration);
+        });
+    }
+
+    [Theory]
+    [InlineData("https://books.example.vn/api","https://books.example.vn/api/uploads/books/cover.png")]
+    [InlineData("http://192.168.1.25:5014/","http://192.168.1.25:5014/uploads/books/cover.png")]
+    public void Trusted_public_base_url_supports_reverse_proxy_path_and_lan(string configuredUrl,string expected)
+    {
+        var configuration=new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string,string?>
+            {
+                [BackendApi::BookKiosk.API.Services.PublicApiUrlProvider.ConfigurationKey]=configuredUrl
+            }).Build();
+
+        var provider=new BackendApi::BookKiosk.API.Services.PublicApiUrlProvider(configuration);
+
+        Assert.Equal(expected,provider.BookCover("cover.png"));
     }
 
     [Fact]
@@ -340,7 +418,8 @@ public class BooksUploadSecurityTests : IClassFixture<DisposableSqlQa>
         var file=new Microsoft.AspNetCore.Http.FormFile(new MemoryStream(bytes),0,bytes.Length,"file","cover.png") { Headers=new Microsoft.AspNetCore.Http.HeaderDictionary(), ContentType="image/png" };
         var controller=new BackendApi::BookKiosk.API.Controllers.BooksController(
             host.Services.GetRequiredService<BookKiosk.Application.Interfaces.Services.IBookService>(),
-            host.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
+            host.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(),
+            host.Services.GetRequiredService<BackendApi::BookKiosk.API.Services.PublicApiUrlProvider>());
         using var cancelled=new CancellationTokenSource(); cancelled.Cancel();
         controller.ControllerContext=new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext=new Microsoft.AspNetCore.Http.DefaultHttpContext() };
         controller.HttpContext.RequestAborted=cancelled.Token;

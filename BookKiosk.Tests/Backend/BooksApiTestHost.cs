@@ -35,6 +35,8 @@ public sealed class BooksApiTestHost : WebApplicationFactory<BackendApi::BookKio
         builder.ConfigureHostConfiguration(c => c.AddInMemoryCollection(new Dictionary<string,string?>
         {
             ["Jwt:Key"] = key, ["ApiSettings:ApiKey"] = key,
+            ["ApiSettings:PublicBaseUrl"] = "https://api.bookkiosk.test/",
+            ["AllowedHosts"] = "localhost;127.0.0.1;[::1];api.bookkiosk.test",
             ["Jwt:Issuer"] = "BooksQA", ["Jwt:Audience"] = "BooksQA"
         }));
         return base.CreateHost(builder);

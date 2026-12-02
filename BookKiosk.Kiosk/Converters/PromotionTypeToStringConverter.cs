@@ -17,6 +17,7 @@ namespace BookKiosk.Kiosk.Converters
                 {
                     PromotionType.OrderDiscount => "Khuyến mãi theo hóa đơn",
                     PromotionType.ProductDiscount => "Khuyến mãi theo từng sách",
+                    PromotionType.VoucherDiscount => "Voucher",
                     _ => string.Empty
                 };
             }
@@ -26,6 +27,7 @@ namespace BookKiosk.Kiosk.Converters
                 {
                     1 => "Khuyến mãi theo hóa đơn",
                     2 => "Khuyến mãi theo từng sách",
+                    3 => "Voucher",
                     _ => string.Empty
                 };
             }

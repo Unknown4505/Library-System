@@ -136,6 +136,12 @@ Tài liệu này đặc tả các yêu cầu phần mềm theo cấu trúc phân
 * **2.4.3. PUT replace-all**
   * **Input:** Toàn bộ state đích của Promotion và detail.
   * **Output:** Validate trước, thay thế detail trong một transaction; lỗi rollback, không để bản ghi cũ dư lại và không tính lại đơn đã chốt.
+* **2.4.4. OrderDiscount ba mức — Promotion V8**
+  * **Input:** Chính xác ba mức 1/2/3; ngưỡng và tiền giảm nguyên VND dương, tăng dần; tiền giảm nhỏ hơn ngưỡng.
+  * **Output:** Backend áp mức cao nhất mà `SubTotal` đạt được và lưu snapshot mức/ngưỡng trên Order. Dữ liệu legacy một mức không tự sinh hai mức còn thiếu.
+* **2.4.5. VoucherDiscount và quota**
+  * **Input:** Mã voucher hợp lệ, điều kiện đơn, giới hạn tổng/theo thành viên và trạng thái hiệu lực.
+  * **Output:** Checkout giữ lượt trong transaction; Paid đổi thành Redeemed, cancel/timeout đổi thành Released. Voucher không tự áp dụng, không stacking và không xuất hiện trong Advertising. Chi tiết tại [Promotion V8](17-promotion-v8-contract.md).
 
 ### 2.5. Báo cáo & Thống kê
 
@@ -194,6 +200,9 @@ Tài liệu này đặc tả các yêu cầu phần mềm theo cấu trúc phân
 * **3.3.3. Receipt snapshot và legacy**
   * **Input:** Order Paid.
   * **Output:** Trả persisted totals/snapshot. Đơn legacy fallback title và points theo rule lịch sử; promotion name/type có thể nullable, không suy đoán ProductDiscount.
+* **3.3.4. Voucher nhập rõ ràng**
+  * **Input:** `voucherCode` từ Kiosk/POS; POS không được đồng thời gửi `promotionId`.
+  * **Output:** Backend chuẩn hóa mã, xác minh quota/member/threshold dưới transaction và trả snapshot voucher; mã sai không fallback sang Promotion khác.
 
 ---
 

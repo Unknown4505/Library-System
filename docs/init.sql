@@ -401,7 +401,7 @@ GO
 
 -- ------------------------------------------------------------
 -- 1.11 Promotions  (Chương trình khuyến mãi — bảng mẹ)
--- Enum PromotionType: OrderDiscount=1, ProductDiscount=2
+-- Enum PromotionType: OrderDiscount=1, ProductDiscount=2, VoucherDiscount=3
 -- ------------------------------------------------------------
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Promotions')
 BEGIN
@@ -409,7 +409,7 @@ BEGIN
         [PromotionId]   INT            NOT NULL IDENTITY(1,1),
         [Name]          NVARCHAR(255)  NOT NULL,
         [Description]   NVARCHAR(MAX)  NULL,
-        [PromotionType] INT            NOT NULL,   -- Enum: OrderDiscount=1, ProductDiscount=2
+        [PromotionType] INT            NOT NULL,   -- Enum: OrderDiscount=1, ProductDiscount=2, VoucherDiscount=3
         [StartDate]     DATETIME2      NOT NULL,
         [EndDate]       DATETIME2      NOT NULL,
         [IsActive]      BIT            NOT NULL DEFAULT 1,
@@ -418,6 +418,47 @@ BEGIN
 
         CONSTRAINT [PK_Promotions] PRIMARY KEY ([PromotionId])
     );
+END
+GO
+
+-- Promotion V8 canonical three-tier order discount. The legacy one-row table
+-- above remains as a level-1 compatibility mirror during migration.
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'PromotionOrderDiscountTiers')
+BEGIN
+    CREATE TABLE [dbo].[PromotionOrderDiscountTiers] (
+        [PromotionId] INT NOT NULL,
+        [TierLevel] INT NOT NULL,
+        [MinOrderValue] DECIMAL(18,2) NOT NULL,
+        [DiscountAmount] DECIMAL(18,2) NOT NULL,
+        CONSTRAINT [PK_PromotionOrderDiscountTiers] PRIMARY KEY ([PromotionId], [TierLevel]),
+        CONSTRAINT [FK_PromotionOrderDiscountTiers_Promotions] FOREIGN KEY ([PromotionId]) REFERENCES [dbo].[Promotions]([PromotionId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_PromotionOrderDiscountTiers_TierLevel] CHECK ([TierLevel] IN (1,2,3)),
+        CONSTRAINT [CK_PromotionOrderDiscountTiers_MinOrderValue] CHECK ([MinOrderValue] >= 0),
+        CONSTRAINT [CK_PromotionOrderDiscountTiers_DiscountAmount] CHECK ([DiscountAmount] > 0)
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'PromotionVoucherDiscounts')
+BEGIN
+    CREATE TABLE [dbo].[PromotionVoucherDiscounts] (
+        [PromotionId] INT NOT NULL,
+        [Code] VARCHAR(32) NOT NULL,
+        [MinOrderValue] DECIMAL(18,2) NOT NULL,
+        [DiscountAmount] DECIMAL(18,2) NOT NULL,
+        [UsageLimit] INT NULL,
+        [PerMemberLimit] INT NULL,
+        [MemberOnly] BIT NOT NULL,
+        CONSTRAINT [PK_PromotionVoucherDiscounts] PRIMARY KEY ([PromotionId]),
+        CONSTRAINT [FK_PromotionVoucherDiscounts_Promotions] FOREIGN KEY ([PromotionId]) REFERENCES [dbo].[Promotions]([PromotionId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_PromotionVoucherDiscounts_MinOrderValue] CHECK ([MinOrderValue] > 0),
+        CONSTRAINT [CK_PromotionVoucherDiscounts_DiscountAmount] CHECK ([DiscountAmount] > 0),
+        CONSTRAINT [CK_PromotionVoucherDiscounts_UsageLimit] CHECK ([UsageLimit] IS NULL OR [UsageLimit] >= 1),
+        CONSTRAINT [CK_PromotionVoucherDiscounts_PerMemberLimit] CHECK ([PerMemberLimit] IS NULL OR [PerMemberLimit] >= 1)
+        ,CONSTRAINT [CK_PromotionVoucherDiscounts_Benefit] CHECK ([DiscountAmount] < [MinOrderValue])
+        ,CONSTRAINT [CK_PromotionVoucherDiscounts_MemberLimit] CHECK ([PerMemberLimit] IS NULL OR [MemberOnly] = 1)
+    );
+    CREATE UNIQUE INDEX [IX_PromotionVoucherDiscounts_Code] ON [dbo].[PromotionVoucherDiscounts] ([Code]);
 END
 GO
 
@@ -479,6 +520,11 @@ BEGIN
         [UserId]         INT            NULL,                  -- null khi Kiosk tự phục vụ
         [MemberId]       INT            NULL,                  -- null khi khách vãng lai
         [PromotionId]    INT            NULL,                  -- null khi không áp KM
+        [PromotionNameAtTime] NVARCHAR(255) NULL,
+        [PromotionTypeAtTime] INT NULL,
+        [PromotionTierLevelAtTime] INT NULL,
+        [PromotionMinOrderValueAtTime] DECIMAL(18,2) NULL,
+        [VoucherCodeAtTime] VARCHAR(32) NULL,
         [SubTotal]       DECIMAL(18,0)  NOT NULL,             -- Σ(LineTotal)
         [DiscountAmount] DECIMAL(18,0)  NOT NULL DEFAULT 0,   -- Tiền giảm từ KM (VNĐ)
         [PointsUsed]     INT            NOT NULL DEFAULT 0,   -- Số điểm thành viên dùng
@@ -495,6 +541,29 @@ BEGIN
     );
 
     CREATE UNIQUE INDEX [IX_Orders_OrderCode] ON [dbo].[Orders] ([OrderCode]);
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'VoucherRedemptions')
+BEGIN
+    CREATE TABLE [dbo].[VoucherRedemptions] (
+        [VoucherRedemptionId] INT NOT NULL IDENTITY(1,1),
+        [PromotionId] INT NOT NULL,
+        [OrderId] INT NOT NULL,
+        [MemberId] INT NULL,
+        [Status] INT NOT NULL, -- Reserved=1, Redeemed=2, Released=3
+        [CreatedAt] DATETIME2 NOT NULL,
+        [RedeemedAt] DATETIME2 NULL,
+        [ReleasedAt] DATETIME2 NULL,
+        CONSTRAINT [PK_VoucherRedemptions] PRIMARY KEY ([VoucherRedemptionId]),
+        CONSTRAINT [FK_VoucherRedemptions_PromotionVoucherDiscounts] FOREIGN KEY ([PromotionId]) REFERENCES [dbo].[PromotionVoucherDiscounts]([PromotionId]),
+        CONSTRAINT [FK_VoucherRedemptions_Orders] FOREIGN KEY ([OrderId]) REFERENCES [dbo].[Orders]([OrderId]),
+        CONSTRAINT [FK_VoucherRedemptions_Members] FOREIGN KEY ([MemberId]) REFERENCES [dbo].[Members]([MemberId]),
+        CONSTRAINT [CK_VoucherRedemptions_Status] CHECK ([Status] IN (1,2,3))
+    );
+    CREATE UNIQUE INDEX [IX_VoucherRedemptions_OrderId] ON [dbo].[VoucherRedemptions] ([OrderId]);
+    CREATE INDEX [IX_VoucherRedemptions_PromotionId_Status] ON [dbo].[VoucherRedemptions] ([PromotionId], [Status]);
+    CREATE INDEX [IX_VoucherRedemptions_PromotionId_MemberId_Status] ON [dbo].[VoucherRedemptions] ([PromotionId], [MemberId], [Status]);
 END
 GO
 
@@ -671,9 +740,7 @@ GO
 
 
 -- ------------------------------------------------------------
--- 2.6  Seed Promotions + PromotionOrderDiscounts
--- Enum PromotionType: OrderDiscount=1
--- Chương trình: Giảm 20K cho hóa đơn từ 100K
+-- 2.6  Seed Promotion V8: three-tier order discount + voucher
 -- ------------------------------------------------------------
 IF NOT EXISTS (SELECT TOP 1 1 FROM [dbo].[Promotions])
 BEGIN
@@ -682,7 +749,7 @@ BEGIN
         ([PromotionId], [Name], [Description], [PromotionType],
          [StartDate], [EndDate], [IsActive], [CreatedAt])
     VALUES
-        (1, N'Khai trương Kiosk', N'Giảm 20K cho hóa đơn từ 100K',
+        (1, N'Khai trương Kiosk', N'Ba mức giảm theo giá trị hóa đơn',
          1,                              -- PromotionType = OrderDiscount
          DATEADD(DAY, -1, GETUTCDATE()), -- StartDate = hôm qua
          DATEADD(MONTH, 1, GETUTCDATE()),-- EndDate   = 1 tháng sau
@@ -691,6 +758,18 @@ BEGIN
 
     INSERT INTO [dbo].[PromotionOrderDiscounts] ([PromotionId], [MinOrderValue], [DiscountAmount])
     VALUES (1, 100000, 20000);
+
+    INSERT INTO [dbo].[PromotionOrderDiscountTiers] ([PromotionId], [TierLevel], [MinOrderValue], [DiscountAmount])
+    VALUES (1, 1, 100000, 20000), (1, 2, 300000, 45000), (1, 3, 500000, 80000);
+
+    INSERT INTO [dbo].[Promotions]
+        ([Name], [Description], [PromotionType], [StartDate], [EndDate], [IsActive], [CreatedAt])
+    VALUES (N'Voucher chào mừng', N'Giảm 30K cho đơn từ 200K', 3,
+        DATEADD(DAY, -1, GETUTCDATE()), DATEADD(MONTH, 1, GETUTCDATE()), 1, GETUTCDATE());
+    DECLARE @VoucherPromotionId INT = SCOPE_IDENTITY();
+    INSERT INTO [dbo].[PromotionVoucherDiscounts]
+        ([PromotionId], [Code], [MinOrderValue], [DiscountAmount], [UsageLimit], [PerMemberLimit], [MemberOnly])
+    VALUES (@VoucherPromotionId, 'WELCOME30', 200000, 30000, 100, NULL, 0);
 END
 GO
 
@@ -715,7 +794,10 @@ UNION ALL SELECT 'Members',                COUNT(*) FROM [dbo].[Members]
 UNION ALL SELECT 'PointTransactions',      COUNT(*) FROM [dbo].[PointTransactions]
 UNION ALL SELECT 'Promotions',             COUNT(*) FROM [dbo].[Promotions]
 UNION ALL SELECT 'PromotionOrderDiscounts',    COUNT(*) FROM [dbo].[PromotionOrderDiscounts]
+UNION ALL SELECT 'PromotionOrderDiscountTiers', COUNT(*) FROM [dbo].[PromotionOrderDiscountTiers]
 UNION ALL SELECT 'PromotionProductDiscounts',  COUNT(*) FROM [dbo].[PromotionProductDiscounts]
+UNION ALL SELECT 'PromotionVoucherDiscounts',  COUNT(*) FROM [dbo].[PromotionVoucherDiscounts]
+UNION ALL SELECT 'VoucherRedemptions',         COUNT(*) FROM [dbo].[VoucherRedemptions]
 UNION ALL SELECT 'Orders',                 COUNT(*) FROM [dbo].[Orders]
 UNION ALL SELECT 'OrderDetails',           COUNT(*) FROM [dbo].[OrderDetails]
 UNION ALL SELECT 'PaymentTransactions',    COUNT(*) FROM [dbo].[PaymentTransactions]
