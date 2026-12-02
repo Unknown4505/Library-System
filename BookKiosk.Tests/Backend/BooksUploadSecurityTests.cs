@@ -46,9 +46,9 @@ public class BooksUploadSecurityTests : IClassFixture<DisposableSqlQa>
         Assert.Equal(HttpStatusCode.OK,response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var url = json.RootElement.GetProperty("data").GetString()!;
-        Assert.Matches(@"^/uploads/books/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$",url);
+        Assert.Matches(@"^https://localhost/uploads/books/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$",url);
         Assert.Equal(1,FileCount(host));
-        var saved=await File.ReadAllBytesAsync(Path.Combine(host.UploadRoot,Path.GetFileName(url)));
+        var saved=await File.ReadAllBytesAsync(Path.Combine(host.UploadRoot,Path.GetFileName(new Uri(url).AbsolutePath)));
         Assert.Equal(format,new MagickImageInfo(saved).Format.ToString().ToUpperInvariant());
         Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(url)).StatusCode);
     }

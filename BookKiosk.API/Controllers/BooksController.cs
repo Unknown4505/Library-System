@@ -129,7 +129,9 @@ public class BooksController : ControllerBase
             throw;
         }
 
-        var fileUrl = $"/uploads/books/{uniqueFileName}";
+        // CMS và API chạy trên hai origin khác nhau. URL tương đối sẽ bị trình duyệt
+        // ghép vào origin của CMS và làm ảnh đã upload không hiển thị.
+        var fileUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/uploads/books/{uniqueFileName}";
         return Ok(ApiResponseDto<string>.Ok(fileUrl, "Tải ảnh bìa thành công."));
     }
 
