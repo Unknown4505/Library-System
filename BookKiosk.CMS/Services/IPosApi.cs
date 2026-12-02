@@ -27,6 +27,7 @@ namespace BookKiosk.CMS.Services
 
         // 7. Tạo đơn hàng quầy nháp (Backend CHƯA CÓ - Contract docs/04)
         Task<ApiResult<CounterCheckoutResponseDto>> CheckoutCounterAsync(CounterCheckoutRequestDto dto);
+        Task<ApiResult<PosCheckoutPreviewResponseDto>> PreviewCheckoutAsync(PosCheckoutPreviewRequestDto dto);
 
         // 8. Xác nhận thanh toán quầy (Backend CHƯA CÓ - Contract docs/04)
         Task<ApiResult<PosReceiptDto>> ConfirmPaymentAsync(int orderId);

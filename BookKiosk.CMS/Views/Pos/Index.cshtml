@@ -273,7 +273,7 @@
                     <div class="card-body p-3">
                         <select id="posPromotionSelect" class="form-select form-select-sm mb-2">
                             <option value="">-- Không áp dụng khuyến mãi --</option>
-                            @foreach (var promo in Model.ActivePromotions)
+                            @foreach (var promo in Model.ActivePromotions.Where(p => p.PromotionType != BookKiosk.Domain.Enums.PromotionType.VoucherDiscount))
                             {
                                 <option value="@promo.PromotionId"
                                         data-promo-type="@((int)promo.PromotionType)"
@@ -283,6 +283,12 @@
                                 </option>
                             }
                         </select>
+                        <div class="input-group input-group-sm mb-2">
+                            <input id="posVoucherCode" class="form-control text-uppercase" maxlength="32" placeholder="Nhập mã voucher" autocomplete="off" />
+                            <button id="btnApplyPromotionPreview" class="btn btn-outline-primary" type="button">Áp dụng</button>
+                            <button id="btnClearVoucher" class="btn btn-outline-secondary" type="button">Xóa</button>
+                        </div>
+                        <div id="promotionPreviewState" class="form-text">Báo giá do Backend xác nhận; Checkout sẽ kiểm tra lại.</div>
                         <!-- Badge gợi ý KM tốt nhất -->
                         <div id="promoSuggestionBadge" class="small text-success d-none">
                             <i class="fas fa-lightbulb text-warning me-1"></i>
@@ -372,7 +378,7 @@
                                     <span class="small text-muted">Tiền thối lại: <strong class="text-primary fs-6" id="cashChangeAmount">0 ₫</strong></span>
                                 </div>
                                 <div class="input-group input-group-sm mb-2">
-                                    <input type="text" inputmode="decimal" data-currency="vnd" data-currency-scale="2" min="0" id="cashGivenInput" class="form-control text-end fw-bold" placeholder="Nhập số tiền..." step="1000" />
+                                    <input type="text" id="cashGivenInput" data-money-input class="form-control text-end fw-bold" placeholder="Nhập số tiền..." />
                                     <span class="input-group-text bg-light">₫</span>
                                 </div>
                                 <div class="d-flex gap-1 flex-wrap">

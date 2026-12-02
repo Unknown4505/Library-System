@@ -109,6 +109,9 @@ namespace BookKiosk.CMS.Services
             return await ExecuteRequestAsync<CounterCheckoutResponseDto>(HttpMethod.Post, "/api/orders/counter/checkout", dto);
         }
 
+        public Task<ApiResult<PosCheckoutPreviewResponseDto>> PreviewCheckoutAsync(PosCheckoutPreviewRequestDto dto) =>
+            ExecuteRequestAsync<PosCheckoutPreviewResponseDto>(HttpMethod.Post, "/api/orders/counter/checkout-preview", dto);
+
         public async Task<ApiResult<PosReceiptDto>> ConfirmPaymentAsync(int orderId)
         {
             var endpoint = $"/api/orders/counter/{orderId}/confirm-payment";

@@ -91,7 +91,16 @@ public class MockBookKioskApiClient : IBookKioskApiClient
         var orderCode = $"ORD-MOCK-{orderId}";
         const decimal subTotal = 300000m;
         var pointsUsedAmount = Math.Min(Math.Max(request.PointsToUse, 0) * 1000m, subTotal);
-        var totalAmount = subTotal - pointsUsedAmount;
+        var voucherCode = string.IsNullOrWhiteSpace(request.VoucherCode)
+            ? null
+            : request.VoucherCode.Trim().ToUpperInvariant();
+        if (voucherCode is not null && voucherCode != "WELCOME30")
+        {
+            return ApiResponseDto<CheckoutResponseDto>.Error("INVALID_VOUCHER", "Voucher không hợp lệ hoặc đã hết hiệu lực.");
+        }
+
+        var discountAmount = voucherCode is null ? 0m : Math.Min(30000m, subTotal);
+        var totalAmount = Math.Max(0m, subTotal - discountAmount - pointsUsedAmount);
 
         var items = new List<CheckoutItemDiscountDto>();
         if (request.Items != null && request.Items.Count > 0)
@@ -134,13 +143,37 @@ public class MockBookKioskApiClient : IBookKioskApiClient
                 OrderId = orderId,
                 OrderCode = orderCode,
                 SubTotal = subTotal,
-                DiscountAmount = 0,
+                PromotionId = voucherCode is null ? null : 90001,
+                PromotionName = voucherCode is null ? null : "Voucher chào mừng",
+                PromotionType = voucherCode is null ? null : PromotionType.VoucherDiscount,
+                VoucherCodeAtTime = voucherCode,
+                DiscountAmount = discountAmount,
                 PointsUsedAmount = pointsUsedAmount,
                 TotalAmount = totalAmount,
                 SepayQrCodeUrl = $"https://qr.sepay.vn/img?bank=Vietcombank&amount={totalAmount:0}&code={Uri.EscapeDataString(orderCode)}",
                 Items = items
             },
             "Tạo đơn hàng thành công (Mock)");
+    }
+
+    public Task<ApiResponseDto<CheckoutPreviewResponseDto>?> PreviewCheckoutAsync(CheckoutPreviewRequestDto request)
+    {
+        const decimal subTotal = 300000m;
+        var code = string.IsNullOrWhiteSpace(request.VoucherCode) ? null : request.VoucherCode.Trim().ToUpperInvariant();
+        if (code is not null && code != "WELCOME30")
+            return Task.FromResult<ApiResponseDto<CheckoutPreviewResponseDto>?>(ApiResponseDto<CheckoutPreviewResponseDto>.Error("INVALID_VOUCHER", "Voucher không hợp lệ hoặc đã hết hiệu lực."));
+        var discount = code == null ? 30000m : 30000m;
+        var points = request.PointsToUse * 1000m;
+        return Task.FromResult<ApiResponseDto<CheckoutPreviewResponseDto>?>(ApiResponseDto<CheckoutPreviewResponseDto>.Ok(new CheckoutPreviewResponseDto
+        {
+            SubTotal = subTotal, PromotionId = code == null ? 1 : 90001,
+            PromotionName = code == null ? "Ưu đãi hóa đơn mock" : "Voucher chào mừng",
+            PromotionType = code == null ? PromotionType.OrderDiscount : PromotionType.VoucherDiscount,
+            AppliedTierLevel = code == null ? 2 : null, AppliedMinOrderValue = code == null ? 300000m : 100000m,
+            DiscountAmount = discount, PointsUsedAmount = points, TotalAmount = subTotal - discount - points,
+            NextTierMinOrderValue = code == null ? 500000m : null,
+            RemainingAmountToNextTier = code == null ? 200000m : null, VoucherValid = code == null ? null : true
+        }));
     }
 
     public async Task<ApiResponseDto<object>?> CancelOrderAsync(int orderId)

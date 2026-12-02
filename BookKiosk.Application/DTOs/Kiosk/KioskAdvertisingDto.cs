@@ -21,9 +21,17 @@ public sealed class AdvertisingPromotionDto
     public string? Description { get; init; }
     public PromotionType PromotionType { get; init; }
     public AdvertisingOrderDiscountDto? OrderDiscount { get; init; }
+    public List<AdvertisingOrderDiscountTierDto> OrderDiscountTiers { get; init; } = new();
     public List<AdvertisingProductDiscountDto> ProductDiscounts { get; init; } = new();
     public DateTime StartDate { get; init; }
     public DateTime EndDate { get; init; }
+}
+
+public sealed class AdvertisingOrderDiscountTierDto
+{
+    public int TierLevel { get; init; }
+    public decimal MinOrderValue { get; init; }
+    public decimal DiscountAmount { get; init; }
 }
 
 public sealed class AdvertisingOrderDiscountDto

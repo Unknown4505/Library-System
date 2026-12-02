@@ -66,7 +66,9 @@ docs/
 ├── 12-workflow-handoff-and-scope.md ← Current/target, sơ đồ và handoff #28/#29
 ├── 13-mini-hr-shift-salary-pos-kiosk-design.md ← Kiến trúc Mini HR/POS/Kiosk
 ├── 14-mini-hr-frontend-handoff.md ← Handoff Frontend Mini HR
-└── 15-cms-soft-delete-contract.md ← Contract Soft Delete/Restore CMS đã duyệt, chưa triển khai
+├── 15-cms-soft-delete-contract.md ← Contract Soft Delete/Restore CMS đã duyệt, chưa triển khai
+├── 16-cms-reporting-contract.md ← Contract analytics/reporting CMS
+└── 17-promotion-v8-contract.md ← Contract Promotion V8, voucher và shared money input
 ```
 
 > ⚠️ **Quy tắc bất biến:** Không tạo file `.md` mới để giải thích từng hàm/class.

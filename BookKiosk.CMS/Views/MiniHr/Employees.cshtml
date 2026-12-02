@@ -91,11 +91,17 @@
             </div>
             <div class="col-12 col-md-6">
                 <label class="form-label" for="employee-base-rate">Lương cơ bản (toàn thời gian)</label>
-                <input id="employee-base-rate" class="form-control" inputmode="numeric" data-currency="vnd" data-currency-scale="0" min="0" max="999999999999999999" />
+                <div class="input-group">
+                    <input id="employee-base-rate" class="form-control" inputmode="numeric" data-money-input />
+                    <span class="input-group-text">đ/tháng</span>
+                </div>
             </div>
             <div class="col-12 col-md-6">
                 <label class="form-label" for="employee-hourly-rate">Đơn giá giờ (bán thời gian)</label>
-                <input id="employee-hourly-rate" class="form-control" inputmode="numeric" data-currency="vnd" data-currency-scale="0" min="0" max="999999999999999999" />
+                <div class="input-group">
+                    <input id="employee-hourly-rate" class="form-control" inputmode="numeric" data-money-input />
+                    <span class="input-group-text">đ/giờ</span>
+                </div>
             </div>
             <div class="col-12 d-flex flex-wrap gap-2">
                 <button id="employee-save" class="btn btn-primary" type="button">Lưu hồ sơ</button>

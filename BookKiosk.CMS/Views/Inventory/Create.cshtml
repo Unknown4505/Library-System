@@ -330,8 +330,8 @@
                                    value="${item.quantity}" onchange="updateQuantity(${item.bookId}, this.value)" />
                         </td>
                         <td class="text-end">
-                            <input type="text" inputmode="decimal" data-currency="vnd" data-currency-scale="2" min="0" max="9999999999999999.99" class="form-control form-control-sm text-end font-monospace"
-                                   value="${item.importPrice}" onchange="updateImportPrice(${item.bookId}, this)" />
+                            <input type="text" data-money-input class="form-control form-control-sm text-end font-monospace"
+                                   value="${item.importPrice}" onchange="updateImportPrice(${item.bookId}, this.value)" />
                         </td>
                         <td class="text-end fw-bold text-success fs-6">
                             ${window.CmsCurrency.formatVnd(lineTotal)}
@@ -360,10 +360,9 @@
         }
 
         // Cập nhật giá nhập
-        function updateImportPrice(bookId, input) {
-            const raw = window.CmsCurrency.rawValue(input);
-            if (raw == null) { input.reportValidity(); return; }
-            const price = raw || '0';
+        function updateImportPrice(bookId, value) {
+            const parsed = window.BookKioskMoneyInput?.parse(value, { nullable: false });
+            const price = parsed?.valid ? parsed.value : 0;
             const item = draftItems.find(x => x.bookId === bookId);
             if (item) {
                 item.importPrice = price;

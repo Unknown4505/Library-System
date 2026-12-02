@@ -21,6 +21,9 @@ public class Order : BaseEntity
     public int? PromotionId { get; set; }
     public string? PromotionNameAtTime { get; set; }
     public PromotionType? PromotionTypeAtTime { get; set; }
+    public int? PromotionTierLevelAtTime { get; set; }
+    public decimal? PromotionMinOrderValueAtTime { get; set; }
+    public string? VoucherCodeAtTime { get; set; }
     
     public decimal SubTotal { get; set; }
     public decimal DiscountAmount { get; set; }
@@ -37,4 +40,5 @@ public class Order : BaseEntity
 
     public ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
     public ICollection<PaymentTransaction> PaymentTransactions { get; set; } = new List<PaymentTransaction>();
+    public VoucherRedemption? VoucherRedemption { get; set; }
 }

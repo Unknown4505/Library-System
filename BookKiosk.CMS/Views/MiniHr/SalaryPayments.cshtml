@@ -82,11 +82,17 @@
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="salary-allowance">Phụ cấp (VNĐ)</label>
-                    <input id="salary-allowance" class="form-control" inputmode="numeric" data-currency="vnd" data-currency-scale="0" min="0" max="999999999999999999" />
+                    <div class="input-group">
+                        <input id="salary-allowance" class="form-control" inputmode="numeric" data-money-input />
+                        <span class="input-group-text">đ</span>
+                    </div>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="salary-deduction">Khấu trừ (VNĐ)</label>
-                    <input id="salary-deduction" class="form-control" inputmode="numeric" data-currency="vnd" data-currency-scale="0" min="0" max="999999999999999999" />
+                    <div class="input-group">
+                        <input id="salary-deduction" class="form-control" inputmode="numeric" data-money-input />
+                        <span class="input-group-text">đ</span>
+                    </div>
                 </div>
                 @if (live)
                 {

@@ -192,6 +192,10 @@
                                             <i class="fas fa-book me-1"></i> Giảm theo Sách
                                         </span>
                                     }
+                                    else if (promo.PromotionType == 3)
+                                    {
+                                        <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="fas fa-ticket-alt me-1"></i> Voucher</span>
+                                    }
                                     else
                                     {
                                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
@@ -202,11 +206,23 @@
 
                                 <!-- Mức giảm cố định VNĐ -->
                                 <td>
-                                    @if (promo.PromotionType == 2 && promo.ProductDiscounts.Count > 1)
+                                    @if (promo.PromotionType == 1 && promo.OrderDiscountTiers.Count > 1)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">3 mức</span>
+                                    }
+                                    else if (promo.PromotionType == 2 && promo.ProductDiscounts.Count > 1)
                                     {
                                         <span class="badge bg-success-subtle text-success border border-success-subtle">
                                             Theo từng sách
                                         </span>
+                                    }
+                                    else if (promo.PromotionType == 3)
+                                    {
+                                        <div class="small"><strong>@promo.VoucherDiscount?.Code</strong><span class="d-block text-muted">Đã giữ @promo.VoucherDiscount?.ReservedCount · Đã dùng @promo.VoucherDiscount?.RedeemedCount</span></div>
+                                    }
+                                    else if (promo.PromotionType == 1 && promo.OrderDiscountTiers.Count > 0)
+                                    {
+                                        <div class="small">@foreach (var tier in promo.OrderDiscountTiers.OrderBy(t => t.TierLevel)) { <span class="d-block">M@tier.TierLevel: từ @tier.MinOrderValue.ToString("N0") đ</span> }</div>
                                     }
                                     else
                                     {
@@ -258,6 +274,12 @@
 
                                 <!-- Thao tác -->
                                 <td class="text-end pe-4">
+                                    @if (promo.PromotionType == 3)
+                                    {
+                                        <a asp-action="Redemptions" asp-route-id="@promo.PromotionId" class="btn btn-sm btn-outline-info me-1" title="Lịch sử voucher">
+                                            <i class="fas fa-history"></i>
+                                        </a>
+                                    }
                                     @if (Model.IsAdmin)
                                     {
                                         <div class="btn-group btn-group-sm">
