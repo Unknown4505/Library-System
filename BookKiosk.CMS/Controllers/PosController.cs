@@ -185,6 +185,15 @@ namespace BookKiosk.CMS.Controllers
             return FormatApiResponse(result);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CheckoutPreview([FromBody] PosCheckoutPreviewRequestDto dto)
+        {
+            if (dto?.Items == null || dto.Items.Count == 0)
+                return Json(new { success = false, message = "Giỏ hàng rỗng." });
+            return FormatApiResponse(await _posApi.PreviewCheckoutAsync(dto));
+        }
+
         // ==========================================
         // 8. XÁC NHẬN THANH TOÁN (Thu tiền mặt hoặc QR)
         // ==========================================

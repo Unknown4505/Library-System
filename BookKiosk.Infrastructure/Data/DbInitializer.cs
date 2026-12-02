@@ -115,7 +115,7 @@ public static class DbInitializer
             promo = new Promotion
             {
                 Name = demoPromotionName,
-                Description = "Giảm 20K cho hóa đơn từ 100K",
+                Description = "Ba mức giảm theo giá trị hóa đơn",
                 PromotionType = BookKiosk.Domain.Enums.PromotionType.OrderDiscount,
                 StartDate = DateTime.UtcNow.AddDays(-1),
                 EndDate = DateTime.UtcNow.AddMonths(1),
@@ -133,6 +133,39 @@ public static class DbInitializer
                 MinOrderValue = 100000,
                 DiscountAmount = 20000
             });
+            context.SaveChanges();
+        }
+
+        if (!context.PromotionOrderDiscountTiers.Any(d => d.PromotionId == promo.PromotionId))
+        {
+            context.PromotionOrderDiscountTiers.AddRange(
+                new PromotionOrderDiscountTier { PromotionId = promo.PromotionId, TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 20000 },
+                new PromotionOrderDiscountTier { PromotionId = promo.PromotionId, TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 45000 },
+                new PromotionOrderDiscountTier { PromotionId = promo.PromotionId, TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 80000 });
+            context.SaveChanges();
+        }
+
+        const string demoVoucherCode = "WELCOME30";
+        if (!context.PromotionVoucherDiscounts.Any(v => v.Code == demoVoucherCode))
+        {
+            var voucherPromotion = new Promotion
+            {
+                Name = "Voucher chào mừng",
+                Description = "Giảm 30K cho đơn từ 200K, tối đa 100 lượt",
+                PromotionType = BookKiosk.Domain.Enums.PromotionType.VoucherDiscount,
+                StartDate = DateTime.UtcNow.AddDays(-1),
+                EndDate = DateTime.UtcNow.AddMonths(1),
+                IsActive = true,
+                VoucherDiscount = new PromotionVoucherDiscount
+                {
+                    Code = demoVoucherCode,
+                    MinOrderValue = 200000,
+                    DiscountAmount = 30000,
+                    UsageLimit = 100,
+                    MemberOnly = false
+                }
+            };
+            context.Promotions.Add(voucherPromotion);
             context.SaveChanges();
         }
     }

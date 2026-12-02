@@ -9,4 +9,5 @@ public class Member : BaseEntity
 
     public ICollection<PointTransaction> PointTransactions { get; set; } = new List<PointTransaction>();
     public ICollection<Order> Orders { get; set; } = new List<Order>();
+    public ICollection<VoucherRedemption> VoucherRedemptions { get; set; } = new List<VoucherRedemption>();
 }

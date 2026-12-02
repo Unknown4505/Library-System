@@ -15,6 +15,8 @@ namespace BookKiosk.Application.Services;
 public interface IOrderService
 {
     Task<CheckoutResponseDto> CheckoutKioskAsync(CheckoutRequestDto request, string? kioskCredential = null);
+    Task<CheckoutPreviewResponseDto> PreviewKioskAsync(CheckoutPreviewRequestDto request);
+    Task<CheckoutPreviewResponseDto> PreviewCounterAsync(CheckoutPreviewRequestDto request);
     Task<bool> CancelOrderAsync(int orderId);
     Task<PaymentStatusDto> GetPaymentStatusAsync(int orderId);
     Task<ReceiptDto> GetReceiptAsync(int orderId);
@@ -92,7 +94,7 @@ public class OrderService : IOrderService
         var sortedItems = request.Items.OrderBy(i => i.BookId).ToList();
         var bookIds = sortedItems.Select(i => i.BookId).ToList();
 
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
             var responsibility = _employeeResponsibilityService is null
@@ -123,29 +125,35 @@ public class OrderService : IOrderService
             Promotion? selectedPromo = null;
             decimal selectedBenefit = 0m;
             Dictionary<int, decimal> selectedBookDiscounts = new();
+            int? selectedTierLevel = null;
+            decimal? selectedMinOrderValue = null;
+            string? selectedVoucherCode = null;
 
             var candidatePromotions = new List<(Promotion Promo, decimal Benefit, Dictionary<int, decimal> Discounts)>();
             var cartItems = sortedItems.Select(i => (i.BookId, i.Quantity)).ToList();
 
-            foreach (var promo in activePromotions)
+            if (!string.IsNullOrWhiteSpace(request.VoucherCode))
             {
-                var (benefit, discounts) = CalculatePromotionBenefit(promo, subTotal, books, cartItems);
-                if (benefit > 0)
-                {
-                    candidatePromotions.Add((promo, benefit, discounts));
-                }
+                var voucher = await ResolveVoucherAsync(request.VoucherCode, request.MemberId, subTotal);
+                selectedPromo = voucher.Promotion!;
+                selectedBenefit = voucher.DiscountAmount;
+                selectedMinOrderValue = voucher.MinOrderValue;
+                selectedVoucherCode = voucher.Code;
             }
-
-            if (candidatePromotions.Count > 0)
+            else
             {
-                var bestCandidate = candidatePromotions
-                    .OrderByDescending(c => c.Benefit)
-                    .ThenBy(c => c.Promo.PromotionId)
-                    .First();
-
-                selectedPromo = bestCandidate.Promo;
-                selectedBenefit = bestCandidate.Benefit;
-                selectedBookDiscounts = bestCandidate.Discounts;
+                foreach (var promo in activePromotions.Where(p => p.PromotionType != PromotionType.VoucherDiscount))
+                {
+                    var result = CalculatePromotionBenefit(promo, subTotal, books, cartItems);
+                    if (result.TotalBenefit > 0) candidatePromotions.Add((promo, result.TotalBenefit, result.BookDiscountsPerUnit));
+                }
+                if (candidatePromotions.Count > 0)
+                {
+                    var best = candidatePromotions.OrderByDescending(c => c.Benefit).ThenBy(c => c.Promo.PromotionId).First();
+                    selectedPromo = best.Promo; selectedBenefit = best.Benefit; selectedBookDiscounts = best.Discounts;
+                    var result = CalculatePromotionBenefit(best.Promo, subTotal, books, cartItems);
+                    selectedTierLevel = result.TierLevel; selectedMinOrderValue = result.MinOrderValue;
+                }
             }
 
             decimal totalAmountWithoutPoints = subTotal - selectedBenefit;
@@ -202,6 +210,9 @@ public class OrderService : IOrderService
                 PromotionId = selectedPromo?.PromotionId,
                 PromotionNameAtTime = selectedPromo?.Name,
                 PromotionTypeAtTime = selectedPromo?.PromotionType,
+                PromotionTierLevelAtTime = selectedTierLevel,
+                PromotionMinOrderValueAtTime = selectedMinOrderValue,
+                VoucherCodeAtTime = selectedVoucherCode,
                 SubTotal = subTotal,
                 DiscountAmount = selectedBenefit,
                 PointsUsed = request.PointsToUse,
@@ -229,6 +240,16 @@ public class OrderService : IOrderService
 
             // Định dạng OrderCode chuẩn ORD-yyyyMMdd-XXXX dựa trên OrderId để triệt tiêu collision 100%
             order.OrderCode = $"ORD-{DateTime.UtcNow:yyyyMMdd}-{order.OrderId:D4}";
+
+            if (selectedVoucherCode != null)
+                await _promotionRepository.AddVoucherRedemptionAsync(new VoucherRedemption
+                {
+                    PromotionId = selectedPromo!.PromotionId,
+                    OrderId = order.OrderId,
+                    MemberId = request.MemberId,
+                    Status = VoucherRedemptionStatus.Reserved,
+                    CreatedAt = DateTime.UtcNow
+                });
 
             // Ghi nhận giao dịch trừ điểm (Points > 0 tuân thủ Check Constraint CK_PointTransactions_Points)
             if (request.MemberId.HasValue && request.PointsToUse > 0)
@@ -276,6 +297,9 @@ public class OrderService : IOrderService
                 PromotionId = order.PromotionId,
                 PromotionName = order.PromotionNameAtTime,
                 PromotionType = order.PromotionTypeAtTime,
+                AppliedTierLevel = order.PromotionTierLevelAtTime,
+                AppliedMinOrderValue = order.PromotionMinOrderValueAtTime,
+                VoucherCodeAtTime = order.VoucherCodeAtTime,
                 DiscountAmount = order.DiscountAmount,
                 PointsUsedAmount = pointsUsedAmount,
                 TotalAmount = totalAmount,
@@ -288,6 +312,102 @@ public class OrderService : IOrderService
             await _unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    public Task<CheckoutPreviewResponseDto> PreviewKioskAsync(CheckoutPreviewRequestDto request) =>
+        PreviewAsync(request, autoSelectPromotion: true);
+
+    public Task<CheckoutPreviewResponseDto> PreviewCounterAsync(CheckoutPreviewRequestDto request) =>
+        PreviewAsync(request, autoSelectPromotion: false);
+
+    private async Task<CheckoutPreviewResponseDto> PreviewAsync(CheckoutPreviewRequestDto request, bool autoSelectPromotion)
+    {
+        if (request.Items == null || request.Items.Count == 0)
+            throw new ArgumentException("Danh sách sản phẩm không được để trống.");
+        if (request.Items.GroupBy(x => x.BookId).Any(x => x.Count() > 1) || request.Items.Any(x => x.Quantity <= 0))
+            throw new ArgumentException("Danh sách sản phẩm hoặc số lượng không hợp lệ.");
+        if (request.PointsToUse is < 0 or > 100)
+            throw new ArgumentException("Số điểm sử dụng phải từ 0 đến 100 điểm.");
+        if (request.PointsToUse > 0 && !request.MemberId.HasValue)
+            throw new ArgumentException("Cần cung cấp thông tin thành viên để sử dụng điểm.");
+        if (request.PromotionId.HasValue && !string.IsNullOrWhiteSpace(request.VoucherCode))
+            throw new ArgumentException("Không được gửi đồng thời PromotionId và VoucherCode.");
+
+        var items = request.Items.OrderBy(x => x.BookId).ToList();
+        var books = await _orderRepository.GetBooksByIdsAsync(items.Select(x => x.BookId).ToList());
+        decimal subTotal = 0m;
+        foreach (var item in items)
+        {
+            if (!books.TryGetValue(item.BookId, out var book))
+                throw new KeyNotFoundException($"Không tìm thấy sách ID: {item.BookId}");
+            if (!book.IsActive) throw new InvalidOperationException($"Sách '{book.Title}' đã ngừng kinh doanh.");
+            if (book.StockQuantity - book.ReservedQuantity < item.Quantity)
+                throw new InvalidOperationException($"Sách '{book.Title}' không đủ tồn kho khả dụng.");
+            subTotal += book.SellingPrice * item.Quantity;
+        }
+
+        Promotion? promotion = null;
+        PromotionBenefit benefit = new(0m, new());
+        bool? voucherValid = null;
+        if (!string.IsNullOrWhiteSpace(request.VoucherCode))
+        {
+            var voucher = await ResolveVoucherAsync(request.VoucherCode, request.MemberId, subTotal, forUpdate: false);
+            promotion = voucher.Promotion;
+            benefit = new(voucher.DiscountAmount, new(), null, voucher.MinOrderValue);
+            voucherValid = true;
+        }
+        else if (request.PromotionId.HasValue)
+        {
+            promotion = await _promotionRepository.GetByIdAsync(request.PromotionId.Value)
+                ?? throw new ArgumentException("Chương trình khuyến mãi không tồn tại.");
+            if (promotion.PromotionType == PromotionType.VoucherDiscount)
+                throw new ArgumentException("Voucher phải được áp dụng bằng VoucherCode.");
+            benefit = CalculatePromotionBenefit(promotion, subTotal, books, items.Select(x => (x.BookId, x.Quantity)));
+            if (benefit.TotalBenefit <= 0) throw new ArgumentException("Đơn hàng chưa đủ điều kiện áp dụng chương trình khuyến mãi.");
+        }
+        else if (autoSelectPromotion)
+        {
+            var candidates = (await _promotionRepository.GetAllActiveAsync())
+                .Where(x => x.PromotionType != PromotionType.VoucherDiscount)
+                .Select(x => (Promotion: x, Benefit: CalculatePromotionBenefit(x, subTotal, books, items.Select(i => (i.BookId, i.Quantity)))))
+                .Where(x => x.Benefit.TotalBenefit > 0)
+                .OrderByDescending(x => x.Benefit.TotalBenefit)
+                .ThenBy(x => x.Promotion.PromotionId)
+                .FirstOrDefault();
+            promotion = candidates.Promotion;
+            if (promotion != null) benefit = candidates.Benefit;
+        }
+
+        decimal pointsAmount = 0m;
+        if (request.PointsToUse > 0 && request.MemberId.HasValue)
+        {
+            var member = await _memberRepository.GetByIdAsync(request.MemberId.Value)
+                ?? throw new KeyNotFoundException("Không tìm thấy thông tin thành viên.");
+            if (member.Points < request.PointsToUse) throw new InvalidOperationException("Thành viên không đủ điểm khả dụng.");
+            pointsAmount = request.PointsToUse * 1000m;
+        }
+        var total = subTotal - benefit.TotalBenefit - pointsAmount;
+        if (total <= 0) throw new ArgumentException("Tổng tiền thanh toán sau giảm giá phải lớn hơn 0.");
+
+        PromotionOrderDiscountTier? nextTier = null;
+        if (promotion?.PromotionType == PromotionType.OrderDiscount)
+            nextTier = promotion.OrderDiscountTiers.Where(x => x.MinOrderValue > subTotal).OrderBy(x => x.MinOrderValue).FirstOrDefault();
+
+        return new CheckoutPreviewResponseDto
+        {
+            SubTotal = subTotal,
+            PromotionId = promotion?.PromotionId,
+            PromotionName = promotion?.Name,
+            PromotionType = promotion?.PromotionType,
+            AppliedTierLevel = benefit.TierLevel,
+            AppliedMinOrderValue = benefit.MinOrderValue,
+            DiscountAmount = benefit.TotalBenefit,
+            PointsUsedAmount = pointsAmount,
+            TotalAmount = total,
+            NextTierMinOrderValue = nextTier?.MinOrderValue,
+            RemainingAmountToNextTier = nextTier == null ? null : nextTier.MinOrderValue - subTotal,
+            VoucherValid = voucherValid
+        };
     }
 
     public async Task<bool> CancelOrderAsync(int orderId)
@@ -304,6 +424,9 @@ public class OrderService : IOrderService
             var transitioned = await _orderRepository.TryTransitionOrderStatusAsync(orderId, OrderStatus.Pending, OrderStatus.Cancelled);
             if (!transitioned)
                 throw new InvalidOperationException("Đơn hàng đã được thanh toán hoặc đã bị hủy bởi tiến trình khác.");
+
+            await _promotionRepository.TransitionVoucherRedemptionAsync(orderId,
+                VoucherRedemptionStatus.Reserved, VoucherRedemptionStatus.Released, DateTime.UtcNow);
 
             // Nhả lại sách (trừ đi phần đã Reserved)
             foreach (var detail in order.OrderDetails)
@@ -386,6 +509,9 @@ public class OrderService : IOrderService
             PromotionId = order.PromotionId,
             PromotionName = promotionName,
             PromotionType = promotionType,
+            AppliedTierLevel = order.PromotionTierLevelAtTime,
+            AppliedMinOrderValue = order.PromotionMinOrderValueAtTime,
+            VoucherCodeAtTime = order.VoucherCodeAtTime,
             DiscountAmount = order.DiscountAmount,
             PointsUsed = order.PointsUsed,
             PointsUsedAmount = pointsUsedAmount,
@@ -449,6 +575,8 @@ public class OrderService : IOrderService
         {
             throw new ArgumentException("Mã chương trình khuyến mãi không hợp lệ.");
         }
+        if (request.PromotionId.HasValue && !string.IsNullOrWhiteSpace(request.VoucherCode))
+            throw new ArgumentException("Không được gửi đồng thời PromotionId và VoucherCode.");
 
         var sortedItems = request.Items.OrderBy(i => i.BookId).ToList();
         var bookIds = sortedItems.Select(i => i.BookId).ToList();
@@ -457,7 +585,7 @@ public class OrderService : IOrderService
             ? PaymentMethod.QR
             : PaymentMethod.Cash;
 
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
             var responsibility = _employeeResponsibilityService is null
@@ -486,16 +614,29 @@ public class OrderService : IOrderService
             Promotion? appliedPromo = null;
             decimal appliedDiscountAmount = 0m;
             Dictionary<int, decimal> appliedBookDiscounts = new();
+            int? appliedTierLevel = null;
+            decimal? appliedMinOrderValue = null;
+            string? appliedVoucherCode = null;
 
             var cartItems = sortedItems.Select(i => (i.BookId, i.Quantity)).ToList();
 
-            if (request.PromotionId.HasValue)
+            if (!string.IsNullOrWhiteSpace(request.VoucherCode))
+            {
+                var voucher = await ResolveVoucherAsync(request.VoucherCode, request.MemberId, subTotal);
+                appliedPromo = voucher.Promotion;
+                appliedDiscountAmount = voucher.DiscountAmount;
+                appliedMinOrderValue = voucher.MinOrderValue;
+                appliedVoucherCode = voucher.Code;
+            }
+            else if (request.PromotionId.HasValue)
             {
                 var promo = await _promotionRepository.GetByIdAsync(request.PromotionId.Value);
                 if (promo == null || !promo.IsActive)
                 {
                     throw new ArgumentException("Chương trình khuyến mãi không tồn tại hoặc đã ngừng hoạt động.");
                 }
+                if (promo.PromotionType == PromotionType.VoucherDiscount)
+                    throw new ArgumentException("Voucher phải được áp dụng bằng VoucherCode, không phải PromotionId.");
 
                 var now = DateTime.UtcNow;
                 if (promo.StartDate > now || promo.EndDate < now)
@@ -503,15 +644,17 @@ public class OrderService : IOrderService
                     throw new ArgumentException("Chương trình khuyến mãi đã hết hạn hoặc chưa tới thời gian áp dụng.");
                 }
 
-                var (promoBenefit, bookDiscounts) = CalculatePromotionBenefit(promo, subTotal, books, cartItems);
-                if (promoBenefit <= 0)
+                var benefit = CalculatePromotionBenefit(promo, subTotal, books, cartItems);
+                if (benefit.TotalBenefit <= 0)
                 {
                     throw new ArgumentException("Đơn hàng không đủ điều kiện áp dụng chương trình khuyến mãi đã chọn.");
                 }
 
                 appliedPromo = promo;
-                appliedDiscountAmount = promoBenefit;
-                appliedBookDiscounts = bookDiscounts;
+                appliedDiscountAmount = benefit.TotalBenefit;
+                appliedBookDiscounts = benefit.BookDiscountsPerUnit;
+                appliedTierLevel = benefit.TierLevel;
+                appliedMinOrderValue = benefit.MinOrderValue;
             }
 
             decimal totalAmountWithoutPoints = subTotal - appliedDiscountAmount;
@@ -559,6 +702,9 @@ public class OrderService : IOrderService
                 PromotionId = appliedPromo?.PromotionId,
                 PromotionNameAtTime = appliedPromo?.Name,
                 PromotionTypeAtTime = appliedPromo?.PromotionType,
+                PromotionTierLevelAtTime = appliedTierLevel,
+                PromotionMinOrderValueAtTime = appliedMinOrderValue,
+                VoucherCodeAtTime = appliedVoucherCode,
                 DiscountAmount = appliedDiscountAmount,
                 PointsUsed = request.PointsToUse,
                 PointsUsedAmountAtTime = pointsUsedAmount,
@@ -575,6 +721,16 @@ public class OrderService : IOrderService
             await _unitOfWork.SaveChangesAsync();
 
             order.OrderCode = $"ORD-{DateTime.UtcNow:yyyyMMdd}-{order.OrderId:D4}";
+
+            if (appliedVoucherCode != null)
+                await _promotionRepository.AddVoucherRedemptionAsync(new VoucherRedemption
+                {
+                    PromotionId = appliedPromo!.PromotionId,
+                    OrderId = order.OrderId,
+                    MemberId = request.MemberId,
+                    Status = VoucherRedemptionStatus.Reserved,
+                    CreatedAt = DateTime.UtcNow
+                });
 
             if (request.MemberId.HasValue && request.PointsToUse > 0)
             {
@@ -651,6 +807,9 @@ public class OrderService : IOrderService
                 PromotionId = order.PromotionId,
                 PromotionName = order.PromotionNameAtTime,
                 PromotionType = order.PromotionTypeAtTime,
+                AppliedTierLevel = order.PromotionTierLevelAtTime,
+                AppliedMinOrderValue = order.PromotionMinOrderValueAtTime,
+                VoucherCodeAtTime = order.VoucherCodeAtTime,
                 DiscountAmount = order.DiscountAmount,
                 PointsUsed = order.PointsUsed,
                 PointsUsedAmount = pointsUsedAmount,
@@ -714,6 +873,9 @@ public class OrderService : IOrderService
                 }
                 throw new InvalidOperationException("Xác nhận thanh toán thất bại do trạng thái đơn hàng đã thay đổi.");
             }
+
+            await _promotionRepository.TransitionVoucherRedemptionAsync(orderId,
+                VoucherRedemptionStatus.Reserved, VoucherRedemptionStatus.Redeemed, DateTime.UtcNow);
 
             foreach (var item in order.OrderDetails)
             {
@@ -791,6 +953,9 @@ public class OrderService : IOrderService
                 return true;
             }
 
+            await _promotionRepository.TransitionVoucherRedemptionAsync(orderId,
+                VoucherRedemptionStatus.Reserved, VoucherRedemptionStatus.Released, DateTime.UtcNow);
+
             foreach (var item in order.OrderDetails)
             {
                 await _orderRepository.ReleaseReservedQuantityAsync(item.BookId, item.Quantity);
@@ -848,6 +1013,10 @@ public class OrderService : IOrderService
             SubTotal = order.SubTotal,
             DiscountAmount = order.DiscountAmount,
             PromotionName = promotionName,
+            PromotionType = order.PromotionTypeAtTime ?? order.Promotion?.PromotionType,
+            AppliedTierLevel = order.PromotionTierLevelAtTime,
+            AppliedMinOrderValue = order.PromotionMinOrderValueAtTime,
+            VoucherCodeAtTime = order.VoucherCodeAtTime,
             PointsUsed = order.PointsUsed,
             PointsUsedAmount = order.PointsUsedAmountAtTime ?? (order.PointsUsed * 1000m),
             TotalAmount = order.TotalAmount,
@@ -980,7 +1149,38 @@ public class OrderService : IOrderService
         };
     }
 
-    private static (decimal TotalBenefit, Dictionary<int, decimal> BookDiscountsPerUnit) CalculatePromotionBenefit(
+    private sealed record PromotionBenefit(decimal TotalBenefit, Dictionary<int, decimal> BookDiscountsPerUnit,
+        int? TierLevel = null, decimal? MinOrderValue = null);
+
+    private async Task<PromotionVoucherDiscount> ResolveVoucherAsync(string rawCode, int? memberId, decimal subTotal, bool forUpdate = true)
+    {
+        var code = PromotionService.NormalizeVoucherCode(rawCode);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z0-9_-]{4,32}$"))
+            throw new ArgumentException("Mã voucher không hợp lệ.");
+        var voucher = await _promotionRepository.GetVoucherByCodeAsync(code, forUpdate);
+        var promotion = voucher?.Promotion;
+        var now = DateTime.UtcNow;
+        if (voucher == null || promotion == null || !promotion.IsActive || promotion.PromotionType != PromotionType.VoucherDiscount ||
+            promotion.StartDate > now || promotion.EndDate < now)
+            throw new ArgumentException("Voucher không tồn tại, chưa có hiệu lực hoặc đã hết hạn.");
+        if (voucher.MemberOnly && !memberId.HasValue)
+            throw new ArgumentException("Voucher này chỉ dành cho thành viên.");
+        if (subTotal < voucher.MinOrderValue)
+            throw new ArgumentException("Đơn hàng chưa đạt giá trị tối thiểu của voucher.");
+        var total = await _promotionRepository.GetVoucherUsageAsync(promotion.PromotionId);
+        if (voucher.UsageLimit.HasValue && total.Reserved + total.Redeemed >= voucher.UsageLimit.Value)
+            throw new InvalidOperationException("Voucher đã hết lượt sử dụng.");
+        if (voucher.PerMemberLimit.HasValue)
+        {
+            if (!memberId.HasValue) throw new ArgumentException("Voucher yêu cầu thành viên.");
+            var member = await _promotionRepository.GetVoucherUsageAsync(promotion.PromotionId, memberId.Value);
+            if (member.Reserved + member.Redeemed >= voucher.PerMemberLimit.Value)
+                throw new InvalidOperationException("Thành viên đã đạt giới hạn sử dụng voucher.");
+        }
+        return voucher;
+    }
+
+    private static PromotionBenefit CalculatePromotionBenefit(
         Promotion promo,
         decimal subTotal,
         Dictionary<int, Book> books,
@@ -989,23 +1189,29 @@ public class OrderService : IOrderService
         var bookDiscounts = new Dictionary<int, decimal>();
         if (!promo.IsActive)
         {
-            return (0m, bookDiscounts);
+            return new(0m, bookDiscounts);
         }
 
         var now = DateTime.UtcNow;
         if (promo.StartDate > now || promo.EndDate < now)
         {
-            return (0m, bookDiscounts);
+            return new(0m, bookDiscounts);
         }
 
         if (promo.PromotionType == PromotionType.OrderDiscount)
         {
-            if (promo.OrderDiscount != null && subTotal >= promo.OrderDiscount.MinOrderValue)
+            var tier = promo.OrderDiscountTiers
+                .Where(x => subTotal >= x.MinOrderValue)
+                .OrderByDescending(x => x.TierLevel)
+                .FirstOrDefault();
+            if (tier != null)
             {
-                decimal benefit = Math.Min(promo.OrderDiscount.DiscountAmount, subTotal);
-                return (benefit, bookDiscounts);
+                var benefit = Math.Min(tier.DiscountAmount, subTotal);
+                return new(benefit, bookDiscounts, tier.TierLevel, tier.MinOrderValue);
             }
-            return (0m, bookDiscounts);
+            if (promo.OrderDiscount != null && subTotal >= promo.OrderDiscount.MinOrderValue)
+                return new(Math.Min(promo.OrderDiscount.DiscountAmount, subTotal), bookDiscounts, null, promo.OrderDiscount.MinOrderValue);
+            return new(0m, bookDiscounts);
         }
         else if (promo.PromotionType == PromotionType.ProductDiscount)
         {
@@ -1027,9 +1233,9 @@ public class OrderService : IOrderService
                     }
                 }
             }
-            return (totalBenefit, bookDiscounts);
+            return new(totalBenefit, bookDiscounts);
         }
 
-        return (0m, bookDiscounts);
+        return new(0m, bookDiscounts);
     }
 }

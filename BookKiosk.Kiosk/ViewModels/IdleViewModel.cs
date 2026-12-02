@@ -41,7 +41,11 @@ namespace BookKiosk.Kiosk.ViewModels
         public string? Description { get; set; }
         public decimal MinOrderValue { get; set; }
         public decimal DiscountAmount { get; set; }
-        public string DiscountText => $"Giảm {DiscountAmount:N0} đ cho đơn từ {MinOrderValue:N0} đ";
+        public List<AdvertisingOrderDiscountTierDto> Tiers { get; set; } = new();
+        public string DiscountText => Tiers.Count > 1
+            ? string.Join("  •  ", Tiers.OrderBy(t => t.TierLevel)
+                .Select(t => $"Mức {t.TierLevel}: từ {t.MinOrderValue:N0} đ giảm {t.DiscountAmount:N0} đ"))
+            : $"Giảm {DiscountAmount:N0} đ cho đơn từ {MinOrderValue:N0} đ";
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
         public string PeriodText => $"Hiệu lực: {StartDate:dd/MM/yyyy} - {EndDate:dd/MM/yyyy}";
@@ -217,6 +221,7 @@ namespace BookKiosk.Kiosk.ViewModels
                     Description = p.Description,
                     MinOrderValue = p.OrderDiscount?.MinOrderValue ?? 0,
                     DiscountAmount = p.OrderDiscount?.DiscountAmount ?? 0,
+                    Tiers = p.OrderDiscountTiers.OrderBy(t => t.TierLevel).ToList(),
                     StartDate = p.StartDate,
                     EndDate = p.EndDate
                 });

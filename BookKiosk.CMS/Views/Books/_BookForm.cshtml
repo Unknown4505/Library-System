@@ -83,7 +83,7 @@
                             Giá nhập (VNĐ) <span class="text-danger">*</span>
                         </label>
                         <div class="input-group">
-                            <input asp-for="CostPrice" type="number" step="1000" min="0" class="form-control" required />
+                            <input asp-for="CostPrice" class="form-control" data-money-input required />
                             <span class="input-group-text bg-light text-muted">₫</span>
                         </div>
                         <span asp-validation-for="CostPrice" class="text-danger small"></span>
@@ -94,7 +94,7 @@
                             Giá bán niêm yết (VNĐ) <span class="text-danger">*</span>
                         </label>
                         <div class="input-group">
-                            <input asp-for="SellingPrice" type="number" step="1000" min="0" class="form-control" required />
+                            <input asp-for="SellingPrice" class="form-control" data-money-input required />
                             <span class="input-group-text bg-light text-muted">₫</span>
                         </div>
                         <span asp-validation-for="SellingPrice" class="text-danger small"></span>

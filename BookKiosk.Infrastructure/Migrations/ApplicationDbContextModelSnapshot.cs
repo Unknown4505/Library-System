@@ -519,8 +519,15 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.Property<int?>("PromotionId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("PromotionMinOrderValueAtTime")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("PromotionNameAtTime")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("PromotionTierLevelAtTime")
+                        .HasColumnType("int");
 
                     b.Property<int?>("PromotionTypeAtTime")
                         .HasColumnType("int");
@@ -539,6 +546,11 @@ namespace BookKiosk.Infrastructure.Migrations
 
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
+
+                    b.Property<string>("VoucherCodeAtTime")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
 
                     b.HasKey("OrderId");
 
@@ -724,6 +736,34 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.ToTable("PromotionOrderDiscounts");
                 });
 
+            modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionOrderDiscountTier", b =>
+                {
+                    b.Property<int>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TierLevel")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MinOrderValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("PromotionId", "TierLevel");
+
+                    b.ToTable("PromotionOrderDiscountTiers", t =>
+                        {
+                            t.HasCheckConstraint("CK_PromotionOrderDiscountTiers_DiscountAmount", "[DiscountAmount] > 0");
+
+                            t.HasCheckConstraint("CK_PromotionOrderDiscountTiers_MinOrderValue", "[MinOrderValue] >= 0");
+
+                            t.HasCheckConstraint("CK_PromotionOrderDiscountTiers_TierLevel", "[TierLevel] IN (1,2,3)");
+                        });
+                });
+
             modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionProductDiscount", b =>
                 {
                     b.Property<int>("PromotionId")
@@ -740,6 +780,55 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.HasIndex("BookId");
 
                     b.ToTable("PromotionProductDiscounts");
+                });
+
+            modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionVoucherDiscount", b =>
+                {
+                    b.Property<int>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("MemberOnly")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MinOrderValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("PerMemberLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UsageLimit")
+                        .HasColumnType("int");
+
+                    b.HasKey("PromotionId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("PromotionVoucherDiscounts", t =>
+                        {
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_DiscountAmount", "[DiscountAmount] > 0");
+
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_Benefit", "[DiscountAmount] < [MinOrderValue]");
+
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_MemberLimit", "[PerMemberLimit] IS NULL OR [MemberOnly] = 1");
+
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_MinOrderValue", "[MinOrderValue] > 0");
+
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_PerMemberLimit", "[PerMemberLimit] IS NULL OR [PerMemberLimit] >= 1");
+
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_UsageLimit", "[UsageLimit] IS NULL OR [UsageLimit] >= 1");
+                        });
                 });
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.SalaryPayment", b =>
@@ -899,6 +988,52 @@ namespace BookKiosk.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("BookKiosk.Domain.Entities.VoucherRedemption", b =>
+                {
+                    b.Property<int>("VoucherRedemptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VoucherRedemptionId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RedeemedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("VoucherRedemptionId");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("PromotionId", "Status");
+
+                    b.HasIndex("PromotionId", "MemberId", "Status");
+
+                    b.ToTable("VoucherRedemptions", t =>
+                        {
+                            t.HasCheckConstraint("CK_VoucherRedemptions_Status", "[Status] IN (1,2,3)");
+                        });
                 });
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.WorkShift", b =>
@@ -1162,6 +1297,17 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.Navigation("Promotion");
                 });
 
+            modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionOrderDiscountTier", b =>
+                {
+                    b.HasOne("BookKiosk.Domain.Entities.Promotion", "Promotion")
+                        .WithMany("OrderDiscountTiers")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Promotion");
+                });
+
             modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionProductDiscount", b =>
                 {
                     b.HasOne("BookKiosk.Domain.Entities.Book", "Book")
@@ -1177,6 +1323,17 @@ namespace BookKiosk.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Book");
+
+                    b.Navigation("Promotion");
+                });
+
+            modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionVoucherDiscount", b =>
+                {
+                    b.HasOne("BookKiosk.Domain.Entities.Promotion", "Promotion")
+                        .WithOne("VoucherDiscount")
+                        .HasForeignKey("BookKiosk.Domain.Entities.PromotionVoucherDiscount", "PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Promotion");
                 });
@@ -1197,6 +1354,32 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("PaidByUser");
+                });
+
+            modelBuilder.Entity("BookKiosk.Domain.Entities.VoucherRedemption", b =>
+                {
+                    b.HasOne("BookKiosk.Domain.Entities.Member", "Member")
+                        .WithMany("VoucherRedemptions")
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BookKiosk.Domain.Entities.Order", "Order")
+                        .WithOne("VoucherRedemption")
+                        .HasForeignKey("BookKiosk.Domain.Entities.VoucherRedemption", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BookKiosk.Domain.Entities.PromotionVoucherDiscount", "Voucher")
+                        .WithMany("Redemptions")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Member");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Voucher");
                 });
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.WorkShift", b =>
@@ -1246,6 +1429,8 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.Navigation("Orders");
 
                     b.Navigation("PointTransactions");
+
+                    b.Navigation("VoucherRedemptions");
                 });
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.Order", b =>
@@ -1253,13 +1438,24 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.Navigation("OrderDetails");
 
                     b.Navigation("PaymentTransactions");
+
+                    b.Navigation("VoucherRedemption");
                 });
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.Promotion", b =>
                 {
                     b.Navigation("OrderDiscount");
 
+                    b.Navigation("OrderDiscountTiers");
+
                     b.Navigation("ProductDiscounts");
+
+                    b.Navigation("VoucherDiscount");
+                });
+
+            modelBuilder.Entity("BookKiosk.Domain.Entities.PromotionVoucherDiscount", b =>
+                {
+                    b.Navigation("Redemptions");
                 });
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.Supplier", b =>

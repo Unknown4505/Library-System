@@ -122,7 +122,7 @@ public class BookKioskApiClient : IBookKioskApiClient
                         "Máy chưa được cấu hình định danh thanh toán. Vui lòng liên hệ nhân viên hỗ trợ.");
 
                 message.Headers.Add("X-KIOSK-SECRET", secret);
-                message.Content = JsonContent.Create(new { kioskId, request.MemberId, request.PointsToUse, request.Items });
+                message.Content = JsonContent.Create(new { kioskId, request.MemberId, request.PointsToUse, request.VoucherCode, request.Items });
             }
             else
             {
@@ -151,6 +151,9 @@ public class BookKioskApiClient : IBookKioskApiClient
             return ApiResponseDto<CheckoutResponseDto>.Error("ERROR", "Không xác nhận được kết quả tạo đơn. Vui lòng liên hệ nhân viên hỗ trợ.");
         }
     }
+
+    public Task<ApiResponseDto<CheckoutPreviewResponseDto>?> PreviewCheckoutAsync(CheckoutPreviewRequestDto request) =>
+        SendAsync<CheckoutPreviewResponseDto>(() => _httpClient.PostAsJsonAsync("api/orders/kiosk/checkout-preview", request));
 
     public async Task<ApiResponseDto<object>?> CancelOrderAsync(int orderId)
     {

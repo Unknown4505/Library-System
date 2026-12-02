@@ -90,6 +90,9 @@ namespace BookKiosk.CMS.Models.Api.Orders
 
         [JsonConverter(typeof(FlexibleNullableEnumConverter<BookKiosk.Domain.Enums.PromotionType>))]
         public BookKiosk.Domain.Enums.PromotionType? PromotionType { get; set; }
+        public int? AppliedTierLevel { get; set; }
+        public decimal? AppliedMinOrderValue { get; set; }
+        public string? VoucherCodeAtTime { get; set; }
 
         public int PointsUsed { get; set; }
         public decimal PointsUsedAmount { get; set; }

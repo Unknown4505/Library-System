@@ -33,7 +33,10 @@ public class ApplicationDbContext : DbContext
     // Promotions
     public DbSet<Promotion> Promotions { get; set; } = null!;
     public DbSet<PromotionOrderDiscount> PromotionOrderDiscounts { get; set; } = null!;
+    public DbSet<PromotionOrderDiscountTier> PromotionOrderDiscountTiers { get; set; } = null!;
     public DbSet<PromotionProductDiscount> PromotionProductDiscounts { get; set; } = null!;
+    public DbSet<PromotionVoucherDiscount> PromotionVoucherDiscounts { get; set; } = null!;
+    public DbSet<VoucherRedemption> VoucherRedemptions { get; set; } = null!;
     
     // Kiosks
     public DbSet<Kiosk> Kiosks { get; set; } = null!;
