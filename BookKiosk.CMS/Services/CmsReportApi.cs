@@ -53,6 +53,15 @@ namespace BookKiosk.CMS.Services
             return ApiResult<IEnumerable<TopSellingBookDto>>.Fail(result.Message ?? "Không thể tải danh sách top sách bán chạy.", result.StatusCode);
         }
 
+        public Task<ApiResult<AnalyticsReportResponseDto>> GetAnalyticsAsync(string section, string queryString)
+        {
+            var safeSection = section?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (safeSection is not ("overview" or "sales" or "products" or "inventory" or "members" or "promotions" or "hr"))
+                return Task.FromResult(ApiResult<AnalyticsReportResponseDto>.Fail("Nhóm báo cáo không hợp lệ.", 400));
+            var suffix = string.IsNullOrWhiteSpace(queryString) ? string.Empty : $"?{queryString.TrimStart('?')}";
+            return ExecuteGetAsync<AnalyticsReportResponseDto>($"/api/reports/{safeSection}{suffix}");
+        }
+
         private async Task<ApiResult<T>> ExecuteGetAsync<T>(string endpoint)
         {
             try

@@ -20,5 +20,8 @@ public class PaginatedResultDto<T>
 
     /// <summary>Còn trang tiếp theo không (dùng cho nút "Load More")</summary>
     public bool HasNextPage => Page > 0 && Page < TotalPages;
+
+    /// <summary>Còn trang trước không.</summary>
+    public bool HasPreviousPage => Page > 1 && TotalPages > 0;
 }
 

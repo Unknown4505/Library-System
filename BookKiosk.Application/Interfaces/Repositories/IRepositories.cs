@@ -1,5 +1,6 @@
 using BookKiosk.Domain.Entities;
 using BookKiosk.Domain.Enums;
+using BookKiosk.Application.DTOs.Reports;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -63,6 +64,7 @@ public interface IReportRepository
 {
     Task<object> GetRevenueByMonthAsync(int year);
     Task<object> GetTopSellingBooksAsync(int top);
+    Task<AnalyticsReportDto> GetAnalyticsAsync(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null);
 }
 
 public interface IInventoryRepository

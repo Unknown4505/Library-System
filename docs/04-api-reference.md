@@ -410,7 +410,7 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 - Theo **BOOKS-RBAC-01 — ADMIN-ONLY**, tất cả Books write endpoint phải yêu cầu JWT role `Admin`; `Staff`/`Manager` chỉ đọc sách active và anonymous write luôn bị chặn. Nhập kho/kiểm kê dùng API nghiệp vụ riêng, không cấp Books PUT cho Staff. Quyết định này giữ implementation PR #90 nhưng authorization chỉ được nghiệm thu sau HTTP `401/403/2xx` evidence theo [#93](https://github.com/Unknown4505/Library-System/issues/93).
 - Categories: `POST /api/categories`, `PUT /api/categories/{id}`, `DELETE /api/categories/{id}` dùng `CreateCategoryDto`/`UpdateCategoryDto` (`name` bắt buộc, tối đa 255 ký tự).
 - Areas: `POST /api/areas`, `PUT /api/areas/{id}`, `DELETE /api/areas/{id}` dùng `CreateAreaDto`/`UpdateAreaDto` (`name` bắt buộc, tối đa 255). Backend vẫn nhận `mapCoordinates` tối đa 500 ký tự cho client legacy; khi property không được gửi, PUT chỉ sửa tên và bảo toàn tọa độ cũ. CMS không còn gửi property này.
-- Xóa/vô hiệu hóa phải tôn trọng FK: Category đang được Book tham chiếu không được hard-delete; Area bị xóa áp dụng quan hệ `SET NULL` theo schema. Ưu tiên deactivate nếu entity có `IsActive`.
+- **Historical behavior, superseded for implementation scope:** Category đang được Book tham chiếu không được hard-delete; Area DELETE hiện có thể kích hoạt FK `SET NULL`; Supplier có thể hard-delete khi chưa có phiếu nhập. Theo `CMS-SOFT-DELETE-01`, bốn resource Books/Categories/Areas/Suppliers phải dùng soft delete/status guard thống nhất và không được kích hoạt hard-delete/`SET NULL` từ application path.
 - **Baseline audit `main@9bfe52d`:** list `GetPagedAsync()` lọc `IsActive`; `BookService.GetBookByBarcodeAsync()` cũng chặn `null`/inactive dù repository barcode không lọc; chỉ public GET detail theo ID chưa chặn. Vì vậy barcode là regression cần bảo toàn, không phải bug chưa sửa. Theo dõi detail ID tại [#94](https://github.com/Unknown4505/Library-System/issues/94).
 - **Current implementation after PR #90:** Books write endpoints có Admin authorization; upload giới hạn JPG/PNG/WEBP tối đa 5 MB và dùng tên UUID; detail ID có inactive guard; `test-error` được bọc `#if DEBUG`. Upload vẫn phải xác minh magic bytes/chữ ký nội dung thay vì chỉ tin extension và client `ContentType` trước khi #93 PASS. Theo #95, phải xóa hẳn route `test-error` khỏi application source và chuyển exception-middleware check sang automated test; `#if DEBUG` không bảo vệ khi deploy nhầm Debug build. [#93](https://github.com/Unknown4505/Library-System/issues/93), [#94](https://github.com/Unknown4505/Library-System/issues/94), [#95](https://github.com/Unknown4505/Library-System/issues/95) vẫn OPEN và chưa có HTTP/Release QA evidence. Task 9.1 chưa được đánh dấu acceptance PASS.
 
@@ -430,7 +430,29 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 - Response Create/Update và các GET map từ entity đã persist, không phản chiếu tạm giá trị request. Supplier cũ có `contactName = null` vẫn hợp lệ.
 - Trạng thái: source + migration **IMPLEMENTED**; targeted regression ngoài repository tại `D:\BookKiosk_Tests\BookKiosk.Tests\Backend\Validation\SupplierAreaRegressionTests.cs` **4/4 PASS**. Full CMS/SQL E2E không được suy ra từ targeted evidence này.
 
+#### 3.6.3 CMS Soft Delete / Restore — FOUNDATION IMPLEMENTED / BE & FE PENDING / QA PENDING
+
+- Canonical contract: [CMS-SOFT-DELETE-01](15-cms-soft-delete-contract.md). Backend [#123](https://github.com/Unknown4505/Library-System/issues/123) (`@thien33`), Frontend [#124](https://github.com/Unknown4505/Library-System/issues/124) (`@lehuukhang`); pagination dependencies [#121](https://github.com/Unknown4505/Library-System/issues/121) / [#122](https://github.com/Unknown4505/Library-System/issues/122).
+- **Foundation đã có:** `Category`/`Area` và DTO đọc tương ứng có `IsActive`; EF configuration dùng `NOT NULL DEFAULT true`; migration `20261201111207_AddCatalogSoftDeleteStatus`; shared status/filter DTO chuẩn hóa pagination mặc định 10 mục/trang. Đây không phải bằng chứng các management endpoint/status guard đã triển khai.
+- **Planned Admin management lists:** `GET /api/{resource}/management` với `resource` là `books`, `categories`, `areas`, `suppliers`; query `isActive` nullable (bỏ qua = tất cả), `page`, `pageSize=10` cho CMS và filter/search hiện hữu. Response là `ApiResponseDto<PaginatedResultDto<T>>` với `items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasNextPage`, `hasPreviousPage`.
+- **Planned status mutation:** `PATCH /api/{resource}/{id}/status`, body `{ "isActive": false|true }`, Admin-only và idempotent. Legacy DELETE của bốn resource phải delegate cùng nghiệp vụ deactivate, không hard-delete.
+- `400` input invalid; `401` unauthenticated; `403` unauthorized; `404` not found; `409` business conflict. Create/PUT/status/legacy DELETE đều phải dùng cùng guard; không được bypass bằng `isActive` hoặc đổi FK.
+- Public/Kiosk/POS và dropdown nghiệp vụ vẫn active-only; management/history có quyền mới được đọc inactive. Legacy API giữ response shape hiện hữu.
+- Backend phải bảo vệ race giữa disable/restore với checkout, reservation, tạo phiếu nhập và gán FK. Không đánh dấu endpoint/business workflow IMPLEMENTED hoặc QA PASS trước exact-HEAD HTTP/SQL evidence.
+
 ### 3.7 Reports (contract typed response)
+
+> **CMS-REPORTING-01 extension:** contract analytics tháng/quý/năm tại [16-cms-reporting-contract.md](16-cms-reporting-contract.md). Tất cả route dưới đây Admin-only, dùng UTC+7 và trả `ApiResponseDto<AnalyticsReportDto>`; hai route legacy bên dưới vẫn giữ tương thích.
+
+- `GET /api/reports/overview`
+- `GET /api/reports/sales`
+- `GET /api/reports/products` và `GET /api/reports/products/{bookId}`
+- `GET /api/reports/inventory`
+- `GET /api/reports/members`
+- `GET /api/reports/promotions`
+- `GET /api/reports/hr`
+
+Query period/filter, typed response, metric keys và giới hạn lịch sử được chốt tại Docs 16. Tổ hợp query invalid trả 400; detail cố định 10 items/trang.
 
 - `GET /api/reports/revenue?year={year}` → `ApiResponseDto<RevenueReportDto>` gồm `year` và `data[] { month, revenue, totalOrders }`.
 - `GET /api/reports/top-books?top={n}` → `ApiResponseDto<List<TopSellingBookDto>>` gồm `bookId`, `title`, `imageUrl`, `totalSold`, `totalRevenue`.

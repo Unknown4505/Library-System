@@ -102,6 +102,13 @@ Tài liệu này đặc tả các yêu cầu phần mềm theo cấu trúc phân
 * **2.1.4. Quản lý Khu vực/Kệ sách**
   * **Input:** Tên khu vực/kệ sách, tối đa 255 ký tự.
   * **Output:** CRUD theo tên và giữ quan hệ Books → Areas. CMS không nhập/hiển thị `MapCoordinates`; cột legacy trong database chưa bị drop.
+* **2.1.5. Vô hiệu hóa và khôi phục dữ liệu danh mục — CMS-SOFT-DELETE-01**
+  * **Trạng thái:** **APPROVED FOR IMPLEMENTATION / NOT IMPLEMENTED / QA PENDING**. Theo dõi tại Backend [#123](https://github.com/Unknown4505/Library-System/issues/123) và Frontend [#124](https://github.com/Unknown4505/Library-System/issues/124).
+  * **Input:** Admin chọn Books, Categories, Areas hoặc Suppliers; lọc `Tất cả / Hoạt động / Ngừng hoạt động`; xác nhận vô hiệu hóa/khôi phục. Danh sách cố định 10 items/trang theo [#121](https://github.com/Unknown4505/Library-System/issues/121)/[#122](https://github.com/Unknown4505/Library-System/issues/122).
+  * **Output:** Chỉ cập nhật `IsActive`, không xóa record/PK/FK/lịch sử và không tái sử dụng unique key. Kiosk/POS/public và dropdown nghiệp vụ chỉ thấy active; màn quản trị có quyền xem inactive.
+  * **Business guard:** Category còn Book active, Area còn bất kỳ Book, Book còn Pending Order/`ReservedQuantity > 0`, Book restore với Category/Area inactive đều bị từ chối `409`; Supplier inactive không được dùng cho phiếu nhập mới. Không tự hủy Order hoặc tự xóa `AreaId`.
+  * **Compatibility:** DELETE legacy của bốn resource phải cùng deactivate service; Create/PUT/status không được bypass guard. FE reload từ API sau mutation và không giả lập success khi lỗi.
+  * **Canonical contract:** [docs/15-cms-soft-delete-contract.md](15-cms-soft-delete-contract.md).
 
 ### 2.2. Bán hàng tại quầy (POS)
 * **2.2.1. Tạo đơn hàng POS**
@@ -131,6 +138,8 @@ Tài liệu này đặc tả các yêu cầu phần mềm theo cấu trúc phân
   * **Output:** Validate trước, thay thế detail trong một transaction; lỗi rollback, không để bản ghi cũ dư lại và không tính lại đơn đã chốt.
 
 ### 2.5. Báo cáo & Thống kê
+
+**FR-REPORT-ANALYTICS-01:** Admin chọn tháng/quý/năm, năm, kiểu nhóm và dimension hợp lệ để xem Dashboard/Reports cho bán hàng, sản phẩm, kho, thành viên, khuyến mãi và nhân sự. KPI/chart/Top 5/detail/CSV phải dùng cùng period/filter, UTC+7 `[fromUtc,toUtcExclusive)`, Paid-only theo CompletedAt và không giả lập số khi API invalid. Product analytics phải tra cứu được mọi BookId kể cả inactive. Chi tiết và giới hạn dữ liệu xem [Docs 16](16-cms-reporting-contract.md).
 * **2.5.1. Xem Dashboard Doanh thu**
   * **Input:** Khoảng thời gian (Ngày/Tuần/Tháng).
   * **Output:** Biểu đồ/bảng số liệu doanh thu tổng, có phân nhóm Kiosk vs Bán tại quầy.

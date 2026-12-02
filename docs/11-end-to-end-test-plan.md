@@ -43,6 +43,20 @@ Tài liệu này là kế hoạch thực thi Task 12.1. Việc có test plan kh�
 | E2E-11 | Receipt/PDF mock | Order Paid có nhiều dòng | Gọi receipt → mở mock printer/PDF | Không thay đổi DB; dữ liệu đọc từ Order/OrderDetails | OrderCode, line, giá snapshot, giảm giá, điểm, total đúng; không lộ CostPrice/PII | Xóa file PDF test và dữ liệu DB | BLOCKED BE/FE/ENV |
 | E2E-12 | Heartbeat | KioskId tồn tại, worker bật | Chờ ít nhất hai chu kỳ; sau đó gửi Error hợp lệ | LastPingAt UTC tăng; incident được tạo đúng contract | 200 wrapper; CMS/status phản ánh thiết bị khi endpoint tổng hợp có sẵn | Resolve/xóa incident test | BLOCKED FE/ENV |
 | E2E-13 | CMS Reports | Có các order Paid/Cancelled nhiều tháng bằng dữ liệu test | Đăng nhập Admin → gọi revenue/top-books | Chỉ Paid được aggregate; không mutate DB | Wrapper typed DTO khớp tổng SQL; non-Admin bị từ chối | Xóa dataset report | BLOCKED AUTH/FE/ENV |
+
+### CMS-REPORTING-01 targeted QA (2026-12-01)
+
+| Gate | Kết quả |
+|---|---|
+| API/CMS Release build | PASS; chỉ còn NuGet advisory warnings có trước |
+| JavaScript syntax | PASS (`node --check analytics.js`) |
+| Disposable SQL targeted | PASS 9/9; DB `BookKiosk_QA_*` đã cleanup |
+| Legacy reporting regression | PASS 54/54 (`RevenueIntegrityTests`, `ReportApiTests`, `DashboardControllerTests`) |
+| Period/invalid/UTC+7/Paid-only/empty | PASS trong targeted scope |
+| POS-Kiosk, additive year, product detail | PASS trong targeted scope |
+| Browser smoke + screenshot | SKIP theo yêu cầu Leader; manual/full E2E pending |
+
+Không diễn giải targeted PASS thành full module E2E PASS. Test matrix đầy đủ và data limitations nằm tại [Docs 16](16-cms-reporting-contract.md).
 | E2E-14 | Security regression | Build Development và Release; key/token đúng/sai | Thử thiếu/sai API key, JWT role sai, F3 ở hai môi trường, maintenance dialog | Không thay đổi DB cho request bị chặn | 401 thiếu key, 403 key sai; F3 Release 404; không có password Production mặc định | Xóa secret test khỏi session, không commit | BLOCKED BE/FE/ENV |
 
 ### Kết quả thực thi gần nhất (2026-10-11)
@@ -300,3 +314,24 @@ Acceptance bắt buộc:
 | PD-E2E-15 | QR amount | QR amount bằng persisted `TotalAmount`, là số nguyên VNĐ và > 0 | PASS — BACKEND TARGETED QA |
 
 Backend targeted QA đã kiểm tra JSON/enum/collection/legacy/item breakdown trên SQL QA disposable và PASS ở PR #52. FE ProductDiscount implementation tại PR #58 HEAD `054d5f1` đã vượt final targeted retest 9/9: nested POS DTO, selection/server-authoritative totals, payable `<= 0`, positive checkout breakdown và BAD_REQUEST. PR #58 vẫn chờ merge; browser/WPF UI và cross-layer E2E #48 chưa chạy, nên không gọi full feature E2E PASS.
+
+## 10. CMS-SOFT-DELETE-01 — acceptance plan
+
+Canonical contract: [docs/15](15-cms-soft-delete-contract.md). Backend [#123](https://github.com/Unknown4505/Library-System/issues/123), Frontend [#124](https://github.com/Unknown4505/Library-System/issues/124), pagination dependencies [#121](https://github.com/Unknown4505/Library-System/issues/121)/[#122](https://github.com/Unknown4505/Library-System/issues/122). Tất cả ca dưới đây là **PENDING — NOT RUN**; docs approval không phải test evidence.
+
+| ID | Kịch bản | Expected HTTP/API | Expected SQL/UI | Trạng thái |
+|---|---|---|---|---|
+| SD-01 | Admin deactivate/restore Book, lặp request cùng trạng thái | 2xx idempotent; management list phản ánh đúng | Cùng `BookId`, không mất row/FK/stock | PENDING |
+| SD-02 | Disable Book còn stock nhưng không reserve/Pending | Success | Không bán mới; vẫn quản lý tồn kho | PENDING |
+| SD-03 | Disable Book có `ReservedQuantity > 0` hoặc Pending Order | `409`, không tự cancel | Book/Order/reserve giữ nguyên | PENDING |
+| SD-04 | Restore Book khi Category hoặc Area inactive | `409` với message rõ | Không đổi Book; restore khi dependency active mới thành công | PENDING |
+| SD-05 | Disable/restore Category | `409` khi còn Book active; idempotent | Row/FK/history giữ nguyên | PENDING |
+| SD-06 | Disable/restore Area | `409` khi còn bất kỳ Book; idempotent | Không xóa Area, không `SET NULL` Book | PENDING |
+| SD-07 | Disable/restore Supplier có/không có receipt | Success; inactive bị chặn ở receipt mới | Supplier/receipt lịch sử giữ nguyên | PENDING |
+| SD-08 | Legacy DELETE và Create/PUT bypass attempt | Cùng deactivate/guard; không bypass `isActive`/FK | Không physical delete hoặc invalid FK state | PENDING |
+| SD-09 | RBAC | Anonymous `401`; non-Admin `403`; Admin theo contract | Request bị chặn không mutate DB | PENDING |
+| SD-10 | Race disable/restore với checkout, receipt, FK assignment | Một final state hợp lệ; conflict an toàn | Không bán/nhập/gán vào entity inactive, không âm reserve | PENDING |
+| SD-11 | Filter all/active/inactive với >10 records | Metadata đủ, `pageSize=10`, không trùng/mất | UI giữ filter, xử lý trang rỗng sau mutation | PENDING |
+| SD-12 | Legacy/public/Kiosk/POS/history regression | Public operational list active-only; legacy shape tương thích | Historical names/FKs còn đọc được theo quyền | PENDING |
+
+SQL acceptance phải xác minh PK/FK, unique key và lịch sử không bị xóa. Browser acceptance phải xác minh modal dùng chung, conflict message, reload authoritative data và không có hard-delete button. Chạy trên database disposable; không apply migration lên production/shared DB khi chưa có Leader approval.

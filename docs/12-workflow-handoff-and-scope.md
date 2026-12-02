@@ -87,6 +87,8 @@ Không thay precision 11 cột cũ, không seed lương, không sửa migration 
 | Hồ sơ nhân viên | R/W | Theo policy | Self only | PLANNED |
 | Sổ lương | Create/Pay/Read all | Own Paid only; không pay | Own Paid only | BE+FE INTEGRATED / NOT MERGED; full E2E pending |
 | Reports | Yes | No | No | Contract hiện tại Admin-only |
+
+**CMS-REPORTING-01 handoff:** Leader đã triển khai cả BE/FE analytics; không chuyển ownership sang Thiện/Khang trong scope này. Contract dùng chung nằm tại [Docs 16](16-cms-reporting-contract.md). Build + targeted SQL PASS, browser/manual/full E2E còn pending; không đóng các gate lịch sử chỉ từ targeted evidence.
 | Kiosk receipt | API key thiết bị | API key thiết bị | API key thiết bị | #28/#29 MERGED / TARGETED QA VERIFIED; UI/E2E NOT RUN |
 
 ## 4. Traceability nghiệp vụ và sơ đồ
@@ -138,6 +140,7 @@ Issues [#60](https://github.com/Unknown4505/Library-System/issues/60), [#61](htt
 | Employee/Shift | BE `@Unknown4505`; FE `@lehuukhang`; remediation Leader | Auth/schema có sẵn | Admin Employee CRUD/status; ca, phân công, giờ, finalize; POS active shifts/policy | CMS Employee/Shift/POS đã có; inactive history read-only | Targeted + SQL PASS; browser/full E2E pending | **INTEGRATED / NOT MERGED** |
 | Salary ledger | BE `@Unknown4505`; FE `@lehuukhang`; remediation Leader | Employee/Shift | Server snapshot/calculation; confirmation revision; CAS Paid; own-Paid | CMS Salary gửi revision, 409 bắt reload/review | Targeted + SQL concurrency PASS; full E2E pending | **INTEGRATED / NOT MERGED** |
 | NCC/Supplier CMS | Leader fix persistence; BE `@thien33`; FE `@lehuukhang` cho follow-up ngoài fix này | Supplier/Import contract hiện có; authorization CMS | `Suppliers.ContactName` nullable `nvarchar(100)`, migration additive; DTO/validation và delete policy | Supplier CRUD/list + CMS integration | ContactName persist/get/update/null/length targeted PASS; không xóa làm mất lịch sử nhập; full CMS↔API↔SQL E2E riêng | **SUPPLIER-CONTACT-01 IMPLEMENTED; TARGETED 4/4 PASS; FULL E2E PENDING** |
+| CMS Soft Delete / Restore | BE `@thien33` [#123](https://github.com/Unknown4505/Library-System/issues/123); FE `@lehuukhang` [#124](https://github.com/Unknown4505/Library-System/issues/124); Leader migration/QA gate | Pagination BE [#121](https://github.com/Unknown4505/Library-System/issues/121), FE [#122](https://github.com/Unknown4505/Library-System/issues/122) | Foundation entity/config/migration/shared DTO đã có; Management lists + status PATCH/shared guards/legacy compatibility còn pending | Filter/status/modal/pagination, authoritative reload, conflict display | Foundation migration QA PASS; HTTP/SQL concurrency/RBAC/regression + browser acceptance trên exact HEAD còn pending | **FOUNDATION IMPLEMENTED / BE & FE PENDING / QA PENDING** |
 
 **Leader decisions implemented in this change:**
 
@@ -146,6 +149,8 @@ Issues [#60](https://github.com/Unknown4505/Library-System/issues/60), [#61](htt
 - Hai thay đổi này là implementation của Leader, không tự tạo Issue mới và không mở rộng ownership của #60/#61/#66. Full runtime E2E vẫn là gate riêng.
 
 #60/#61/#66 phải giữ đúng boundary và handoff evidence trong từng issue. `USER-MGMT-BE02-01` chỉ phê duyệt User mutation subset được ghi dưới đây; không mở rộng sang hard-delete, đổi username, schema mới hoặc tự xác nhận hoàn thành. #65 chỉ được giữ như dấu vết quyết định **OUT OF SCOPE / CLOSED — NOT PLANNED**, không phải task chờ triển khai. Các handoff còn lại cần issue/task riêng sau khi Leader duyệt, kèm file ownership và test evidence; không gộp vào #28/#29.
+
+**CMS-SOFT-DELETE-01 boundary:** [docs/15](15-cms-soft-delete-contract.md) là contract chính thức. Leader foundation đã cung cấp entity/configuration, additive migration và shared DTO/filter; không bao gồm business logic/API/CMS. #123 sở hữu Backend service/repository/API/targeted tests; #124 sở hữu CMS client/controller/view/JS/browser acceptance. #121/#122 sở hữu module pagination dùng chung; team phải chốt owner cho management-list endpoint để không triển khai hai lần. Không sửa lifecycle Promotions/Users/Employees/Shift Assignments và không mở scope sang Member lock, WorkShift cancel hay xóa Order/ImportReceipt/SalaryPayment.
 
 ### 7.1 Salary enforcement contract cho member — APPROVED DESIGN
 
@@ -228,6 +233,7 @@ Issues [#60](https://github.com/Unknown4505/Library-System/issues/60), [#61](htt
 - Migration HR đã scaffold an toàn qua design-time factory và static-review chỉ có additive HR operations. Apply/rollback/runtime SQL vẫn `BLOCKED — ENV` vì chưa có connection QA disposable được xác minh; không chạy API hay `database update` trên DB hiện hữu.
 - Revenue Backend đã có `GET /api/reports/revenue` và `GET /api/reports/top-books`; `REVENUE-MONTHLY-01`, `REVENUE-NEGATIVE-01`, `POLICY-REV-01` đã APPROVED và PR #86 đã merge. CMS Reports/Kiosk real E2E vẫn là gate riêng.
 - #65 đã **CLOSED — NOT PLANNED**; không yêu cầu heartbeat monitoring policy, GET APIs hoặc Monitoring E2E mới. #66 BE-02 policy đã được Leader duyệt tại `USER-MGMT-BE02-01`; mọi endpoint/schema ngoài approved subset vẫn **NEEDS LEADER DECISION**.
+- CMS-SOFT-DELETE-01 đã hoàn thành Leader foundation (entity/configuration, migration Category/Area, shared DTO/filter và migration QA), nhưng [#123](https://github.com/Unknown4505/Library-System/issues/123)/[#124](https://github.com/Unknown4505/Library-System/issues/124) vẫn **OPEN / IMPLEMENTATION PENDING / FEATURE QA PENDING**. #121/#122 phải thống nhất pagination/management-list ownership. Không merge feature nếu thiếu HTTP/SQL concurrency + RBAC + regression và browser evidence trên exact HEAD.
 - **Historical PR #68 scope gate / current accepted source:** PR #68 và PR #82 đã CLOSED WITHOUT MERGE. #60 BE-01 accepted source là PR #83 đã merge; #60 BE-02 accepted source là PR #84 đã merge theo `BOOK-BARCODE-BE02-01`. Issue #60 vẫn OPEN; không suy ra Issue `CLOSED` hoặc `FULL E2E PASS` từ targeted QA/merge result.
 - Merge readiness chỉ đạt khi build PASS, diagram XML PASS, PNG được Leader visual-review/xuất lại, migration review + SQL QA PASS và các test Receipt/E2E theo dependency hoàn thành. Docs/model riêng không đủ để claim feature complete.
 
