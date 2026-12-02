@@ -55,7 +55,7 @@
                     </div>
                     <div class="text-end">
                         <small class="text-uppercase opacity-75 d-block">Quy đổi</small>
-                        <span class="fs-5 fw-bold text-success-light">@Model.Member.PointMoneyValue.ToString("N0") ₫</span>
+                        <span class="fs-5 fw-bold text-success-light">@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫</span>
                     </div>
                 </div>
             </div>
@@ -71,7 +71,7 @@
                             <h3 class="fw-bold mb-0 text-dark mt-2">@Model.Member.Points.ToString("N0")</h3>
                         </div>
                         <div class="small text-success fw-semibold mt-2">
-                            <i class="fas fa-coins me-1"></i> ~@Model.Member.PointMoneyValue.ToString("N0") ₫
+                            <i class="fas fa-coins me-1"></i> ~@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫
                         </div>
                     </div>
                 </div>

@@ -3,6 +3,7 @@
 @using BookKiosk.CMS.Models.Api.Orders
 
 @{
+    ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Hóa đơn & Đối soát";
     var filter = Model.Filter;
     var activeTab = Model.ActiveTab;
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="~/css/print-receipt.css" asp-append-version="true" />
 }
 
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 cms-list-page">
     <!-- Header Page -->
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
@@ -145,9 +146,9 @@
     </div>
 
     <!-- 3. BẢNG DANH SÁCH HÓA ĐƠN ĐƠN HÀNG -->
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-body p-0">
-            <div class="table-responsive">
+    <div class="card cms-list-panel shadow-sm border-0 mb-4">
+        <div class="card-body cms-list-body p-0">
+            <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
                 <table class="table table-hover orders-table mb-0 align-middle">
                     <thead>
                         <tr>

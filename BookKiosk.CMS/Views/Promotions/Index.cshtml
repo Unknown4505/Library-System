@@ -1,9 +1,10 @@
 @model BookKiosk.CMS.ViewModels.Promotions.PromotionListViewModel
 @{
+    ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Khuyến mãi";
 }
 
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 cms-list-page">
     <!-- Header Page -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
@@ -142,7 +143,7 @@
     </div>
 
     <!-- Data Table -->
-    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+    <div class="card cms-list-panel border-0 shadow-sm rounded-3 overflow-hidden">
         @if (Model.Promotions == null || !Model.Promotions.Any())
         {
             <div class="p-4">
@@ -151,7 +152,7 @@
         }
         else
         {
-            <div class="table-responsive">
+            <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light text-secondary text-uppercase small">
                         <tr>
@@ -210,7 +211,7 @@
                                     else
                                     {
                                         <span class="fw-bold text-success fs-6">
-                                            -@promo.DiscountAmount.ToString("N0") ₫
+                                            -@MoneyHelper.Number(promo.DiscountAmount) ₫
                                         </span>
                                     }
                                 </td>
@@ -235,7 +236,7 @@
                                     {
                                         <div class="small">
                                             <span class="text-muted">Đơn tối thiểu:</span>
-                                            <strong class="text-dark d-block">@((promo.MinOrderValue ?? 0).ToString("N0")) ₫</strong>
+                                            <strong class="text-dark d-block">@(MoneyHelper.Number((promo.MinOrderValue ?? 0))) ₫</strong>
                                         </div>
                                     }
                                 </td>

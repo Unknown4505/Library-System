@@ -39,7 +39,7 @@ namespace BookKiosk.CMS.Services
             return await ExecuteRequestAsync<PosBookDto>(HttpMethod.Get, endpoint);
         }
 
-        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 12)
+        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 10)
         {
             var queryParams = new List<string>
             {

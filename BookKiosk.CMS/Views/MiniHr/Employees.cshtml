@@ -1,4 +1,5 @@
 @{
+    ViewData["CmsListPage"] = true;
     var live = ViewData["MiniHrLive"] is true;
     ViewData["Title"] = "Quản lý nhân viên";
 }
@@ -7,7 +8,7 @@
     <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
 }
 
-<div class="mini-hr-page" data-mini-hr-page="employees">
+<div class="mini-hr-page cms-list-page" data-mini-hr-page="employees">
 <header class="mini-hr-page-header">
     <div><h1>Quản lý nhân viên</h1><p>Quản lý hồ sơ, loại làm việc và tài khoản liên kết.</p></div>
     @if (live) { <button id="mini-hr-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm nhân viên</button> }
@@ -15,8 +16,8 @@
 
 <partial name="_ApiPending" model='"Danh sách và thao tác quản lý hồ sơ sẽ mở khi API nhân viên sẵn sàng."' />
 
-<section class="card mini-hr-card" aria-labelledby="employees-list">
-    <div class="card-body">
+<section class="card cms-list-panel mini-hr-card" aria-labelledby="employees-list">
+    <div class="card-body cms-list-body">
         <div class="mini-hr-section-heading"><div><h2 id="employees-list">Danh sách nhân viên</h2><p>Tìm kiếm và quản lý trạng thái hồ sơ nhân viên.</p></div></div>
         <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-md-6">
@@ -39,11 +40,12 @@
         @if (live)
         {
             <button id="mini-hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
-            <div id="mini-hr-paging"></div>
+
         }
         @if (live)
         {
-            <div id="mini-hr-list" class="mt-3"></div>
+            <div id="mini-hr-list" class="mt-3 cms-table-region"></div>
+            <div id="mini-hr-paging"></div>
         }
     </div>
 </section>
@@ -89,11 +91,11 @@
             </div>
             <div class="col-12 col-md-6">
                 <label class="form-label" for="employee-base-rate">Lương cơ bản (toàn thời gian)</label>
-                <input id="employee-base-rate" class="form-control" inputmode="numeric" />
+                <input id="employee-base-rate" class="form-control" inputmode="numeric" data-currency="vnd" data-currency-scale="0" min="0" max="999999999999999999" />
             </div>
             <div class="col-12 col-md-6">
                 <label class="form-label" for="employee-hourly-rate">Đơn giá giờ (bán thời gian)</label>
-                <input id="employee-hourly-rate" class="form-control" inputmode="numeric" />
+                <input id="employee-hourly-rate" class="form-control" inputmode="numeric" data-currency="vnd" data-currency-scale="0" min="0" max="999999999999999999" />
             </div>
             <div class="col-12 d-flex flex-wrap gap-2">
                 <button id="employee-save" class="btn btn-primary" type="button">Lưu hồ sơ</button>

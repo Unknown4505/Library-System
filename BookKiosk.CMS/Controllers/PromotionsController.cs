@@ -412,7 +412,9 @@ namespace BookKiosk.CMS.Controllers
                         totalCount = result.Data.TotalCount,
                         page = result.Data.Page,
                         pageSize = result.Data.PageSize,
-                        totalPages = result.Data.TotalPages
+                        totalPages = result.Data.TotalPages,
+                        hasNextPage = result.Data.HasNextPage,
+                        hasPreviousPage = result.Data.HasPreviousPage
                     });
                 }
                 return Json(new { success = false, message = result.Message ?? "Không tìm thấy ấn phẩm sách." });

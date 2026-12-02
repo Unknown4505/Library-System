@@ -1,4 +1,4 @@
-@model BookKiosk.CMS.ViewModels.Promotions.PromotionFormViewModel
+﻿@model BookKiosk.CMS.ViewModels.Promotions.PromotionFormViewModel
 @{
     ViewData["Title"] = "Tạo mới Khuyến mãi";
 }
@@ -109,7 +109,7 @@
                                     <i class="fas fa-coins text-warning me-1"></i> Giá trị đơn hàng tối thiểu (VNĐ) <span class="text-danger">*</span>
                                 </label>
                                 <div class="input-group">
-                                    <input asp-for="OrderMinOrderValue" type="number" step="1000" min="0"
+                                    <input asp-for="OrderMinOrderValue" type="text" inputmode="decimal" data-currency="vnd" data-currency-scale="2" max="9999999999999999.99" step="1000" min="0"
                                            class="form-control" id="minOrderInput" placeholder="0" />
                                     <span class="input-group-text">₫</span>
                                 </div>
@@ -123,7 +123,7 @@
                                 </label>
                                 <div class="input-group input-group-lg mb-2">
                                     <span class="input-group-text bg-success text-white fw-bold">-</span>
-                                    <input asp-for="OrderDiscountAmount" type="number" step="1000" min="1000"
+                                    <input asp-for="OrderDiscountAmount" type="text" inputmode="decimal" data-currency="vnd" data-currency-scale="2" max="9999999999999999.99" step="1000" min="1000"
                                            class="form-control fw-bold text-success fs-4" id="orderDiscountAmountInput" placeholder="10000" />
                                     <span class="input-group-text fw-bold">VNĐ</span>
                                 </div>
@@ -183,7 +183,7 @@
                                                         <input type="hidden" name="ProductDiscounts[@i].SellingPrice" value="@item.SellingPrice" />
                                                         <input type="hidden" name="ProductDiscounts[@i].StockQuantity" value="@item.StockQuantity" />
                                                     </td>
-                                                    <td class="text-end">@item.SellingPrice.ToString("N0") ₫</td>
+                                                    <td class="text-end">@MoneyHelper.Number(item.SellingPrice) ₫</td>
                                                     <td class="text-center">
                                                         <span class="badge @(item.StockQuantity > 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
                                                             @item.StockQuantity
@@ -192,7 +192,7 @@
                                                     <td>
                                                         <div class="input-group input-group-sm">
                                                             <span class="input-group-text bg-success-subtle text-success fw-bold">-</span>
-                                                            <input type="number" name="ProductDiscounts[@i].DiscountAmount" value="@item.DiscountAmount"
+                                                            <input type="text" inputmode="decimal" data-currency="vnd" data-currency-scale="2" max="9999999999999999.99" name="ProductDiscounts[@i].DiscountAmount" value="@item.DiscountAmount"
                                                                    class="form-control text-success fw-bold input-discount-amount"
                                                                    step="1000" min="1000" required />
                                                             <span class="input-group-text">₫</span>
@@ -357,6 +357,7 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/promotion-book-search.js" asp-append-version="true"></script>
     <partial name="_ValidationScriptsPartial" />
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -420,7 +421,7 @@
                     // Xóa sạch state cũ khi chuyển từ 1 -> 2
                     if (isUserSwitch) {
                         if (minOrderInput) minOrderInput.value = '';
-                        if (orderDiscountAmountInput) orderDiscountAmountInput.value = '';
+                        if (orderDiscountAmountInput) window.CmsCurrency.setValue(orderDiscountAmountInput, '');
                     }
                 }
                 updatePreview();
@@ -433,7 +434,7 @@
             document.querySelectorAll('.btn-quick-order-amount').forEach(btn => {
                 btn.addEventListener('click', function () {
                     const amount = this.getAttribute('data-amount');
-                    orderDiscountAmountInput.value = amount;
+                    window.CmsCurrency.setValue(orderDiscountAmountInput, amount);
                     updatePreview();
                 });
             });
@@ -492,74 +493,8 @@
                 }
             });
 
-            const bookPagination = window.CmsPagination.create(document.getElementById('modalBookPagination'), {
-                async loadPage(query, signal) {
-                    const response = await fetch('/Promotions/SearchBooks?' + new URLSearchParams(query), { signal });
-                    if (!response.ok || response.redirected) throw new Error('Không tải được danh sách sách.');
-                    const data = await response.json();
-                    if (!data.success) throw new Error(data.message || 'Không tải được danh sách sách.');
-                    return data;
-                },
-                render(data) {
-                    modalResultsTbody.replaceChildren();
-                    data.items.forEach(book => {
-                        const tr = document.createElement('tr');
-                        const isAdded = isBookAlreadyInTable(book.bookId);
-
-                        const tdInfo = document.createElement('td');
-                        const titleDiv = document.createElement('div');
-                        titleDiv.className = 'fw-bold';
-                        titleDiv.textContent = book.title || '';
-                        tdInfo.appendChild(titleDiv);
-
-                        const metaSmall = document.createElement('small');
-                        metaSmall.className = 'text-muted';
-                        metaSmall.textContent = `Mã: #${book.bookId} ${book.barcode ? '| ' + book.barcode : ''}`;
-                        tdInfo.appendChild(metaSmall);
-                        tr.appendChild(tdInfo);
-
-                        const tdAuthor = document.createElement('td');
-                        const authorSmall = document.createElement('small');
-                        authorSmall.className = 'text-muted';
-                        authorSmall.textContent = book.author || 'N/A';
-                        tdAuthor.appendChild(authorSmall);
-                        tr.appendChild(tdAuthor);
-
-                        const tdPrice = document.createElement('td');
-                        tdPrice.className = 'text-end fw-semibold';
-                        tdPrice.textContent = (book.sellingPrice || 0).toLocaleString('vi-VN') + ' ₫';
-                        tr.appendChild(tdPrice);
-
-                        const tdStock = document.createElement('td');
-                        tdStock.className = 'text-center';
-                        const stockBadge = document.createElement('span');
-                        stockBadge.className = `badge ${book.stockQuantity > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`;
-                        stockBadge.textContent = book.stockQuantity;
-                        tdStock.appendChild(stockBadge);
-                        tr.appendChild(tdStock);
-
-                        const tdAction = document.createElement('td');
-                        tdAction.className = 'text-center';
-                        const btnSelect = document.createElement('button');
-                        btnSelect.type = 'button';
-                        btnSelect.className = `btn btn-sm ${isAdded ? 'btn-secondary' : 'btn-primary'} btn-select-book`;
-                        btnSelect.setAttribute('data-book-id', book.bookId);
-                        btnSelect.setAttribute('data-title', book.title || '');
-                        btnSelect.setAttribute('data-barcode', book.barcode || '');
-                        btnSelect.setAttribute('data-price', book.sellingPrice || 0);
-                        btnSelect.setAttribute('data-stock', book.stockQuantity || 0);
-                        if (isAdded) {
-                            btnSelect.disabled = true;
-                            btnSelect.textContent = 'Đã thêm';
-                        } else {
-                            btnSelect.textContent = '+ Chọn';
-                        }
-                        tdAction.appendChild(btnSelect);
-                        tr.appendChild(tdAction);
-                        modalResultsTbody.appendChild(tr);
-                    });
-                }
-            });
+            const bookPagination = window.CmsPromotionBookSearch.create(
+                document.getElementById('modalBookPagination'), modalResultsTbody, isBookAlreadyInTable);
             bookSearchModalEl.addEventListener('hide.bs.modal', () => bookPagination.cancel());
 
             function executeBookSearch() {
@@ -674,7 +609,10 @@
                 inputGroup.appendChild(spanMinus);
 
                 const inputDiscount = document.createElement('input');
-                inputDiscount.type = 'number';
+                inputDiscount.type = 'text';
+                inputDiscount.dataset.currency = 'vnd';
+                inputDiscount.dataset.currencyScale = '2';
+                inputDiscount.max = '9999999999999999.99';
                 inputDiscount.name = 'ProductDiscounts[0].DiscountAmount';
                 inputDiscount.value = discount;
                 inputDiscount.className = 'form-control text-success fw-bold input-discount-amount';
@@ -715,10 +653,10 @@
                 previewDesc.textContent = desc;
 
                 if (radioOrder.checked) {
-                    const minOrder = parseFloat(minOrderInput?.value) || 0;
-                    const discount = parseFloat(orderDiscountAmountInput?.value) || 0;
-                    previewDiscountText.textContent = '-' + discount.toLocaleString('vi-VN') + ' ₫';
-                    previewCondition.textContent = 'Đơn từ ' + minOrder.toLocaleString('vi-VN') + ' ₫';
+                    const minOrder = window.CmsCurrency.rawValue(minOrderInput);
+                    const discount = window.CmsCurrency.rawValue(orderDiscountAmountInput);
+                    previewDiscountText.textContent = discount == null ? '—' : '-' + window.CmsCurrency.formatVnd(discount || '0');
+                    previewCondition.textContent = minOrder == null ? 'Giá trị không hợp lệ' : 'Đơn từ ' + window.CmsCurrency.formatVnd(minOrder || '0');
                 } else {
                     const rows = tableBody.querySelectorAll('tr');
                     const count = rows.length;
@@ -726,8 +664,8 @@
                         previewDiscountText.textContent = '0 ₫';
                         previewCondition.textContent = 'Chưa chọn sách';
                     } else if (count === 1) {
-                        const amount = parseFloat(rows[0].querySelector('.input-discount-amount')?.value) || 0;
-                        previewDiscountText.textContent = '-' + amount.toLocaleString('vi-VN') + ' ₫';
+                        const amount = window.CmsCurrency.rawValue(rows[0].querySelector('.input-discount-amount'));
+                        previewDiscountText.textContent = amount == null ? '—' : '-' + window.CmsCurrency.formatVnd(amount || '0');
                         previewCondition.textContent = '1 cuốn sách';
                     } else {
                         previewDiscountText.textContent = 'Theo từng cuốn';

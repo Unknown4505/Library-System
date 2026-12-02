@@ -27,6 +27,7 @@ namespace BookKiosk.CMS.ViewModels.Promotions
         public string? Barcode { get; set; }
         public decimal SellingPrice { get; set; }
         public int StockQuantity { get; set; }
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal DiscountAmount { get; set; } = 10000;
     }
 
@@ -63,9 +64,11 @@ namespace BookKiosk.CMS.ViewModels.Promotions
 
         // --- Cấu hình cho Loại 1: Giảm theo Hóa đơn (OrderDiscount) ---
         [Display(Name = "Giá trị đơn hàng tối thiểu (VNĐ)")]
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal? OrderMinOrderValue { get; set; } = 0;
 
         [Display(Name = "Mức giảm đơn hàng (VNĐ)")]
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal? OrderDiscountAmount { get; set; } = 10000;
 
         // --- Cấu hình cho Loại 2: Giảm theo Sách (ProductDiscount) ---

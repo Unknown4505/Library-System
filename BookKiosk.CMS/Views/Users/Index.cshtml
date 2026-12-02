@@ -1,5 +1,6 @@
 @model BookKiosk.CMS.ViewModels.Users.UserManagementViewModel
 @{
+    ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Tài khoản người dùng - BookKiosk CMS";
 }
 
@@ -65,8 +66,8 @@
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="table-responsive">
+<div class="card cms-list-panel shadow-sm border-0">
+    <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light"><tr><th>ID</th><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th class="text-end">Hành động</th></tr></thead>
             <tbody>

@@ -1,4 +1,5 @@
 @{
+    ViewData["CmsListPage"] = true;
     var live = ViewData["MiniHrLive"] is true;
     ViewData["Title"] = "Quản lý ca làm";
 }
@@ -7,7 +8,7 @@
     <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
 }
 
-<div class="mini-hr-page" data-mini-hr-page="shifts">
+<div class="mini-hr-page cms-list-page" data-mini-hr-page="shifts">
     <header class="mini-hr-page-header">
         <div>
             <h1>Quản lý ca làm</h1>
@@ -42,12 +43,12 @@
         </div>
     </section>
 
-    <section class="card mini-hr-card" aria-labelledby="shifts-list">
-        <div class="card-body">
+    <section class="card cms-list-panel mini-hr-card" aria-labelledby="shifts-list">
+        <div class="card-body cms-list-body">
             <div class="mini-hr-section-heading"><div><h2 id="shifts-list">Danh sách ca</h2><p>Chọn một ca để xem, chỉnh sửa hoặc quản lý phân công.</p></div></div>
             @if (live)
             {
-                <div id="mini-hr-list"></div>
+                <div id="mini-hr-list" class="cms-table-region"></div>
                 <div id="mini-hr-paging"></div>
             }
         </div>

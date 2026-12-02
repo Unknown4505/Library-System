@@ -72,7 +72,7 @@
     function format(value, unit) {
         if (value == null) return 'N/A';
         const number = Number(value);
-        if (unit === 'vnd') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(number)} ₫`;
+        if (unit === 'vnd') return window.CmsCurrency.formatVnd(value);
         if (unit === 'percent') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(number)}%`;
         if (unit === 'hour') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(number)} giờ`;
         if (unit === 'book') return `${new Intl.NumberFormat('vi-VN').format(number)} cuốn`;
@@ -236,7 +236,7 @@
     function formatDetail(key, value) {
         if (value == null || value === '') return '—';
         if (/AtUtc$/.test(key)) return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value));
-        if (['netRevenue', 'grossSales', 'discount', 'pointsValue', 'estimatedValue', 'revenue', 'netSalary', 'allowance', 'deduction'].includes(key)) return format(Number(value), 'vnd');
+        if (['netRevenue', 'grossSales', 'discount', 'pointsValue', 'estimatedValue', 'revenue', 'netSalary', 'allowance', 'deduction'].includes(key)) return format(value, 'vnd');
         return value;
     }
 

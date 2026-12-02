@@ -7,7 +7,8 @@
     const get = id => document.getElementById(id);
     const set = (id, value) => {
         const input = get(id);
-        input.value = value ?? '';
+        if (input.dataset.currency === 'vnd') window.CmsCurrency.setValue(input, value);
+        else input.value = value ?? '';
         window.BookKioskDateTimePicker?.sync(input);
     };
     const value = id => get(id).value.trim();
@@ -151,8 +152,9 @@
         return n;
     };
     const money = (id, empty = null) => {
-        const raw = value(id);
-        if (!raw) return empty;
+        const raw = window.CmsCurrency.rawValue(get(id));
+        if (raw == null) throw new FieldError(id, get(id).validationMessage);
+        if (raw === '') return empty;
         if (!/^\d{1,18}$/.test(raw)) throw new FieldError(id, 'Số tiền phải là số nguyên không âm, tối đa 18 chữ số.');
         return raw;
     };
@@ -208,7 +210,7 @@
         const records = [];
         let cursor = 1, result;
         do {
-            result = await read('employees', { isActive: onlyActive ? true : '', page: cursor++, pageSize: 100 });
+            result = await read('employee-options', { isActive: onlyActive ? true : '', page: cursor++, pageSize: 100 });
             if (!Array.isArray(result.items)) throw new Error('API nhân viên không trả danh sách hợp lệ.');
             records.push(...result.items);
         } while (result.hasNextPage);
@@ -287,7 +289,7 @@
                 hourlyRate: employmentType === 2 ? money('employee-hourly-rate') : null
             });
             editEmployee(item);
-            await load();
+            if (!await load()) return;
             feedback('Đã lưu hồ sơ nhân viên.');
         });
         on('employee-disable', async () => {
@@ -296,7 +298,7 @@
             if (!window.confirm((isActive ? 'Kích hoạt lại ' : 'Vô hiệu hóa ') + selected.fullName + '?')) return;
             const item = await write('status', selected.employeeId, { isActive });
             editEmployee(item);
-            await load();
+            if (!await load()) return;
             feedback('Đã cập nhật trạng thái nhân viên.');
         });
         get('employee-disable').disabled = true;
@@ -549,7 +551,7 @@
             const item = await write(operation, shiftMode === 'edit' ? selected.workShiftId : null,
                 { shiftName, workDate, startTime: start.length === 5 ? start + ':00' : start, endTime: end.length === 5 ? end + ':00' : end });
             await editShift(item, 'edit');
-            await load();
+            if (!await load()) return;
             const hiddenByFilter = !snapshot.some(row => row.workShiftId === item.workShiftId);
             feedback(operation === 'create' ? ('Đã tạo ca #' + item.workShiftId + (hiddenByFilter ? '. Ca đang bị ẩn bởi bộ lọc hiện tại.' : '.')) : 'Đã lưu thay đổi ca #' + item.workShiftId + '.');
         });
@@ -604,7 +606,7 @@
                 ({ employeeId, assignedKioskId, workedHours, isActive, note }) => ({ employeeId, assignedKioskId, workedHours, isActive, note })
             ) });
             await editShift(item, 'edit');
-            await load();
+            if (!await load()) return;
             feedback('Đã lưu danh sách phân công vào ca.');
         });
         on('shift-finalize', async () => {
@@ -618,7 +620,7 @@
             if (!window.confirm(message)) return;
             const item = await write('finalize', selected.workShiftId, {});
             await editShift(item, 'read');
-            await load();
+            if (!await load()) return;
             feedback('Đã chốt ca. Dữ liệu chuyển sang chỉ đọc.');
         });
         for (const id of ['shift-employee', 'shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-add', 'assignment-clear-hours', 'assignment-save', 'shift-finalize'])
@@ -697,7 +699,7 @@
             const item = await write(selected ? 'edit' : 'create', selected?.salaryPaymentId, payload);
             if (selected) draftsRequiringUpdate.delete(selected.salaryPaymentId);
             editSalary(item);
-            await load();
+            if (!await load()) return;
             feedback('Đã lưu phiếu nháp. Kiểm tra số thực nhận trước khi ghi nhận đã trả.');
         });
         on('salary-pay', async () => {
@@ -721,7 +723,7 @@
                 throw error;
             }
             editSalary(item);
-            await load();
+            if (!await load()) return;
             feedback('Đã ghi nhận trả lương.');
         });
     }
@@ -788,6 +790,14 @@
         window.CmsPagination.create(get('mini-hr-paging'), {
             loadPage: (query, signal) => read(resource, query, '', signal),
             render: renderList,
+            loading(active) {
+                list.setAttribute('aria-busy', String(active));
+                if (active) list.replaceChildren();
+            },
+            message(error) {
+                list.replaceChildren();
+                showError(error);
+            },
             navigate: (action, retry) => run(() => retry ? reload(action) : action())
         });
 

@@ -330,11 +330,11 @@
                                    value="${item.quantity}" onchange="updateQuantity(${item.bookId}, this.value)" />
                         </td>
                         <td class="text-end">
-                            <input type="number" min="0" step="1000" class="form-control form-control-sm text-end font-monospace" 
-                                   value="${item.importPrice}" onchange="updateImportPrice(${item.bookId}, this.value)" />
+                            <input type="text" inputmode="decimal" data-currency="vnd" data-currency-scale="2" min="0" max="9999999999999999.99" class="form-control form-control-sm text-end font-monospace"
+                                   value="${item.importPrice}" onchange="updateImportPrice(${item.bookId}, this)" />
                         </td>
                         <td class="text-end fw-bold text-success fs-6">
-                            ${lineTotal.toLocaleString('vi-VN')} ₫
+                            ${window.CmsCurrency.formatVnd(lineTotal)}
                         </td>
                         <td class="text-center pe-3">
                             <button type="button" class="btn btn-sm btn-outline-danger border-0" title="Xóa dòng này" onclick="removeItem(${item.bookId})">
@@ -360,11 +360,13 @@
         }
 
         // Cập nhật giá nhập
-        function updateImportPrice(bookId, value) {
-            const price = parseFloat(value) || 0;
+        function updateImportPrice(bookId, input) {
+            const raw = window.CmsCurrency.rawValue(input);
+            if (raw == null) { input.reportValidity(); return; }
+            const price = raw || '0';
             const item = draftItems.find(x => x.bookId === bookId);
             if (item) {
-                item.importPrice = Math.max(0, price);
+                item.importPrice = price;
                 renderTable();
             }
         }
@@ -397,7 +399,7 @@
 
             document.getElementById('summaryTotalTypes').innerText = draftItems.length + ' loại';
             document.getElementById('summaryTotalUnits').innerText = totalUnits.toLocaleString('vi-VN') + ' cuốn';
-            document.getElementById('summaryGrandTotal').innerText = grandTotal.toLocaleString('vi-VN') + ' ₫';
+            document.getElementById('summaryGrandTotal').innerText = window.CmsCurrency.formatVnd(grandTotal);
         }
 
         // Báo lỗi không tìm thấy sách

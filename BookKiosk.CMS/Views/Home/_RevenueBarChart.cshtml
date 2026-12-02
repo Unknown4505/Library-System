@@ -75,7 +75,7 @@
                                     {
                                         <tr>
                                             <td class="text-center fw-semibold">Tháng @item.Month</td>
-                                            <td class="text-end">@item.Revenue.ToString("N0") đ</td>
+                                            <td class="text-end">@MoneyHelper.Number(item.Revenue) đ</td>
                                             <td class="text-end">@item.TotalOrders.ToString("N0")</td>
                                         </tr>
                                     }
@@ -91,7 +91,7 @@
                                 <tr>
                                     <td class="text-center text-primary">Tổng cộng</td>
                                     <td class="text-end text-primary" id="revenueTableTotalRevenue">
-                                        @Model.TotalAnnualRevenue.ToString("N0") đ
+                                        @MoneyHelper.Number(Model.TotalAnnualRevenue) đ
                                     </td>
                                     <td class="text-end text-primary" id="revenueTableTotalOrders">
                                         @Model.TotalAnnualOrders.ToString("N0")

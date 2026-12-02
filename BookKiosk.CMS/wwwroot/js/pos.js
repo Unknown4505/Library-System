@@ -20,8 +20,7 @@
 
     // Helper định dạng tiền VNĐ chuẩn hiển thị
     function formatMoneyVnd(amount) {
-        if (typeof amount !== 'number') amount = Number(amount) || 0;
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+        return window.CmsCurrency.formatVnd(amount ?? 0);
     }
 
     // Helper định dạng ngày giờ VN
@@ -171,6 +170,18 @@
                     },
                     render(data) {
                         renderSearchResults(data.items, data.totalCount);
+                    },
+                    loading(active) {
+                        const list = document.getElementById('posSearchResultsList');
+                        list.setAttribute('aria-busy', String(active));
+                        if (active) {
+                            list.replaceChildren();
+                            document.getElementById('searchResultCount').textContent = '…';
+                        }
+                    },
+                    message() {
+                        document.getElementById('posSearchResultsList').replaceChildren();
+                        document.getElementById('searchResultCount').textContent = '—';
                     }
                 });
                 btnSearch.addEventListener('click', performBookSearch);
@@ -1024,9 +1035,9 @@
                     const amount = btn.getAttribute('data-amount');
 
                     if (type === 'exact') {
-                        cashInput.value = Math.round(currentOrder.totalAmount);
+                        window.CmsCurrency.setValue(cashInput, Math.round(currentOrder.totalAmount));
                     } else if (amount) {
-                        cashInput.value = amount;
+                        window.CmsCurrency.setValue(cashInput, amount);
                     }
                     calculateCashChange();
                 });
@@ -1363,7 +1374,7 @@
 
             // 5. Khởi tạo tính tiền thối lại (P2)
             const cashInput = document.getElementById('cashGivenInput');
-            if (cashInput) cashInput.value = '';
+            if (cashInput) window.CmsCurrency.setValue(cashInput, '');
             calculateCashChange();
 
             // 6. Khởi động Timer đếm ngược (RemainingSeconds từ server, đồng hồ JS dùng performance.now)
@@ -1439,7 +1450,9 @@
             const changeSpan = document.getElementById('cashChangeAmount');
             if (!cashInput || !changeSpan) return;
 
-            const given = parseFloat(cashInput.value) || 0;
+            const raw = window.CmsCurrency.rawValue(cashInput);
+            if (raw == null) { changeSpan.textContent = cashInput.validationMessage; return; }
+            const given = Number(raw || 0);
             const diff = given - currentOrder.totalAmount;
 
             if (diff >= 0) {

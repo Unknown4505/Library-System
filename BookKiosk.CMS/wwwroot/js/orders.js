@@ -28,8 +28,7 @@
     }
 
     function formatMoneyVnd(amount) {
-        if (typeof amount !== 'number') amount = Number(amount) || 0;
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+        return window.CmsCurrency.formatVnd(amount ?? 0);
     }
 
     function formatDateTime(dtStr) {

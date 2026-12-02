@@ -116,9 +116,11 @@ namespace BookKiosk.CMS.Models.Inventory
         public int Quantity { get; set; } = 1;
 
         [Range(0, double.MaxValue, ErrorMessage = "Giá nhập phải lớn hơn hoặc bằng 0")]
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal CostPrice { get; set; }
 
         [JsonPropertyName("importPrice")]
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal ImportPrice
         {
             get => CostPrice;

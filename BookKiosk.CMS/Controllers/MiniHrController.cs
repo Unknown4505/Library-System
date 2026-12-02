@@ -40,12 +40,14 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         var (path, filters) = resource switch
         {
             "employees" => ("/api/employees", new[] { "keyword", "employmentType", "isActive", "page", "pageSize" }),
+            // Separate lookup traffic so management lists cannot override the fixed size.
+            "employee-options" => ("/api/employees", new[] { "isActive", "page", "pageSize" }),
             "shifts" => ("/api/work-shifts", new[] { "fromDate", "toDate", "status", "page", "pageSize" }),
             "kiosks" => ("/api/hr/kiosks", NoFilters),
             "salary" => ("/api/salary-payments", new[] { "employeeId", "payMonth", "payYear", "status", "page", "pageSize" }),
             _ => ("", Array.Empty<string>())
         };
-        if (path.Length == 0 || (id.HasValue && resource is "shifts" or "kiosks")) return NotFound();
+        if (path.Length == 0 || (id.HasValue && resource is "shifts" or "kiosks" or "employee-options")) return NotFound();
 
         if (!User.IsInRole("Admin"))
         {
@@ -53,8 +55,14 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
             return await Forward(api, HttpMethod.Get, path + "/me", null, cancellationToken);
         }
 
-        var route = id.HasValue ? $"{path}/{id.Value}" : QueryHelpers.AddQueryString(path,
-            filters.Where(Request.Query.ContainsKey).ToDictionary(key => key, key => (string?)Request.Query[key].ToString()));
+        var query = filters.Where(Request.Query.ContainsKey)
+            .ToDictionary(key => key, key => (string?)Request.Query[key].ToString());
+        if (!id.HasValue && filters.Contains("page"))
+        {
+            query["page"] = int.TryParse(Request.Query["page"], out var page) ? Math.Max(1, page).ToString() : "1";
+            query["pageSize"] = resource == "employee-options" ? "100" : "10";
+        }
+        var route = id.HasValue ? $"{path}/{id.Value}" : QueryHelpers.AddQueryString(path, query);
         return await Forward(api, HttpMethod.Get, route, null, cancellationToken);
     }
 

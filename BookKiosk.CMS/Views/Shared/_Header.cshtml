@@ -4,13 +4,14 @@
     var role = User.IsInRole("Admin") ? "Admin" : User.IsInRole("Manager") ? "Manager" : User.IsInRole("Staff") ? "Staff" : "Người dùng";
 }
 
-<nav class="navbar navbar-expand navbar-light topbar mb-4 px-4 static-top d-flex justify-content-between">
+<nav class="navbar navbar-expand navbar-light topbar px-4 d-flex justify-content-between">
     <!-- Nút Toggle Sidebar (cho Mobile/Tablet) -->
     <div class="d-flex align-items-center">
-        <button id="sidebarToggle" class="btn btn-light btn-sm rounded-circle me-3 border shadow-sm">
+        <button id="sidebarToggle" type="button" class="btn btn-light btn-sm rounded-circle me-3 border shadow-sm" aria-controls="sidebar" aria-expanded="true" aria-label="Đóng hoặc mở menu điều hướng">
             <i class="fa fa-bars text-secondary"></i>
         </button>
-        <span class="d-none d-md-inline-block fw-semibold text-secondary small">
+        <a href="/" class="cms-workspace-brand d-lg-none me-3 text-decoration-none fw-bold text-primary">BookKiosk</a>
+        <span class="d-none d-lg-inline-block fw-semibold text-secondary small">
             Hệ thống Quản trị Nhà sách BookKiosk
         </span>
     </div>
