@@ -5,6 +5,8 @@ using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.Models.Inventory;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Inventory;
+using BookKiosk.CMS.Helpers;
+using BookKiosk.Application.DTOs.Search;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -33,6 +35,12 @@ namespace BookKiosk.CMS.Controllers
             int? supplierId = null,
             DateTime? fromDate = null,
             DateTime? toDate = null,
+            string? keyword = null,
+            int? createdByUserId = null,
+            decimal? totalAmountMin = null,
+            decimal? totalAmountMax = null,
+            int? totalQuantityMin = null,
+            int? totalQuantityMax = null,
             int page = 1,
             int pageSize = 10)
         {
@@ -41,12 +49,27 @@ namespace BookKiosk.CMS.Controllers
                 SupplierId = supplierId,
                 FromDate = fromDate,
                 ToDate = toDate,
+                Keyword = keyword?.Trim(),
+                CreatedByUserId = createdByUserId,
+                TotalAmountMin = totalAmountMin,
+                TotalAmountMax = totalAmountMax,
+                TotalQuantityMin = totalQuantityMin,
+                TotalQuantityMax = totalQuantityMax,
                 Page = Math.Max(1, page),
                 PageSize = pageSize > 0 ? pageSize : 10
             };
 
             // 1. Tải danh sách phiếu nhập kho từ API
-            var receiptsResult = await _apiClient.GetReceiptsAsync(vm.SupplierId, vm.FromDate, vm.ToDate, vm.Page, vm.PageSize);
+            var receiptQuery = SearchQueryString.Build(new ReceiptSearchFilter
+            {
+                Page = vm.Page, PageSize = vm.PageSize, Keyword = vm.Keyword,
+                SupplierId = vm.SupplierId, CreatedByUserId = vm.CreatedByUserId,
+                FromDate = vm.FromDate.HasValue ? DateOnly.FromDateTime(vm.FromDate.Value) : null,
+                ToDate = vm.ToDate.HasValue ? DateOnly.FromDateTime(vm.ToDate.Value) : null,
+                TotalAmountMin = vm.TotalAmountMin, TotalAmountMax = vm.TotalAmountMax,
+                TotalQuantityMin = vm.TotalQuantityMin, TotalQuantityMax = vm.TotalQuantityMax
+            });
+            var receiptsResult = await _apiClient.GetAsync<PaginatedResult<ImportReceiptDto>>($"/api/management/search/receipts?{receiptQuery}");
             if (receiptsResult.Success && receiptsResult.Data != null)
             {
                 vm.Receipts = receiptsResult.Data;
@@ -91,6 +114,22 @@ namespace BookKiosk.CMS.Controllers
             var vm = new CreateReceiptViewModel();
             await PopulateSuppliersDropdownAsync(vm);
             return View(vm);
+        }
+
+        [HttpGet("SearchBooks")]
+        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId = null, int? areaId = null,
+            int page = 1, int pageSize = 10)
+        {
+            var result = await _apiClient.GetBooksAsync(Math.Max(1, page), Math.Clamp(pageSize, 1, 50),
+                keyword?.Trim(), categoryId, areaId);
+            if (!result.Success || result.Data == null)
+                return Json(new { success = false, message = result.Message ?? "Không thể tải danh sách sách." });
+            return Json(new
+            {
+                success = true,
+                items = result.Data.Items.Select(b => new { b.BookId, b.Title, b.Author, b.Barcode, b.ImageUrl, b.StockQuantity, b.CostPrice }),
+                result.Data.Page, result.Data.TotalPages, result.Data.TotalCount
+            });
         }
 
         /// <summary>
@@ -150,26 +189,42 @@ namespace BookKiosk.CMS.Controllers
         /// Màn hình giám sát Tồn kho & Cảnh báo sắp hết hàng
         /// </summary>
         [HttpGet("Stock")]
-        public async Task<IActionResult> Stock(bool lowOnly = false, string? keyword = null)
+        public async Task<IActionResult> Stock(bool lowOnly = false, string? keyword = null,
+            int? categoryId = null, int? areaId = null, bool? isActive = null,
+            BookStockStatus? stockStatus = null, int? physicalStockMin = null, int? physicalStockMax = null,
+            int? reservedStockMin = null, int? reservedStockMax = null,
+            int? availableStockMin = null, int? availableStockMax = null, int page = 1, int pageSize = 10)
         {
             var vm = new StockListViewModel
             {
                 LowOnly = lowOnly,
-                Keyword = keyword?.Trim()
+                Keyword = keyword?.Trim(), CategoryId = categoryId, AreaId = areaId, IsActive = isActive,
+                StockStatus = stockStatus, PhysicalStockMin = physicalStockMin, PhysicalStockMax = physicalStockMax,
+                ReservedStockMin = reservedStockMin, ReservedStockMax = reservedStockMax,
+                AvailableStockMin = availableStockMin, AvailableStockMax = availableStockMax,
+                Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100)
             };
 
             // 1. Gọi API lấy dữ liệu tồn kho (nguồn thẩm quyền duy nhất)
             try
             {
-                var stockResult = await _apiClient.GetStockAsync(lowOnly, vm.Keyword);
+                var stockQuery = SearchQueryString.Build(new StockSearchFilter
+                {
+                    Page = vm.Page, PageSize = vm.PageSize, Keyword = vm.Keyword, LowOnly = vm.LowOnly,
+                    CategoryId = vm.CategoryId, AreaId = vm.AreaId, IsActive = vm.IsActive,
+                    StockStatus = vm.StockStatus, PhysicalStockMin = vm.PhysicalStockMin, PhysicalStockMax = vm.PhysicalStockMax,
+                    ReservedStockMin = vm.ReservedStockMin, ReservedStockMax = vm.ReservedStockMax,
+                    AvailableStockMin = vm.AvailableStockMin, AvailableStockMax = vm.AvailableStockMax
+                });
+                var stockResult = await _apiClient.GetAsync<PaginatedResult<StockItemDto>>($"/api/management/search/stock?{stockQuery}");
                 if (stockResult.Success && stockResult.Data != null)
                 {
-                    vm.StockItems = stockResult.Data;
+                    vm.Stock = stockResult.Data;
                     vm.IsUnavailable = false;
                 }
                 else if (stockResult.Success && stockResult.Data == null)
                 {
-                    vm.StockItems = Enumerable.Empty<StockItemDto>();
+                    vm.Stock = new PaginatedResult<StockItemDto>();
                     vm.IsUnavailable = true;
                     vm.ErrorMessage = "Dữ liệu tồn kho từ máy chủ không hợp lệ.";
                     TempData["Error"] = vm.ErrorMessage;
@@ -177,7 +232,7 @@ namespace BookKiosk.CMS.Controllers
                 }
                 else if (stockResult.IsEndpointUnavailable)
                 {
-                    vm.StockItems = Enumerable.Empty<StockItemDto>();
+                    vm.Stock = new PaginatedResult<StockItemDto>();
                     vm.IsUnavailable = true;
                     vm.ErrorMessage = "Dịch vụ quản lý tồn kho hiện chưa sẵn sàng. Vui lòng liên hệ quản trị viên.";
                     TempData["Error"] = vm.ErrorMessage;
@@ -185,7 +240,7 @@ namespace BookKiosk.CMS.Controllers
                 }
                 else
                 {
-                    vm.StockItems = Enumerable.Empty<StockItemDto>();
+                    vm.Stock = new PaginatedResult<StockItemDto>();
                     vm.IsUnavailable = true;
                     vm.ErrorMessage = stockResult.Message ?? "Không thể tải dữ liệu tồn kho từ máy chủ. Vui lòng thử lại sau.";
                     TempData["Error"] = vm.ErrorMessage;
@@ -194,12 +249,17 @@ namespace BookKiosk.CMS.Controllers
             }
             catch (Exception ex)
             {
-                vm.StockItems = Enumerable.Empty<StockItemDto>();
+                vm.Stock = new PaginatedResult<StockItemDto>();
                 vm.IsUnavailable = true;
                 vm.ErrorMessage = "Đã xảy ra lỗi khi kết nối đến dịch vụ tồn kho.";
                 TempData["Error"] = vm.ErrorMessage;
                 _logger.LogError(ex, "Lỗi ngoại lệ khi gọi GetStockAsync");
             }
+
+            var categoriesResult = await _apiClient.GetCategoriesAsync();
+            if (categoriesResult.Success && categoriesResult.Data != null) vm.Categories = categoriesResult.Data;
+            var areasResult = await _apiClient.GetAreasAsync();
+            if (areasResult.Success && areasResult.Data != null) vm.Areas = areasResult.Data;
 
             return View(vm);
         }

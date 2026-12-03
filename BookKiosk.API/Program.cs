@@ -123,6 +123,7 @@ try
     builder.Services.AddScoped<BookKiosk.Application.Services.IWorkShiftService, BookKiosk.Application.Services.WorkShiftService>();
     builder.Services.AddScoped<BookKiosk.Application.Services.ISalaryPaymentService, BookKiosk.Application.Services.SalaryPaymentService>();
     builder.Services.AddScoped<BookKiosk.Application.Services.IEmployeeResponsibilityService, BookKiosk.Application.Services.EmployeeResponsibilityService>();
+    builder.Services.AddScoped<BookKiosk.Application.Services.ICmsSearchService, BookKiosk.Application.Services.CmsSearchService>();
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<BookKiosk.API.Filters.ActiveAccountFilter>();
 
@@ -141,6 +142,7 @@ try
     builder.Services.AddScoped<BookKiosk.Application.Interfaces.Repositories.IEmployeeRepository, BookKiosk.Infrastructure.Repositories.EmployeeRepository>();
     builder.Services.AddScoped<BookKiosk.Application.Interfaces.Repositories.IWorkShiftRepository, BookKiosk.Infrastructure.Repositories.WorkShiftRepository>();
     builder.Services.AddScoped<BookKiosk.Application.Interfaces.Repositories.ISalaryPaymentRepository, BookKiosk.Infrastructure.Repositories.SalaryPaymentRepository>();
+    builder.Services.AddScoped<BookKiosk.Application.Interfaces.Repositories.ICmsSearchRepository, BookKiosk.Infrastructure.Repositories.CmsSearchRepository>();
     
     // Đăng ký AutoMapper
     builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

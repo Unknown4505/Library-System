@@ -2,6 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BookKiosk.CMS.Models.Catalog;
 using BookKiosk.CMS.Services;
+using BookKiosk.CMS.Helpers;
+using BookKiosk.CMS.Models.Common;
+using BookKiosk.CMS.ViewModels.Catalog;
+using BookKiosk.Application.DTOs.Search;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -24,16 +28,20 @@ namespace BookKiosk.CMS.Controllers
         /// </summary>
         [HttpGet("")]
         [HttpGet("Index")]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? keyword = null, bool? isActive = null, bool? hasBooks = null,
+            int? bookCountMin = null, int? bookCountMax = null, int page = 1, int pageSize = 10)
         {
-            var result = await _apiClient.GetCategoriesAsync();
+            var vm = new CatalogSearchViewModel { Keyword = keyword?.Trim(), IsActive = isActive, HasBooks = hasBooks,
+                BookCountMin = bookCountMin, BookCountMax = bookCountMax, Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100) };
+            var query = SearchQueryString.Build(new CatalogSearchFilter { Keyword = vm.Keyword, IsActive = vm.IsActive,
+                HasBooks = vm.HasBooks, BookCountMin = vm.BookCountMin, BookCountMax = vm.BookCountMax, Page = vm.Page, PageSize = vm.PageSize });
+            var result = await _apiClient.GetAsync<PaginatedResult<CatalogSearchItemDto>>($"/api/management/search/categories?{query}");
             if (!result.Success)
             {
                 TempData["Error"] = result.Message ?? "Không thể tải danh sách danh mục thể loại.";
-                return View(new List<CategoryDto>());
             }
-
-            return View(result.Data ?? new List<CategoryDto>());
+            else if (result.Data != null) vm.Results = result.Data;
+            return View(vm);
         }
 
         /// <summary>
