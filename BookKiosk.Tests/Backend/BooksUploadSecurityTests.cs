@@ -131,6 +131,104 @@ public class BooksUploadSecurityTests : IClassFixture<DisposableSqlQa>
         Assert.Equal(expected,provider.BookCover("cover.png"));
     }
 
+    [Theory]
+    [InlineData("http://localhost:5014/")]
+    [InlineData("https://localhost:7111/")]
+    public async Task Launch_profile_public_url_is_returned_and_retrievable(string publicBaseUrl)
+    {
+        using var host=new BooksApiTestHost(publicBaseUrl:publicBaseUrl);
+        using var client=host.Client("Admin");
+        using var form=Upload(Image("PNG"),"profile.png","image/png");
+
+        var response=await client.PostAsync("/api/books/upload-image",form);
+
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var url=json.RootElement.GetProperty("data").GetString()!;
+        Assert.StartsWith(publicBaseUrl,url,StringComparison.Ordinal);
+        using var imageResponse=await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK,imageResponse.StatusCode);
+        Assert.Equal("image/png",imageResponse.Content.Headers.ContentType?.MediaType);
+        Assert.NotEmpty(await imageResponse.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public void Launch_profiles_define_matching_public_base_urls()
+    {
+        using var document=JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(),
+            "BookKiosk.API","Properties","launchSettings.json")));
+        var profiles=document.RootElement.GetProperty("profiles");
+        Assert.Equal("http://localhost:5014/",profiles.GetProperty("http").GetProperty("environmentVariables")
+            .GetProperty("ApiSettings__PublicBaseUrl").GetString());
+        Assert.Equal("https://localhost:7111/",profiles.GetProperty("https").GetProperty("environmentVariables")
+            .GetProperty("ApiSettings__PublicBaseUrl").GetString());
+    }
+
+    [SqlQaFact]
+    public async Task Invalid_startup_configuration_exits_nonzero_without_listener_or_database_mutation()
+    {
+        await using var before=sql.Context();
+        var beforeBooks=await before.Books.CountAsync();
+        var beforeCategories=await before.Categories.CountAsync();
+        var listener=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+        listener.Start();
+        var port=((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var workingDirectory=Path.Combine(Path.GetTempPath(),"BookKiosk_ExitQA_"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(workingDirectory);
+        try
+        {
+            var start=new System.Diagnostics.ProcessStartInfo
+            {
+                FileName=Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+                WorkingDirectory=workingDirectory,
+                UseShellExecute=false,
+                RedirectStandardOutput=true,
+                RedirectStandardError=true,
+                CreateNoWindow=true
+            };
+            start.ArgumentList.Add(Path.Combine(RepositoryRoot(),"BookKiosk.API","bin","Release","net10.0","BookKiosk.API.dll"));
+            start.ArgumentList.Add("--urls");
+            start.ArgumentList.Add($"http://127.0.0.1:{port}");
+            start.Environment["ASPNETCORE_ENVIRONMENT"]="Production";
+            start.Environment["ConnectionStrings__DefaultConnection"]=sql.ConnectionString;
+            start.Environment["ApiSettings__ApiKey"]="exit-qa-key";
+            start.Environment["ApiSettings__PublicBaseUrl"]="ftp://unsafe.example/";
+            start.Environment["Jwt__Key"]="Exit_QA_JWT_Key_At_Least_32_Bytes_Long_123";
+            start.Environment["AllowedHosts"]="127.0.0.1";
+            using var process=System.Diagnostics.Process.Start(start)!;
+            var stdout=process.StandardOutput.ReadToEndAsync();
+            var stderr=process.StandardError.ReadToEndAsync();
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            try { await process.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                process.Kill(true);
+                throw new Xunit.Sdk.XunitException("API process did not stop after invalid startup configuration.");
+            }
+
+            var output=(await stdout)+(await stderr);
+            Assert.NotEqual(0,process.ExitCode);
+            Assert.DoesNotContain("Now listening on",output,StringComparison.OrdinalIgnoreCase);
+            using var probe=new System.Net.Sockets.TcpClient();
+            await Assert.ThrowsAnyAsync<Exception>(()=>probe.ConnectAsync(System.Net.IPAddress.Loopback,port)
+                .WaitAsync(TimeSpan.FromMilliseconds(500)));
+        }
+        finally
+        {
+            var tempRoot=Path.GetFullPath(Path.GetTempPath());
+            var target=Path.GetFullPath(workingDirectory);
+            if (!target.StartsWith(tempRoot,StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFileName(target).StartsWith("BookKiosk_ExitQA_",StringComparison.Ordinal))
+                throw new InvalidOperationException("Unsafe startup QA cleanup target.");
+            if (Directory.Exists(target)) Directory.Delete(target,true);
+        }
+
+        await using var after=sql.Context();
+        Assert.Equal(beforeBooks,await after.Books.CountAsync());
+        Assert.Equal(beforeCategories,await after.Categories.CountAsync());
+    }
+
     [Fact]
     public async Task Rejected_payloads_leave_no_files_and_use_safe_wrapper()
     {
@@ -285,6 +383,13 @@ public class BooksUploadSecurityTests : IClassFixture<DisposableSqlQa>
         Assert.Equal(400,json.RootElement.GetProperty("status").GetInt32());
         Assert.Equal(JsonValueKind.Object,json.RootElement.GetProperty("errors").ValueKind);
         Assert.False(json.RootElement.TryGetProperty("success",out _));
+    }
+
+    private static string RepositoryRoot()
+    {
+        var current=new DirectoryInfo(AppContext.BaseDirectory);
+        while (current!=null && !File.Exists(Path.Combine(current.FullName,"BookKiosk.slnx"))) current=current.Parent;
+        return current?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
 
     [SqlQaFact]

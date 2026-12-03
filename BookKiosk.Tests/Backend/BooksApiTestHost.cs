@@ -26,16 +26,22 @@ public sealed class BooksApiTestHost : WebApplicationFactory<BackendApi::BookKio
     private readonly string database = Guid.NewGuid().ToString("N");
     private readonly string root = Path.Combine(Path.GetTempPath(), "BookKiosk_BooksQA_" + Guid.NewGuid().ToString("N"));
     private readonly string? sql;
+    private readonly string publicBaseUrl;
     private bool ready;
     public string UploadRoot => Path.Combine(root, "uploads", "books");
-    public BooksApiTestHost(string? sql = null) { this.sql = sql; Directory.CreateDirectory(root); }
+    public BooksApiTestHost(string? sql = null, string publicBaseUrl = "https://api.bookkiosk.test/")
+    {
+        this.sql = sql;
+        this.publicBaseUrl = publicBaseUrl;
+        Directory.CreateDirectory(root);
+    }
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
         builder.ConfigureHostConfiguration(c => c.AddInMemoryCollection(new Dictionary<string,string?>
         {
             ["Jwt:Key"] = key, ["ApiSettings:ApiKey"] = key,
-            ["ApiSettings:PublicBaseUrl"] = "https://api.bookkiosk.test/",
+            ["ApiSettings:PublicBaseUrl"] = publicBaseUrl,
             ["AllowedHosts"] = "localhost;127.0.0.1;[::1];api.bookkiosk.test",
             ["Jwt:Issuer"] = "BooksQA", ["Jwt:Audience"] = "BooksQA"
         }));
