@@ -15,7 +15,6 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public string Author { get; set; } = string.Empty;
         public string? Publisher { get; set; }
         public string? ImageUrl { get; set; }
-        public decimal CostPrice { get; set; }
         public decimal SellingPrice { get; set; }
         public int StockQuantity { get; set; }
         public int ReservedQuantity { get; set; }
@@ -57,6 +56,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
     }
+    public class PosAreaDto { public int AreaId { get; set; } public string Name { get; set; } = string.Empty; }
 
     public class PosPromotionOrderDiscountDto
     {

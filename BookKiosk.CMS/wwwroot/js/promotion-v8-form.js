@@ -5,7 +5,7 @@
     const rows = document.getElementById('product-discount-rows');
     const modalElement = document.getElementById('book-search-modal');
     const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
-    let page = 1, totalPages = 1, controller;
+    let page = 1, totalPages = 1, controller, searchVersion = 0;
     const type = () => Number(form.querySelector('[name="PromotionType"]:checked')?.value || 1);
     const money = input => window.BookKioskMoneyInput?.getValue(input)?.value ?? 0;
     const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
@@ -35,9 +35,27 @@
 
     async function search(targetPage = 1) {
         controller?.abort(); controller = new AbortController();
+        const requestVersion = ++searchVersion;
         const keyword = document.getElementById('book-search-keyword').value.trim();
-        const response = await fetch(`/Promotions/SearchBooks?keyword=${encodeURIComponent(keyword)}&page=${targetPage}&pageSize=10`, { signal: controller.signal });
-        const result = await response.json();
+        const params = new URLSearchParams({ keyword, page: String(targetPage), pageSize: '10' });
+        const category = document.getElementById('book-search-category').value;
+        const area = document.getElementById('book-search-area').value;
+        const priceMin = window.BookKioskMoneyInput?.getValue(document.getElementById('book-search-price-min'));
+        const priceMax = window.BookKioskMoneyInput?.getValue(document.getElementById('book-search-price-max'));
+        if (category) params.set('categoryId', category);
+        if (area) params.set('areaId', area);
+        if (priceMin?.value != null) params.set('sellingPriceMin', String(priceMin.value));
+        if (priceMax?.value != null) params.set('sellingPriceMax', String(priceMax.value));
+        params.set('availableOnly', String(document.getElementById('book-search-available').checked));
+        let response, result;
+        try {
+            response = await fetch(`/Promotions/SearchBooks?${params}`, { signal: controller.signal });
+            result = await response.json();
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            throw error;
+        }
+        if (requestVersion !== searchVersion) return;
         if (!response.ok || !result.success) throw new Error(result.message || 'Không tải được danh sách sách.');
         page = result.page; totalPages = result.totalPages || 1;
         const region = document.getElementById('book-search-results'); region.replaceChildren();

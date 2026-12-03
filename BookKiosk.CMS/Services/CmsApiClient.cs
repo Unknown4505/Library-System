@@ -259,7 +259,10 @@ namespace BookKiosk.CMS.Services
             int pageSize = 12,
             string? keyword = null,
             int? categoryId = null,
-            int? areaId = null)
+            int? areaId = null,
+            decimal? sellingPriceMin = null,
+            decimal? sellingPriceMax = null,
+            bool? availableOnly = null)
         {
             var queryParams = new List<string>
             {
@@ -282,6 +285,9 @@ namespace BookKiosk.CMS.Services
             {
                 queryParams.Add($"areaId={areaId.Value}");
             }
+            if (sellingPriceMin.HasValue) queryParams.Add($"sellingPriceMin={sellingPriceMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            if (sellingPriceMax.HasValue) queryParams.Add($"sellingPriceMax={sellingPriceMax.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            if (availableOnly.HasValue) queryParams.Add($"availableOnly={availableOnly.Value.ToString().ToLowerInvariant()}");
 
             var endpoint = $"/api/books?{string.Join("&", queryParams)}";
             return await GetAsync<PaginatedResult<BookDto>>(endpoint);

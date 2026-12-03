@@ -59,6 +59,26 @@
                 </div>
             </div>
 
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div><h6 class="fw-bold mb-1"><i class="fas fa-book-open text-primary me-2"></i>Tìm sách thủ công</h6><small class="text-muted">Dùng khi không có hoặc không đọc được barcode. Danh sách đang nhập không bị xóa khi tìm kiếm.</small></div>
+                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#manualBookSearch">Mở tìm kiếm</button>
+                    </div>
+                    <div class="collapse mt-3" id="manualBookSearch">
+                        <div class="row g-2">
+                            <div class="col-md-8"><input id="manualBookKeyword" maxlength="200" class="form-control" placeholder="Tên sách, tác giả, barcode hoặc nhà xuất bản" /></div>
+                            <div class="col-md-2"><input id="manualBookCategory" type="number" min="1" class="form-control" placeholder="ID thể loại" /></div>
+                            <div class="col-md-2"><input id="manualBookArea" type="number" min="1" class="form-control" placeholder="ID khu vực" /></div>
+                            <div class="col-12 d-flex gap-2"><button type="button" id="manualBookSearchButton" class="btn btn-primary">Tìm sách</button><button type="button" id="manualBookSearchReset" class="btn btn-outline-secondary">Xóa lọc</button></div>
+                        </div>
+                        <div id="manualBookSearchMessage" class="small text-muted mt-2" aria-live="polite"></div>
+                        <div id="manualBookSearchResults" class="list-group mt-2"></div>
+                        <div id="manualBookSearchPaging" class="mt-2"></div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Bảng Danh mục sách trong phiếu nhập -->
             <div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
                 <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
@@ -183,6 +203,51 @@
         const btnSubmit = document.getElementById('btnSubmitReceipt');
         const btnClear = document.getElementById('btnClearAll');
         const itemCountBadge = document.getElementById('itemCountBadge');
+        let manualSearchController;
+
+        async function searchManualBooks(page = 1) {
+            manualSearchController?.abort();
+            manualSearchController = new AbortController();
+            const params = new URLSearchParams({ page: String(page), pageSize: '10' });
+            const keyword = document.getElementById('manualBookKeyword').value.trim();
+            const categoryId = document.getElementById('manualBookCategory').value;
+            const areaId = document.getElementById('manualBookArea').value;
+            if (keyword) params.set('keyword', keyword);
+            if (categoryId) params.set('categoryId', categoryId);
+            if (areaId) params.set('areaId', areaId);
+            const message = document.getElementById('manualBookSearchMessage');
+            const results = document.getElementById('manualBookSearchResults');
+            message.textContent = 'Đang tìm sách...';
+            try {
+                const response = await fetch('/Inventory/SearchBooks?' + params, { signal: manualSearchController.signal });
+                const data = await response.json();
+                if (!data.success) throw new Error(data.message || 'Không thể tìm sách.');
+                results.replaceChildren();
+                for (const book of data.items || []) {
+                    const button = document.createElement('button');
+                    button.type = 'button'; button.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+                    const label = document.createElement('span'); label.textContent = `${book.title} — ${book.author || 'Không rõ tác giả'} — ${book.barcode || 'Không barcode'}`;
+                    const add = document.createElement('span'); add.className = 'badge bg-primary'; add.textContent = 'Thêm';
+                    button.append(label, add);
+                    button.addEventListener('click', () => addOrIncrementItem({ bookId: book.bookId, barcode: book.barcode || '', title: book.title, author: book.author || '', imageUrl: book.imageUrl || '', stockQuantity: book.stockQuantity || 0, costPrice: book.costPrice || 0 }));
+                    results.append(button);
+                }
+                message.textContent = `${data.totalCount || 0} kết quả`;
+                const paging = document.getElementById('manualBookSearchPaging'); paging.replaceChildren();
+                for (const [label, target, disabled] of [['Trước', page - 1, page <= 1], [`Trang ${page}/${data.totalPages || 1}`, page, true], ['Sau', page + 1, page >= (data.totalPages || 1)]]) {
+                    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary me-2'; button.textContent = label; button.disabled = disabled;
+                    if (!disabled) button.addEventListener('click', () => searchManualBooks(target)); paging.append(button);
+                }
+            } catch (error) {
+                if (error.name !== 'AbortError') message.textContent = error.message || 'Không thể tìm sách.';
+            }
+        }
+
+        document.getElementById('manualBookSearchButton')?.addEventListener('click', () => searchManualBooks(1));
+        document.getElementById('manualBookSearchReset')?.addEventListener('click', () => {
+            ['manualBookKeyword', 'manualBookCategory', 'manualBookArea'].forEach(id => document.getElementById(id).value = '');
+            searchManualBooks(1);
+        });
 
         // Luôn giữ focus cho ô quét mã vạch
         window.addEventListener('DOMContentLoaded', () => {

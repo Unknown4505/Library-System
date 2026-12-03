@@ -2,14 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using BookKiosk.CMS.Models.Promotions;
+using BookKiosk.CMS.Models.Common;
+using BookKiosk.Application.DTOs.Search;
+using BookKiosk.Domain.Enums;
 
 namespace BookKiosk.CMS.ViewModels.Promotions
 {
     public class PromotionListViewModel
     {
-        public IEnumerable<PromotionDto> Promotions { get; set; } = new List<PromotionDto>();
+        public PaginatedResult<PromotionSearchItemDto> Results { get; set; } = new();
         public string? Keyword { get; set; }
         public string CurrentStatus { get; set; } = "all"; // all, active, upcoming, expired, inactive
+        public PromotionType? PromotionType { get; set; }
+        public DateOnly? EffectiveFrom { get; set; }
+        public DateOnly? EffectiveTo { get; set; }
+        public VoucherQuotaStatus? VoucherQuota { get; set; }
+        public bool? MemberOnly { get; set; }
+        public int Page { get; set; } = 1;
         
         public int TotalCount { get; set; }
         public int ActiveCount { get; set; }
@@ -28,6 +37,23 @@ namespace BookKiosk.CMS.ViewModels.Promotions
         public decimal SellingPrice { get; set; }
         public int StockQuantity { get; set; }
         public decimal DiscountAmount { get; set; } = 10000;
+    }
+
+    public sealed class RedemptionListViewModel
+    {
+        public int PromotionId { get; set; }
+        public string PromotionName { get; set; } = string.Empty;
+        public PaginatedResult<RedemptionSearchItemDto> Results { get; set; } = new();
+        public string? Keyword { get; set; }
+        public VoucherRedemptionStatus? Status { get; set; }
+        public bool? IsMember { get; set; }
+        public DateOnly? CreatedFrom { get; set; }
+        public DateOnly? CreatedTo { get; set; }
+        public DateOnly? RedeemedFrom { get; set; }
+        public DateOnly? RedeemedTo { get; set; }
+        public DateOnly? ReleasedFrom { get; set; }
+        public DateOnly? ReleasedTo { get; set; }
+        public int Page { get; set; } = 1;
     }
 
     public class OrderDiscountTierViewModel
