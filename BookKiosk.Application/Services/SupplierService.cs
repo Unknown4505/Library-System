@@ -149,13 +149,25 @@ public class SupplierService : ISupplierService
 
     public async Task<bool> SetStatusAsync(int id, bool isActive)
     {
-        var supplier = await _supplierRepository.GetByIdAsync(id)
-            ?? throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
-        if (supplier.IsActive == isActive) return true;
-        supplier.IsActive = isActive;
-        await _supplierRepository.UpdateAsync(supplier);
-        await _unitOfWork.SaveChangesAsync();
-        return true;
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var supplier = await _supplierRepository.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
+            if (supplier.IsActive != isActive)
+            {
+                supplier.IsActive = isActive;
+                await _supplierRepository.UpdateAsync(supplier);
+                await _unitOfWork.SaveChangesAsync();
+            }
+            await _unitOfWork.CommitAsync();
+            return true;
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     private static SupplierDto Map(Supplier s) => new()

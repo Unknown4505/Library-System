@@ -135,16 +135,27 @@ public class BookRepository : IBookRepository
     public async Task UpdateAsync(Book book)
     {
         await using var transaction = await BeginSerializableIfSupportedAsync();
+        var current = await _context.Books.FirstOrDefaultAsync(b => b.BookId == book.BookId)
+            ?? throw new KeyNotFoundException($"Không tìm thấy sách với ID = {book.BookId}");
         await ValidatePlacementAsync(book.CategoryId, book.AreaId);
-        var wasActive = _context.Entry(book).OriginalValues.GetValue<bool>(nameof(Book.IsActive));
-        if (wasActive && !book.IsActive)
+        if (current.IsActive && !book.IsActive)
         {
             var hasPendingOrder = await _context.OrderDetails.AnyAsync(d => d.BookId == book.BookId &&
                 d.Order != null && d.Order.OrderStatus == OrderStatus.Pending);
-            if (book.ReservedQuantity > 0 || hasPendingOrder)
+            if (current.ReservedQuantity > 0 || hasPendingOrder)
                 throw new ConflictException("Không thể ngừng kinh doanh sách đang được giữ chỗ hoặc thuộc đơn hàng chờ thanh toán.");
         }
-        _context.Books.Update(book);
+        current.Title = book.Title;
+        current.Author = book.Author;
+        current.Publisher = book.Publisher;
+        current.ImageUrl = book.ImageUrl;
+        current.CostPrice = book.CostPrice;
+        current.SellingPrice = book.SellingPrice;
+        // Inventory is owned by receipt/adjustment/checkout/payment flows. Catalog edits
+        // must never overwrite a quantity that changed concurrently in one of those flows.
+        current.CategoryId = book.CategoryId;
+        current.AreaId = book.AreaId;
+        current.IsActive = book.IsActive;
         await _context.SaveChangesAsync();
         if (transaction != null) await transaction.CommitAsync();
     }

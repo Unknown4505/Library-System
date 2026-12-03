@@ -17,8 +17,15 @@ public class UnitOfWork : IUnitOfWork
 
     public UnitOfWork(ApplicationDbContext context) => _context = context;
 
-    public async Task BeginTransactionAsync() => _transaction = await _context.Database.BeginTransactionAsync();
-    public async Task BeginTransactionAsync(System.Data.IsolationLevel isolationLevel) => _transaction = await _context.Database.BeginTransactionAsync(isolationLevel);
+    public async Task BeginTransactionAsync()
+    {
+        if (_context.Database.IsRelational()) _transaction = await _context.Database.BeginTransactionAsync();
+    }
+    public async Task BeginTransactionAsync(System.Data.IsolationLevel isolationLevel)
+    {
+        if (_context.Database.IsRelational())
+            _transaction = await _context.Database.BeginTransactionAsync(isolationLevel);
+    }
     public async Task CommitAsync()
     {
         var transaction = _transaction;
@@ -240,11 +247,29 @@ public class PromotionRepository : IPromotionRepository
             .Include(p => p.OrderDiscount)
             .Include(p => p.OrderDiscountTiers)
             .Include(p => p.ProductDiscounts)
-            .Include(p => p.VoucherDiscount).ThenInclude(v => v!.Redemptions);
+            .Include(p => p.VoucherDiscount);
         var totalCount = await query.CountAsync();
         var items = await query.OrderByDescending(p => p.PromotionId)
             .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
         return (items, totalCount);
+    }
+    public async Task<IReadOnlyDictionary<int, (int Reserved, int Redeemed)>> GetVoucherUsageByPromotionIdsAsync(
+        IEnumerable<int> promotionIds)
+    {
+        var ids = promotionIds.Distinct().ToArray();
+        if (ids.Length == 0) return new Dictionary<int, (int Reserved, int Redeemed)>();
+        var rows = await _context.VoucherRedemptions.AsNoTracking()
+            .Where(r => ids.Contains(r.PromotionId) &&
+                (r.Status == VoucherRedemptionStatus.Reserved || r.Status == VoucherRedemptionStatus.Redeemed))
+            .GroupBy(r => r.PromotionId)
+            .Select(group => new
+            {
+                PromotionId = group.Key,
+                Reserved = group.Count(r => r.Status == VoucherRedemptionStatus.Reserved),
+                Redeemed = group.Count(r => r.Status == VoucherRedemptionStatus.Redeemed)
+            })
+            .ToListAsync();
+        return rows.ToDictionary(row => row.PromotionId, row => (row.Reserved, row.Redeemed));
     }
     public async Task<Promotion?> GetByIdAsync(int id) =>
         await _context.Promotions

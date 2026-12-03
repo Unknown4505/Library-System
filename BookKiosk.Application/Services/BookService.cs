@@ -111,24 +111,18 @@ public class BookService : IBookService
 
     public async Task<ApiResponseDto<bool>> UpdateBookAsync(int id, UpdateBookDto dto)
     {
-        var book = await _bookRepository.GetByIdAsync(id);
-        if (book == null)
+        var book = new Book
+        {
+            BookId = id, Title = dto.Title, Author = dto.Author, Publisher = dto.Publisher,
+            ImageUrl = dto.ImageUrl, CostPrice = dto.CostPrice, SellingPrice = dto.SellingPrice,
+            StockQuantity = dto.StockQuantity, CategoryId = dto.CategoryId, AreaId = dto.AreaId,
+            IsActive = dto.IsActive
+        };
+        try { await _bookRepository.UpdateAsync(book); }
+        catch (KeyNotFoundException)
         {
             return ApiResponseDto<bool>.Error("NOT_FOUND", $"Không tìm thấy sách với ID = {id}");
         }
-
-        book.Title = dto.Title;
-        book.Author = dto.Author;
-        book.Publisher = dto.Publisher;
-        book.ImageUrl = dto.ImageUrl;
-        book.CostPrice = dto.CostPrice;
-        book.SellingPrice = dto.SellingPrice;
-        book.StockQuantity = dto.StockQuantity;
-        book.CategoryId = dto.CategoryId;
-        book.AreaId = dto.AreaId;
-        book.IsActive = dto.IsActive;
-
-        await _bookRepository.UpdateAsync(book);
 
         return ApiResponseDto<bool>.Ok(true, "Cập nhật sách thành công.");
     }

@@ -739,7 +739,7 @@
         feedback('Đang tải dữ liệu nhân sự…');
         list.replaceChildren();
         get('mini-hr-paging').hidden = true;
-        const query = { page };
+        const query = { page, pageSize: 10 };
         if (resource === 'employees') {
             const active = value('employee-status');
             Object.assign(query, { keyword: value('employee-search'), employmentType: index(types, value('employee-type')),
@@ -752,8 +752,7 @@
             if (admin) Object.assign(query, { employeeId: value('salary-employee-filter'), status: index(salaryStatuses, value('salary-status')) });
         }
         const data = await read(resource, query);
-        const items = resource === 'salary' && !admin ? data.filter(item => item.status === 2 &&
-            (!query.payMonth || item.payMonth === Number(query.payMonth)) && (!query.payYear || item.payYear === Number(query.payYear))) : data.items;
+        const items = data.items;
         if (!Array.isArray(items)) throw new Error('API nhân sự không trả danh sách hợp lệ.');
         snapshot = items;
         if (resource === 'employees') table(list, ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Tài khoản', 'Trạng thái'], items,

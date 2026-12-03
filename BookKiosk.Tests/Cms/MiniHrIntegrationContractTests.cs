@@ -36,6 +36,18 @@ public sealed class MiniHrIntegrationContractTests
         controller.Should().Contain("operation is \"finalize\" ? null : body");
     }
 
+    [Fact]
+    public void Own_salary_uses_the_same_paginated_contract_and_server_side_filters_as_admin()
+    {
+        var js=ReadCms("wwwroot","js","mini-hr-live.js");
+        var controller=ReadCms("Controllers","MiniHrController.cs");
+        js.Should().Contain("const query = { page, pageSize: 10 }");
+        js.Should().Contain("const items = data.items;");
+        js.Should().NotContain("data.filter(item => item.status === 2");
+        controller.Should().Contain("key is \"payMonth\" or \"payYear\" or \"page\" or \"pageSize\"");
+        controller.Should().Contain("path + \"/me\"");
+    }
+
     private static string ReadCms(params string[] parts)
     {
         var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","BookKiosk.CMS"));

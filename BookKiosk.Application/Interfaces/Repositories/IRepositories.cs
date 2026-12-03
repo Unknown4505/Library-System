@@ -56,6 +56,8 @@ public interface IPromotionRepository
     Task<IEnumerable<Promotion>> GetAllActiveAsync();
     Task<IEnumerable<Promotion>> GetAllAsync();
     Task<(IEnumerable<Promotion> Items, int TotalCount)> GetPagedAsync(int page, int pageSize);
+    Task<IReadOnlyDictionary<int, (int Reserved, int Redeemed)>> GetVoucherUsageByPromotionIdsAsync(
+        IEnumerable<int> promotionIds);
     Task<Promotion?> GetByIdAsync(int id);
     Task AddAsync(Promotion promotion);
     Task<bool> ToggleActiveAsync(int id, bool isActive);

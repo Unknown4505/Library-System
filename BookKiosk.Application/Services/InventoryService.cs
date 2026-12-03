@@ -34,12 +34,14 @@ public class InventoryService : IInventoryService
     {
         if (receipt.ImportReceiptDetails == null || !receipt.ImportReceiptDetails.Any())
             return ApiResponseDto<object>.Error("BAD_REQUEST", "Phiếu nhập kho không có chi tiết sách.");
-        if (!await _inventoryRepository.IsSupplierActiveAsync(receipt.SupplierId))
-            return ApiResponseDto<object>.Error("CONFLICT", "Nhà cung cấp không tồn tại hoặc đã ngừng hoạt động.");
-
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
+            if (!await _inventoryRepository.IsSupplierActiveAsync(receipt.SupplierId))
+            {
+                await _unitOfWork.RollbackAsync();
+                return ApiResponseDto<object>.Error("CONFLICT", "Nhà cung cấp không tồn tại hoặc đã ngừng hoạt động.");
+            }
             receipt.CreatedAt = DateTime.UtcNow;
             if (receipt.UserId == 0) receipt.UserId = 1;
 
@@ -104,18 +106,14 @@ public class InventoryService : IInventoryService
         if (dto.ActualQuantity < 0)
             throw new ArgumentException("Số lượng tồn thực tế phải lớn hơn hoặc bằng 0.");
 
-        var book = await _inventoryRepository.GetBookByIdAsync(dto.BookId);
-        if (book == null)
-            throw new KeyNotFoundException($"Không tìm thấy sách với ID {dto.BookId}.");
-
-        if (dto.ActualQuantity < book.ReservedQuantity)
-        {
-            throw new InvalidOperationException($"Số lượng tồn kho thực tế ({dto.ActualQuantity}) không thể nhỏ hơn số lượng đang giữ chỗ ({book.ReservedQuantity}) cho các đơn hàng chưa hoàn tất. Vui lòng đợi các đơn hàng được xử lý hoặc hủy trước khi điều chỉnh.");
-        }
-
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
+            var book = await _inventoryRepository.GetBookByIdAsync(dto.BookId);
+            if (book == null)
+                throw new KeyNotFoundException($"Không tìm thấy sách với ID {dto.BookId}.");
+            if (dto.ActualQuantity < book.ReservedQuantity)
+                throw new InvalidOperationException($"Số lượng tồn kho thực tế ({dto.ActualQuantity}) không thể nhỏ hơn số lượng đang giữ chỗ ({book.ReservedQuantity}) cho các đơn hàng chưa hoàn tất. Vui lòng đợi các đơn hàng được xử lý hoặc hủy trước khi điều chỉnh.");
             var updated = await _inventoryRepository.AdjustStockAsync(dto.BookId, dto.ActualQuantity);
             if (!updated)
                 throw new InvalidOperationException("Không thể cập nhật số lượng tồn kho.");
@@ -209,7 +207,7 @@ public class InventoryService : IInventoryService
                 throw new ArgumentException($"Giá nhập sách (ID: {item.BookId}) không được âm.");
         }
 
-        await _unitOfWork.BeginTransactionAsync();
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
             if (!await _inventoryRepository.IsSupplierActiveAsync(dto.SupplierId))

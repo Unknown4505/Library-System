@@ -50,7 +50,11 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         if (!User.IsInRole("Admin"))
         {
             if (resource != "salary" || id.HasValue) return Forbid();
-            return await Forward(api, HttpMethod.Get, path + "/me", null, cancellationToken);
+            var ownRoute = QueryHelpers.AddQueryString(path + "/me",
+                filters.Where(key => key is "payMonth" or "payYear" or "page" or "pageSize")
+                    .Where(Request.Query.ContainsKey)
+                    .ToDictionary(key => key, key => (string?)Request.Query[key].ToString()));
+            return await Forward(api, HttpMethod.Get, ownRoute, null, cancellationToken);
         }
 
         var route = id.HasValue ? $"{path}/{id.Value}" : QueryHelpers.AddQueryString(path,
