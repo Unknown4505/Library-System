@@ -419,25 +419,50 @@
             PosApp.PromoModule.suggestBestPromo(subTotal);
         }
 
+        let bookSearchController;
+        let bookSearchVersion = 0;
+
         async function performBookSearch() {
             const keyword = document.getElementById('posSearchKeyword').value.trim();
             const categoryId = document.getElementById('posSearchCategory').value;
+            const areaId = document.getElementById('posSearchArea')?.value;
+            const priceMinResult = window.BookKioskMoneyInput?.getValue(document.getElementById('posPriceMin'));
+            const priceMaxResult = window.BookKioskMoneyInput?.getValue(document.getElementById('posPriceMax'));
+            if (priceMinResult && !priceMinResult.valid) {
+                document.getElementById('posPriceMin')?.reportValidity();
+                return;
+            }
+            if (priceMaxResult && !priceMaxResult.valid) {
+                document.getElementById('posPriceMax')?.reportValidity();
+                return;
+            }
+            const priceMin = priceMinResult?.value;
+            const priceMax = priceMaxResult?.value;
 
-            if (!keyword && !categoryId) {
+            if (!keyword && !categoryId && !areaId && priceMin == null && priceMax == null) {
                 if (typeof showToast === 'function') {
-                    showToast('Vui lòng nhập từ khóa hoặc chọn danh mục để tìm sách.', 'info');
+                    showToast('Vui lòng nhập từ khóa hoặc chọn ít nhất một bộ lọc để tìm sách.', 'info');
                 }
                 return;
             }
 
+            bookSearchController?.abort();
+            bookSearchController = new AbortController();
+            const requestVersion = ++bookSearchVersion;
             if (typeof showLoading === 'function') showLoading('Đang tìm kiếm sách...');
 
             try {
                 let url = `/Pos/SearchBooks?keyword=${encodeURIComponent(keyword)}&page=1&pageSize=12`;
                 if (categoryId) url += `&categoryId=${encodeURIComponent(categoryId)}`;
+                const availableOnly = document.getElementById('posAvailableOnly')?.checked !== false;
+                if (areaId) url += `&areaId=${encodeURIComponent(areaId)}`;
+                if (priceMin != null) url += `&sellingPriceMin=${encodeURIComponent(priceMin)}`;
+                if (priceMax != null) url += `&sellingPriceMax=${encodeURIComponent(priceMax)}`;
+                url += `&availableOnly=${availableOnly}`;
 
-                const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const response = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: bookSearchController.signal });
                 const result = await response.json();
+                if (requestVersion !== bookSearchVersion) return;
 
                 if (result.success && result.data && result.data.items) {
                     renderSearchResults(result.data.items);
@@ -447,12 +472,13 @@
                     }
                 }
             } catch (err) {
+                if (err?.name === 'AbortError') return;
                 console.error('Lỗi tìm kiếm sách:', err);
                 if (typeof showToast === 'function') {
                     showToast('Lỗi kết nối khi tìm kiếm sách.', 'danger');
                 }
             } finally {
-                if (typeof hideLoading === 'function') hideLoading();
+                if (requestVersion === bookSearchVersion && typeof hideLoading === 'function') hideLoading();
             }
         }
 

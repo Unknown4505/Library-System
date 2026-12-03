@@ -12,6 +12,7 @@ namespace BookKiosk.CMS.ViewModels.Pos
         public string CashierName { get; set; } = "Thu ngân";
 
         public IEnumerable<PosCategoryDto> Categories { get; set; } = new List<PosCategoryDto>();
+        public IEnumerable<PosAreaDto> Areas { get; set; } = new List<PosAreaDto>();
         public IEnumerable<PosPromotionDto> ActivePromotions { get; set; } = new List<PosPromotionDto>();
     }
 }
