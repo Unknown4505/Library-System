@@ -224,13 +224,7 @@
 
             const existing = cartItems.find(i => i.bookId === book.bookId);
             if (existing) {
-                if (existing.quantity + 1 > book.availableStock) {
-                    if (typeof showToast === 'function') {
-                        showToast(`Không thể thêm! Tồn kho khả dụng chỉ còn ${book.availableStock} cuốn.`, 'warning');
-                    }
-                    return;
-                }
-                existing.quantity += 1;
+                if (!setQuantity(existing.bookId, existing.quantity + 1)) return;
             } else {
                 cartItems.push({
                     bookId: book.bookId,
@@ -240,36 +234,61 @@
                     availableStock: Number(book.availableStock) || 0,
                     quantity: 1
                 });
+
+                renderCart();
             }
 
-            renderCart();
             if (typeof showToast === 'function') {
                 showToast(`Đã thêm: ${book.title}`, 'success');
             }
         }
 
-        function updateQuantity(bookId, delta) {
+        function setQuantity(bookId, requestedQuantity, options = {}) {
             const item = cartItems.find(i => i.bookId === bookId);
-            if (!item) return;
+            if (!item) return false;
 
-            const targetQty = item.quantity + delta;
+            const normalizedQuantity = typeof requestedQuantity === 'string'
+                ? requestedQuantity.trim()
+                : requestedQuantity;
+            const hasValidIntegerFormat = typeof normalizedQuantity === 'number'
+                ? Number.isInteger(normalizedQuantity)
+                : /^\d+$/.test(normalizedQuantity);
+            const targetQty = Number(normalizedQuantity);
 
-            if (targetQty <= 0) {
-                if (confirm(`Bạn có muốn xóa cuốn "${item.title}" khỏi giỏ hàng?`)) {
-                    removeItem(bookId);
+            if (!hasValidIntegerFormat || !Number.isSafeInteger(targetQty) || targetQty < 1) {
+                if (options.removeWhenZero && targetQty <= 0) {
+                    if (confirm(`Bạn có muốn xóa cuốn "${item.title}" khỏi giỏ hàng?`)) {
+                        removeItem(bookId);
+                        return true;
+                    }
+                } else if (typeof showToast === 'function') {
+                    showToast('Số lượng phải là số nguyên lớn hơn hoặc bằng 1.', 'warning');
                 }
-                return;
+
+                renderCart();
+                return false;
             }
 
             if (targetQty > item.availableStock) {
                 if (typeof showToast === 'function') {
                     showToast(`Không thể vượt quá tồn kho khả dụng (${item.availableStock} cuốn)!`, 'warning');
                 }
-                return;
+                renderCart();
+                return false;
             }
 
-            item.quantity = targetQty;
-            renderCart();
+            if (item.quantity !== targetQty) {
+                item.quantity = targetQty;
+                renderCart();
+            }
+
+            return true;
+        }
+
+        function updateQuantity(bookId, delta) {
+            const item = cartItems.find(i => i.bookId === bookId);
+            if (!item) return;
+            setQuantity(bookId, item.quantity + delta, { removeWhenZero: true });
         }
 
         function removeItem(bookId) {
@@ -361,9 +380,27 @@
                 btnMinus.textContent = '-';
                 btnMinus.addEventListener('click', () => updateQuantity(item.bookId, -1));
 
-                const qtySpan = document.createElement('span');
-                qtySpan.className = 'qty-input fw-bold';
-                qtySpan.textContent = item.quantity.toString();
+                const qtyInput = document.createElement('input');
+                qtyInput.type = 'number';
+                qtyInput.min = '1';
+                qtyInput.max = item.availableStock.toString();
+                qtyInput.step = '1';
+                qtyInput.inputMode = 'numeric';
+                qtyInput.className = 'form-control form-control-sm qty-input fw-bold text-center';
+                qtyInput.value = item.quantity.toString();
+                qtyInput.setAttribute('aria-label', `Số lượng ${item.title}`);
+                qtyInput.addEventListener('focus', () => qtyInput.select());
+                qtyInput.addEventListener('change', () => setQuantity(item.bookId, qtyInput.value));
+                qtyInput.addEventListener('keydown', e => {
+                    if (['e', 'E', '+', '-', '.', ','].includes(e.key)) {
+                        e.preventDefault();
+                        return;
+                    }
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        qtyInput.blur();
+                    }
+                });
 
                 const btnPlus = document.createElement('button');
                 btnPlus.type = 'button';
@@ -372,7 +409,7 @@
                 btnPlus.addEventListener('click', () => updateQuantity(item.bookId, 1));
 
                 qtyGroup.appendChild(btnMinus);
-                qtyGroup.appendChild(qtySpan);
+                qtyGroup.appendChild(qtyInput);
                 qtyGroup.appendChild(btnPlus);
                 tdQty.appendChild(qtyGroup);
                 tr.appendChild(tdQty);

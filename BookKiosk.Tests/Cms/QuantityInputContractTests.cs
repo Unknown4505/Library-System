@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using FluentAssertions;
+using Xunit;
+
+namespace BookKiosk.Tests.Cms;
+
+public sealed class QuantityInputContractTests
+{
+    private static string GetRepositoryRoot()
+    {
+        var candidate = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        if (Directory.Exists(Path.Combine(candidate, "BookKiosk.CMS"))) return candidate;
+
+        candidate = Directory.GetCurrentDirectory();
+        if (Directory.Exists(Path.Combine(candidate, "BookKiosk.CMS"))) return candidate;
+
+        throw new DirectoryNotFoundException("Không tìm thấy thư mục gốc của Library-System.");
+    }
+
+    [Fact]
+    public void Pos_quantity_editor_keeps_minus_input_plus_together_and_uses_shared_validation()
+    {
+        var js = File.ReadAllText(Path.Combine(GetRepositoryRoot(), "BookKiosk.CMS", "wwwroot", "js", "pos.js"));
+
+        js.Should().Contain("function setQuantity(bookId, requestedQuantity");
+        js.Should().Contain("setQuantity(existing.bookId, existing.quantity + 1)");
+        js.Should().Contain("setQuantity(bookId, item.quantity + delta");
+        js.Should().Contain("qtyInput.type = 'number'");
+        js.Should().Contain("qtyInput.min = '1'");
+        js.Should().Contain("qtyInput.max = item.availableStock.toString()");
+
+        var minusIndex = js.IndexOf("qtyGroup.appendChild(btnMinus)", StringComparison.Ordinal);
+        var inputIndex = js.IndexOf("qtyGroup.appendChild(qtyInput)", StringComparison.Ordinal);
+        var plusIndex = js.IndexOf("qtyGroup.appendChild(btnPlus)", StringComparison.Ordinal);
+
+        minusIndex.Should().BeGreaterThan(-1);
+        inputIndex.Should().BeGreaterThan(minusIndex);
+        plusIndex.Should().BeGreaterThan(inputIndex);
+    }
+
+    [Fact]
+    public void Kiosk_quantity_editor_keeps_minus_input_plus_together_and_opens_numeric_keypad()
+    {
+        var root = GetRepositoryRoot();
+        var xaml = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "CartView.xaml"));
+        var service = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Services", "CartService.cs"));
+
+        var minusIndex = xaml.IndexOf("Content=\"-\"", StringComparison.Ordinal);
+        var inputIndex = xaml.IndexOf("x:Name=\"QuantityTextBox\"", StringComparison.Ordinal);
+        var plusIndex = xaml.IndexOf("Content=\"+\"", StringComparison.Ordinal);
+
+        minusIndex.Should().BeGreaterThan(-1);
+        inputIndex.Should().BeGreaterThan(minusIndex);
+        plusIndex.Should().BeGreaterThan(inputIndex);
+        xaml.Should().Contain("x:Name=\"QuantityKeyboardPopup\"");
+        xaml.Should().Contain("x:Name=\"QuantityNumpad\"");
+
+        var keyboard = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "VirtualKeyboardControl.xaml.cs"));
+        keyboard.Should().Contain("public void ReplaceOnNextInput()");
+
+        service.Should().Contain("public bool SetQuantity(int bookId, int quantity)");
+        service.Should().Contain("quantity > item.Book.AvailableStock");
+        service.Should().Contain("SetQuantity(book.BookId, existingItem.Quantity + 1)");
+        service.Should().Contain("SetQuantity(bookId, existingItem.Quantity - 1)");
+    }
+
+    [Fact]
+    public void Inventory_receipt_scan_and_direct_input_share_one_quantity_validator()
+    {
+        var view = File.ReadAllText(Path.Combine(
+            GetRepositoryRoot(),
+            "BookKiosk.CMS",
+            "Views",
+            "Inventory",
+            "Create.cshtml"));
+
+        view.Should().Contain("function setDraftItemQuantity(bookId, requestedQuantity)");
+        view.Should().Contain("setDraftItemQuantity(book.bookId, existingItem.quantity + 1)");
+        view.Should().Contain("onchange=\"setDraftItemQuantity(${item.bookId}, this.value)\"");
+        view.Should().Contain("quantity > 99999");
+        view.Should().NotContain("quantity += 1");
+        view.Should().NotContain("parseInt(value)");
+    }
+}

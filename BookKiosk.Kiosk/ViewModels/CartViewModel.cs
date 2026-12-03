@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using BookKiosk.Kiosk.Models;
 using BookKiosk.Kiosk.Services;
@@ -71,6 +72,31 @@ namespace BookKiosk.Kiosk.ViewModels
             {
                 _cartService.RemoveItem(bookId);
             }
+        }
+
+        public async Task<bool> TrySetQuantityAsync(int bookId, string? rawQuantity)
+        {
+            var item = CartItems.FirstOrDefault(i => i.Book.BookId == bookId);
+            if (item == null)
+            {
+                return false;
+            }
+
+            if (!int.TryParse(rawQuantity, out var quantity) || quantity < 1)
+            {
+                await _dialogService.ShowDialogAsync("Số lượng phải là số nguyên lớn hơn hoặc bằng 1.", false);
+                return false;
+            }
+
+            if (quantity > item.Book.AvailableStock)
+            {
+                await _dialogService.ShowDialogAsync(
+                    $"Số lượng tối đa của sách này là {item.Book.AvailableStock} cuốn.",
+                    false);
+                return false;
+            }
+
+            return _cartService.SetQuantity(bookId, quantity);
         }
 
         private async void ExecuteCheckout(object parameter)

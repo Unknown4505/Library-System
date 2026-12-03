@@ -16,16 +16,15 @@ namespace BookKiosk.Kiosk.Services
             var existingItem = Items.FirstOrDefault(i => i.Book.BookId == book.BookId);
             if (existingItem != null)
             {
-                if (existingItem.Quantity < book.AvailableStock)
-                {
-                    existingItem.Quantity++;
-                }
+                SetQuantity(book.BookId, existingItem.Quantity + 1);
+                return;
             }
-            else
+
+            if (book.AvailableStock > 0)
             {
                 Items.Add(new CartItemModel { Book = book, Quantity = 1 });
+                CartChanged?.Invoke();
             }
-            CartChanged?.Invoke();
         }
 
         public void DecreaseItem(int bookId)
@@ -35,14 +34,30 @@ namespace BookKiosk.Kiosk.Services
             {
                 if (existingItem.Quantity > 1)
                 {
-                    existingItem.Quantity--;
-                    CartChanged?.Invoke();
+                    SetQuantity(bookId, existingItem.Quantity - 1);
                 }
                 else
                 {
                     RemoveItem(bookId);
                 }
             }
+        }
+
+        public bool SetQuantity(int bookId, int quantity)
+        {
+            var item = Items.FirstOrDefault(i => i.Book.BookId == bookId);
+            if (item == null || quantity < 1 || quantity > item.Book.AvailableStock)
+            {
+                return false;
+            }
+
+            if (item.Quantity != quantity)
+            {
+                item.Quantity = quantity;
+                CartChanged?.Invoke();
+            }
+
+            return true;
         }
 
         public void RemoveItem(int bookId)
