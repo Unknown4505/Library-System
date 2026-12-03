@@ -631,6 +631,29 @@ namespace BookKiosk.Tests.Cms
         }
 
         [Fact]
+        public async Task Create_OrderDiscount_DecimalTierMoney_DoesNotCallApi()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Tier decimal invalid",
+                PromotionType = 1,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                OrderDiscountTiers = new()
+                {
+                    new() { TierLevel = 1, MinOrderValue = 100000.5m, DiscountAmount = 10000 },
+                    new() { TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 30000 },
+                    new() { TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 60000 }
+                }
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
+        }
+
+        [Fact]
         public async Task Create_Voucher_NormalizesCodeAndSendsOnlyVoucherDetail()
         {
             var controller = CreateController();
@@ -674,6 +697,26 @@ namespace BookKiosk.Tests.Cms
                 VoucherDiscountAmount = 10000,
                 VoucherPerMemberLimit = 1,
                 VoucherMemberOnly = false
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Create_Voucher_DecimalMoney_DoesNotCallApi()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Voucher decimal invalid",
+                PromotionType = 3,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                VoucherCode = "DECIMAL10",
+                VoucherMinOrderValue = 100000.5m,
+                VoucherDiscountAmount = 10000
             };
 
             (await controller.Create(vm)).Should().BeOfType<ViewResult>();
