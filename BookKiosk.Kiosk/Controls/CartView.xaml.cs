@@ -13,6 +13,7 @@ namespace BookKiosk.Kiosk.Controls
     public partial class CartView : UserControl
     {
         private TextBox? _activeQuantityTextBox;
+        private TextBox? _rejectedQuantityTextBox;
         private bool _isCommittingQuantity;
         private bool _skipNextLostFocusCommit;
         private bool _isCheckoutRunning;
@@ -92,7 +93,7 @@ namespace BookKiosk.Kiosk.Controls
             if (e.Key != Key.Enter || sender is not TextBox textBox) return;
 
             e.Handled = true;
-            if (await CommitQuantityAsync(textBox))
+            if (await CommitTrackedQuantityAsync(textBox))
             {
                 CloseQuantityEditor();
             }
@@ -108,7 +109,7 @@ namespace BookKiosk.Kiosk.Controls
 
             if (sender is TextBox textBox)
             {
-                await CommitQuantityAsync(textBox);
+                await CommitTrackedQuantityAsync(textBox);
             }
         }
 
@@ -116,7 +117,7 @@ namespace BookKiosk.Kiosk.Controls
         {
             if (_activeQuantityTextBox == null) return;
 
-            if (await CommitQuantityAsync(_activeQuantityTextBox))
+            if (await CommitTrackedQuantityAsync(_activeQuantityTextBox))
             {
                 CloseQuantityEditor();
             }
@@ -136,10 +137,26 @@ namespace BookKiosk.Kiosk.Controls
             _isCheckoutRunning = true;
             try
             {
+                // LostFocus restores the last valid quantity after a rejected
+                // edit. Do not immediately confirm that older value: consume
+                // this checkout attempt so the customer can review it first.
+                if (_rejectedQuantityTextBox != null)
+                {
+                    _rejectedQuantityTextBox = null;
+                    return;
+                }
+
                 if (_activeQuantityTextBox != null
                     && (QuantityKeyboardPopup.IsOpen || _activeQuantityTextBox.IsKeyboardFocusWithin))
                 {
-                    if (!await CommitQuantityAsync(_activeQuantityTextBox)) return;
+                    if (!await CommitTrackedQuantityAsync(_activeQuantityTextBox))
+                    {
+                        // The checkout action itself surfaced the validation
+                        // error and restored the valid value. A later explicit
+                        // checkout is allowed to confirm that restored value.
+                        _rejectedQuantityTextBox = null;
+                        return;
+                    }
                     CloseQuantityEditor();
                 }
 
@@ -149,6 +166,20 @@ namespace BookKiosk.Kiosk.Controls
             {
                 _isCheckoutRunning = false;
             }
+        }
+
+        private async Task<bool> CommitTrackedQuantityAsync(TextBox textBox)
+        {
+            var accepted = await CommitQuantityAsync(textBox);
+            if (!accepted)
+            {
+                _rejectedQuantityTextBox = textBox;
+            }
+            else if (ReferenceEquals(_rejectedQuantityTextBox, textBox))
+            {
+                _rejectedQuantityTextBox = null;
+            }
+            return accepted;
         }
 
         private async Task<bool> CommitQuantityAsync(TextBox textBox)

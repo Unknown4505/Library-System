@@ -91,7 +91,9 @@ public sealed class QuantityInputContractTests
 
         var cartView = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "CartView.xaml.cs"));
         cartView.Should().Contain("private async void CheckoutButton_Click");
-        cartView.Should().Contain("await CommitQuantityAsync(_activeQuantityTextBox)");
+        cartView.Should().Contain("await CommitTrackedQuantityAsync(_activeQuantityTextBox)");
+        cartView.Should().Contain("if (_rejectedQuantityTextBox != null)");
+        cartView.Should().Contain("_rejectedQuantityTextBox = null;");
         cartView.Should().Contain("_skipNextLostFocusCommit");
     }
 
