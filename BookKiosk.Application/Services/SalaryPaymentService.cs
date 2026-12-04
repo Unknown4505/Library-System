@@ -74,8 +74,9 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
             var payment=await repository.GetByIdAsync(id)??throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
             if(payment.Status!=SalaryPaymentStatus.Draft)throw new ConflictException("Phiếu Paid không được sửa.");
             var calculation=await Calculate(payment.EmployeeId,payment.PayMonth,payment.PayYear,dto.AllowanceAmount,dto.DeductionAmount,true);
-            payment.EmploymentTypeSnapshot=calculation.Type;payment.WorkedHoursSnapshot=calculation.Hours;payment.HourlyRateSnapshot=calculation.Rate;payment.BaseSalarySnapshot=calculation.Base;payment.AllowanceAmount=dto.AllowanceAmount;payment.DeductionAmount=dto.DeductionAmount;payment.NetSalary=calculation.Net;payment.Note=Clean(dto.Note);payment.PaidByUserId=null;payment.PaidAt=null;payment.UpdatedAt=DateTime.UtcNow;
-            await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();return Map(payment);
+            payment.EmploymentTypeSnapshot=calculation.Type;payment.WorkedHoursSnapshot=calculation.Hours;payment.HourlyRateSnapshot=calculation.Rate;payment.BaseSalarySnapshot=calculation.Base;payment.AllowanceAmount=dto.AllowanceAmount;payment.DeductionAmount=dto.DeductionAmount;payment.NetSalary=calculation.Net;payment.Note=Clean(dto.Note);payment.PaidByUserId=null;payment.PaidAt=null;payment.UpdatedAt=timeProvider.GetUtcNow().UtcDateTime;
+            await unitOfWork.SaveChangesAsync();await unitOfWork.CommitAsync();
+            return Map(await repository.GetByIdAsync(id,false)??payment);
         }catch{await unitOfWork.RollbackAsync();throw;}
     }
 
@@ -129,7 +130,16 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
     private static string CreateRevision(SalaryPayment s)
     {
         static string Decimal(decimal? value)=>value?.ToString("G29",CultureInfo.InvariantCulture)??"";
-        var canonical=string.Join('\u001f',s.SalaryPaymentId,s.CreatedAt.ToUniversalTime().Ticks,s.UpdatedAt?.ToUniversalTime().Ticks??0,
+        // SQL datetime2 does not preserve DateTime.Kind. Persisted timestamps
+        // are UTC by contract, so an Unspecified value must be interpreted as
+        // UTC rather than converted from the server's local timezone.
+        static long UtcTicks(DateTime value)=>value.Kind switch
+        {
+            DateTimeKind.Utc=>value.Ticks,
+            DateTimeKind.Local=>value.ToUniversalTime().Ticks,
+            _=>DateTime.SpecifyKind(value,DateTimeKind.Utc).Ticks
+        };
+        var canonical=string.Join('\u001f',s.SalaryPaymentId,UtcTicks(s.CreatedAt),s.UpdatedAt is { } updated?UtcTicks(updated):0,
             (int)s.EmploymentTypeSnapshot,Decimal(s.WorkedHoursSnapshot),Decimal(s.HourlyRateSnapshot),Decimal(s.BaseSalarySnapshot),
             Decimal(s.AllowanceAmount),Decimal(s.DeductionAmount),Decimal(s.NetSalary),s.Note??"");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));

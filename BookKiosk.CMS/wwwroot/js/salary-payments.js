@@ -12,11 +12,15 @@
     const optional = id => value(id) || null;
     const positiveInt = id => { const raw = value(id), number = Number(raw); if (!raw || !Number.isInteger(number) || number < 1) throw new FieldError(id, 'Nhập số nguyên dương hợp lệ.'); return number; };
     const money = (id, fallback = null) => {
-        const result = window.BookKioskMoneyInput?.getValue(get(id), { nullable: fallback == null });
+        const result = window.BookKioskMoneyInput?.getValue(get(id), { nullable: fallback == null, exact: true });
         if (!result?.valid) throw new FieldError(id, result?.message || 'Số tiền không hợp lệ.');
         return result.value ?? fallback;
     };
-    const vnd = amount => amount == null ? '—' : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Number(amount))} đ`;
+    const vnd = amount => {
+        if (amount == null || amount === '') return '—';
+        const formatted = window.BookKioskMoneyInput?.formatExact(amount);
+        return formatted ? `${formatted} đ` : '—';
+    };
 
     async function employeeOptions(activeOnly, keyword = '', retained = null) {
         const params = new URLSearchParams({ page: 1, pageSize: 20 });
@@ -64,9 +68,9 @@
         const month = value('salary-month'), year = value('salary-year');
         if (month && (Number(month) < 1 || Number(month) > 12)) throw new FieldError('salary-month', 'Tháng phải từ 1 đến 12.');
         if (year && (Number(year) < 2000 || Number(year) > 2100)) throw new FieldError('salary-year', 'Năm phải từ 2000 đến 2100.');
-        const data = { keyword: value('salary-search'), payMonth: month, payYear: year, netSalaryMin: value('salary-net-min'), netSalaryMax: value('salary-net-max'), paidFrom: value('salary-paid-from'), paidTo: value('salary-paid-to'), page, pageSize: 10 };
+        const data = { keyword: value('salary-search'), payMonth: month, payYear: year, netSalaryMin: money('salary-net-min'), netSalaryMax: money('salary-net-max'), paidFrom: value('salary-paid-from'), paidTo: value('salary-paid-to'), page, pageSize: 10 };
         if (admin) Object.assign(data, { employeeId: value('salary-employee-filter'), employmentType: employmentTypes.indexOf(value('salary-employment-type')) + 1 || '', status: statuses.indexOf(value('salary-status')) + 1 || '' });
-        return new URLSearchParams(Object.entries(data).filter(([, item]) => item !== ''));
+        return new URLSearchParams(Object.entries(data).filter(([, item]) => item !== '' && item != null));
     }
 
     async function loadList() {

@@ -423,6 +423,65 @@ public sealed class MiniHrBackendTests
         repo.Verify(r=>r.TryPayAsync(It.IsAny<SalaryPayment>(),It.IsAny<int>(),It.IsAny<DateTime>()),Times.Never);
     }
 
+    [Fact]
+    public async Task Salary_edit_revision_survives_SQL_datetime2_rehydration_and_can_pay_immediately()
+    {
+        var employee=Employee(1,EmploymentType.FullTime,baseSalary:10_000_000m);
+        var tracked=new SalaryPayment
+        {
+            SalaryPaymentId=9,EmployeeId=1,PayMonth=11,PayYear=2026,Status=SalaryPaymentStatus.Draft,
+            EmploymentTypeSnapshot=EmploymentType.FullTime,BaseSalarySnapshot=10_000_000m,
+            AllowanceAmount=100m,DeductionAmount=50m,NetSalary=10_000_050m,
+            CreatedAt=new DateTime(2026,11,1,1,2,3,DateTimeKind.Utc),Employee=employee
+        };
+        SalaryPayment? rehydrated=null;
+        static SalaryPayment Rehydrate(SalaryPayment source, SalaryPaymentStatus status) => new()
+        {
+            SalaryPaymentId=source.SalaryPaymentId,EmployeeId=source.EmployeeId,PayMonth=source.PayMonth,PayYear=source.PayYear,
+            Status=status,EmploymentTypeSnapshot=source.EmploymentTypeSnapshot,WorkedHoursSnapshot=source.WorkedHoursSnapshot,
+            HourlyRateSnapshot=source.HourlyRateSnapshot,BaseSalarySnapshot=source.BaseSalarySnapshot,
+            AllowanceAmount=source.AllowanceAmount,DeductionAmount=source.DeductionAmount,NetSalary=source.NetSalary,
+            Note=source.Note,CreatedAt=DateTime.SpecifyKind(source.CreatedAt,DateTimeKind.Unspecified),
+            UpdatedAt=source.UpdatedAt.HasValue
+                ? DateTime.SpecifyKind(source.UpdatedAt.Value,DateTimeKind.Unspecified)
+                : null,
+            Employee=source.Employee
+        };
+
+        var repo=new Mock<ISalaryPaymentRepository>();
+        repo.Setup(r=>r.GetByIdAsync(9,true)).ReturnsAsync(tracked);
+        repo.Setup(r=>r.GetEmployeeAsync(1)).ReturnsAsync(employee);
+        var noTrackingCalls=0;
+        repo.Setup(r=>r.GetByIdAsync(9,false)).ReturnsAsync(() =>
+        {
+            noTrackingCalls++;
+            return noTrackingCalls < 3
+                ? rehydrated
+                : Rehydrate(rehydrated!,SalaryPaymentStatus.Paid);
+        });
+        repo.Setup(r=>r.TryPayAsync(It.IsAny<SalaryPayment>(),99,It.IsAny<DateTime>())).ReturnsAsync(true);
+
+        var unit=UnitOfWork();
+        unit.Setup(u=>u.SaveChangesAsync()).Callback(() =>
+        {
+            rehydrated=Rehydrate(tracked,SalaryPaymentStatus.Draft);
+        }).ReturnsAsync(1);
+        var users=new Mock<IUserRepository>();
+        users.Setup(r=>r.GetByIdAsync(99)).ReturnsAsync(new User{UserId=99,IsActive=true,Role=UserRole.Admin});
+        var service=new SalaryPaymentService(repo.Object,users.Object,unit.Object,TimeProvider.System);
+
+        var edited=await service.UpdateDraftAsync(9,new UpdateSalaryPaymentDto
+        {
+            AllowanceAmount=200m,DeductionAmount=100m,Note="reviewed"
+        });
+        edited.ConfirmationRevision.Should().NotBeNullOrWhiteSpace();
+
+        var paid=await service.PayAsync(9,99,edited.ConfirmationRevision!);
+
+        paid.Status.Should().Be(SalaryPaymentStatus.Paid);
+        repo.Verify(r=>r.TryPayAsync(It.IsAny<SalaryPayment>(),99,It.IsAny<DateTime>()),Times.Once);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("NOT-A-REVISION")]

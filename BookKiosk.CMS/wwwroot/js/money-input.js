@@ -8,7 +8,15 @@
     });
     const attached = new WeakSet();
 
-    function parse(raw, { nullable = true } = {}) {
+    function isExactInput(input) {
+        return input?.dataset?.moneyExact === 'true';
+    }
+
+    function groupCanonical(canonical) {
+        return canonical.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function parse(raw, { nullable = true, exact = false } = {}) {
         const text = String(raw ?? '').trim();
         if (!text) return { valid: nullable, value: null, message: nullable ? '' : 'Vui lòng nhập số tiền.' };
         if (/[-+eE]/.test(text) || /[^\d.,\s]/.test(text))
@@ -24,10 +32,14 @@
         const digits = compact.replace(/[.,]/g, '');
         if (!/^\d{1,18}$/.test(digits))
             return { valid: false, value: null, message: 'Số tiền tối đa 18 chữ số.' };
-        const value = Number(digits);
+        const canonical = digits.replace(/^0+(?=\d)/, '') || '0';
+        if (exact)
+            return { valid: true, value: canonical, canonical, message: '' };
+
+        const value = Number(canonical);
         if (!Number.isSafeInteger(value) || value < 0)
             return { valid: false, value: null, message: 'Số tiền vượt giới hạn cho phép.' };
-        return { valid: true, value, canonical: digits.replace(/^0+(?=\d)/, '') || '0', message: '' };
+        return { valid: true, value, canonical, message: '' };
     }
 
     function setValidity(input, result) {
@@ -81,10 +93,10 @@
     }
 
     function formatInput(input) {
-        const result = parse(input.value, { nullable: !input.required });
+        const result = parse(input.value, { nullable: !input.required, exact: isExactInput(input) });
         setValidity(input, result);
         if (!result.valid || result.value == null) return result;
-        const formatted = formatter.format(result.value);
+        const formatted = isExactInput(input) ? groupCanonical(result.canonical) : formatter.format(result.value);
         if (input.value !== formatted) {
             input.value = formatted;
             placeCaretByDigitOffset(input, result.canonical.length);
@@ -99,18 +111,19 @@
             setValidity(input, parse('', { nullable: !input.required }));
             return;
         }
-        const result = parse(String(value), { nullable: false });
+        const exact = isExactInput(input);
+        const result = parse(String(value), { nullable: false, exact });
         if (!result.valid) {
             input.value = String(value);
             setValidity(input, result);
             return;
         }
-        input.value = formatter.format(result.value);
+        input.value = exact ? groupCanonical(result.canonical) : formatter.format(result.value);
         setValidity(input, result);
     }
 
-    function getValue(input, { nullable = true } = {}) {
-        const result = parse(input?.value, { nullable });
+    function getValue(input, { nullable = true, exact = isExactInput(input) } = {}) {
+        const result = parse(input?.value, { nullable, exact });
         if (input) setValidity(input, result);
         return result;
     }
@@ -171,7 +184,7 @@
         input.addEventListener('blur', () => formatInput(input));
         input.addEventListener('paste', event => {
             const pasted = event.clipboardData?.getData('text') ?? '';
-            const result = parse(pasted, { nullable: !input.required });
+            const result = parse(pasted, { nullable: !input.required, exact: isExactInput(input) });
             event.preventDefault();
             if (!result.valid) {
                 input.setCustomValidity(result.message);
@@ -207,7 +220,14 @@
         getValue,
         setValue,
         setError,
-        format: value => value == null ? '' : formatter.format(Number(value))
+        format: value => {
+            const result = parse(value, { nullable: true });
+            return result.valid && result.value != null ? formatter.format(result.value) : '';
+        },
+        formatExact: value => {
+            const result = parse(value, { nullable: true, exact: true });
+            return result.valid && result.value != null ? groupCanonical(result.canonical) : '';
+        }
     });
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => enhance());
