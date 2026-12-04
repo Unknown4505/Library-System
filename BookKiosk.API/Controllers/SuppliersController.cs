@@ -28,6 +28,11 @@ public class SuppliersController : ControllerBase
         return Ok(ApiResponseDto<IEnumerable<SupplierDto>>.Ok(suppliers, "Lấy danh sách nhà cung cấp thành công."));
     }
 
+    [HttpGet("management")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetManagement([FromQuery] SupplierManagementFilterDto filter) =>
+        Ok(ApiResponseDto<PaginatedResultDto<SupplierDto>>.Ok(await _supplierService.GetManagementAsync(filter)));
+
     [HttpGet("{id:int}")]
     [Authorize]
     public async Task<IActionResult> GetSupplier(int id)
@@ -90,5 +95,19 @@ public class SuppliersController : ControllerBase
         {
             return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message));
         }
+    }
+
+    [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] CatalogStatusRequestDto request)
+    {
+        if (!request.IsActive.HasValue)
+            return BadRequest(ApiResponseDto<object>.Error("VALIDATION_ERROR", "isActive là bắt buộc."));
+        try
+        {
+            await _supplierService.SetStatusAsync(id, request.IsActive.Value);
+            return Ok(ApiResponseDto<bool>.Ok(true, request.IsActive.Value ? "Khôi phục nhà cung cấp thành công." : "Ngừng nhà cung cấp thành công."));
+        }
+        catch (KeyNotFoundException ex) { return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message)); }
     }
 }

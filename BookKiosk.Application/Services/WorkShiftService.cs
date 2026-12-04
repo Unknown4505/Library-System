@@ -24,7 +24,7 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
     {
         if (filter.Status.HasValue && !Enum.IsDefined(filter.Status.Value)) throw new ArgumentException("Trạng thái ca không hợp lệ.");
         if (filter.FromDate > filter.ToDate) throw new ArgumentException("Khoảng ngày không hợp lệ.");
-        var(page,size)=PaginationGuard.Normalize(filter.Page,filter.PageSize);
+        var(page,size)=PaginationGuard.Normalize(filter.Page,filter.PageSize,10,10);
         var (items,count)=await repository.GetPagedAsync(page,size,filter.FromDate,filter.ToDate,filter.Status);
         return new(){Items=items.Select(Map).ToList(),TotalCount=count,Page=page,PageSize=size};
     }

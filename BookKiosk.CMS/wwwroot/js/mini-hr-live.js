@@ -737,7 +737,7 @@
         feedback('Đang tải dữ liệu nhân sự…');
         list.replaceChildren();
         get('mini-hr-paging').hidden = true;
-        const query = { page };
+        const query = { page, pageSize: 10 };
         if (resource === 'employees') {
             const active = value('employee-status');
             Object.assign(query, { keyword: value('employee-search'), employmentType: index(types, value('employee-type')),

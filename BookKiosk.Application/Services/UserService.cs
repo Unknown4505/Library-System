@@ -76,8 +76,7 @@ public class UserService : IUserService
     public async Task<PaginatedResultDto<UserDto>> GetUsersAsync(UserFilterDto filter)
     {
         // Chuẩn hóa Clamp tham số phân trang chống tràn và giá trị âm
-        var page = filter.Page < 1 ? 1 : filter.Page;
-        var pageSize = filter.PageSize < 1 ? 10 : (filter.PageSize > 100 ? 100 : filter.PageSize);
+        var (page, pageSize) = PaginationGuard.Normalize(filter.Page, filter.PageSize, 10, 10);
 
         var (items, totalCount) = await _userRepository.GetUsersPagedAsync(
             page, pageSize, filter.Keyword, filter.Role, filter.IsActive);
