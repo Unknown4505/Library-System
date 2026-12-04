@@ -12,7 +12,7 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
 {
     private IActionResult RenderPage(string page)
     {
-        ViewData["MiniHrLive"] = !IsMock;
+        ViewData["MiniHrLive"] = true;
         return View(page);
     }
 
@@ -35,7 +35,6 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
     [Authorize(Roles = "Admin,Manager,Staff")]
     public async Task<IActionResult> Read(string resource, int? id, [FromServices] MiniHrApi api, CancellationToken cancellationToken)
     {
-        if (IsMock) return NotFound();
         if (id is <= 0) return BadRequest();
         var (path, filters) = resource switch
         {
@@ -73,7 +72,7 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
     public async Task<IActionResult> Write(string resource, string operation, int? id, [FromBody] JsonElement? body,
         [FromServices] MiniHrApi api, CancellationToken cancellationToken)
     {
-        if (IsMock) return NotFound();
+        if (IsMock) return StatusCode(501, new { data = (object?)null, message = "Mock Mini HR chỉ hỗ trợ đọc dữ liệu; chưa hỗ trợ mutation." });
         if (id is <= 0 || !ModelState.IsValid) return BadRequest();
         var (method, route) = (resource, operation, id.HasValue) switch
         {

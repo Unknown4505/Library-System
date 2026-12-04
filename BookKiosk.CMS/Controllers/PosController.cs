@@ -145,7 +145,6 @@ namespace BookKiosk.CMS.Controllers
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> ActiveShifts([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
         {
-            if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
             var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/active-shifts", null, cancellationToken);
             return StatusCode(status, new { data, message = error });
         }
@@ -154,7 +153,6 @@ namespace BookKiosk.CMS.Controllers
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> AssignmentPolicy([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
         {
-            if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
             var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/assignment-policy", null, cancellationToken);
             return StatusCode(status, new { data, message = error });
         }
