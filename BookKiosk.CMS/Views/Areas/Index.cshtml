@@ -1,4 +1,4 @@
-@model IEnumerable<AreaDto>
+@model BookKiosk.CMS.ViewModels.Catalog.CatalogSearchViewModel
 @{
     ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Khu vực & Kệ sách";
@@ -38,21 +38,19 @@
         <div class="d-flex align-items-center gap-2">
             <h6 class="mb-0 fw-bold text-dark">Danh sách khu vực kệ</h6>
             <span class="badge bg-primary-subtle text-primary rounded-pill px-2" id="areaCountBadge">
-                @(Model?.Count() ?? 0) khu vực
+                @Model.Results.TotalCount khu vực
             </span>
         </div>
-        <div class="input-group" style="max-width: 320px;">
-            <span class="input-group-text bg-light border-end-0 text-muted">
-                <i class="fas fa-search"></i>
-            </span>
-            <input type="text" id="areaSearchInput" class="form-control bg-light border-start-0" 
-                   placeholder="Tìm kiếm khu vực / kệ..." />
-        </div>
+        <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2" data-advanced-search><input type="hidden" name="page" value="1" /><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên khu vực hoặc tọa độ kệ" style="max-width:280px" /><button class="btn btn-primary">Tìm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a><div class="advanced-search-panel w-100" data-advanced-panel hidden><div class="row g-2"><div class="col-md-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive==true?"selected":"")>Hoạt động</!option><!option value="false" @(Model.IsActive==false?"selected":"")>Đã ẩn</!option></select></div><div class="col-md-3"><label class="form-label">Liên kết sách</label><select name="hasBooks" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.HasBooks==true?"selected":"")>Có sách</!option><!option value="false" @(Model.HasBooks==false?"selected":"")>Trống</!option></select></div><div class="col-md-3"><label class="form-label">Số sách từ</label><input type="number" min="0" name="bookCountMin" value="@Model.BookCountMin" class="form-control" /></div><div class="col-md-3"><label class="form-label">Số sách đến</label><input type="number" min="0" name="bookCountMax" value="@Model.BookCountMax" class="form-control" /></div></div></div></form>
     </div>
 
     <!-- Table Body -->
     <div class="card-body cms-list-body p-0">
-        @if (Model == null || !Model.Any())
+        @if (ViewData["ListLoadFailed"] as bool? == true)
+        {
+            <div class="alert alert-warning m-3" role="alert">Không thể tải danh sách khu vực từ máy chủ. Vui lòng thử lại.</div>
+        }
+        else if (!Model.Results.Items.Any())
         {
             <partial name="_EmptyState" model='"Hiện chưa có khu vực / kệ sách nào trong hệ thống."' />
         }
@@ -68,10 +66,10 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model)
+                        @foreach (var item in Model.Results.Items)
                         {
                             <tr class="area-row" data-name="@item.Name.ToLower()">
-                                <td class="ps-4 fw-semibold text-muted">#@item.AreaId</td>
+                                <td class="ps-4 fw-semibold text-muted">#@item.Id</td>
                                 <td>
                                     <div class="d-flex align-items-center">
                                         <div class="area-icon-box rounded-circle bg-info-subtle text-info d-flex align-items-center justify-content-center me-3" style="width: 36px; height: 36px;">
@@ -79,7 +77,7 @@
                                         </div>
                                         <div>
                                             <div class="fw-bold text-dark">@item.Name</div>
-                                            <small class="text-muted">Mã kệ: AREA-@item.AreaId.ToString("D3")</small>
+                                            <small class="text-muted">AREA-@item.Id.ToString("D3") · @item.ActiveBookCount active / @item.BookCount tổng</small>
                                         </div>
                                     </div>
                                 </td>
@@ -89,12 +87,12 @@
                                         <div class="btn-group btn-group-sm">
                                             <button type="button" class="btn btn-outline-primary" 
                                                     title="Sửa khu vực"
-                                                    onclick="openEditAreaModal(@item.AreaId, '@Html.Raw(Html.Encode(item.Name))')">
+                                                    onclick="openEditAreaModal(@item.Id, '@Html.Raw(Html.Encode(item.Name))')">
                                                 <i class="fas fa-edit"></i>
                                             </button>
                                             <button type="button" class="btn btn-outline-danger" 
                                                     title="Xóa khu vực"
-                                                    onclick="confirmDeleteArea(@item.AreaId, '@Html.Raw(Html.Encode(item.Name))')">
+                                                    onclick="confirmDeleteArea(@item.Id, '@Html.Raw(Html.Encode(item.Name))')">
                                                 <i class="fas fa-trash-alt"></i>
                                             </button>
                                         </div>
@@ -111,6 +109,10 @@
                     </tbody>
                 </table>
             </div>
+        }
+        @if (ViewData["ListLoadFailed"] as bool? != true && Model.Results.TotalCount > 0)
+        {
+            <div class="p-3 border-top"><partial name="_Pagination" model="Model.Results" /></div>
         }
     </div>
 </div>
@@ -181,28 +183,6 @@
 
 @section Scripts {
     <script>
-        // Lọc tìm kiếm khu vực Client-side tức thì
-        document.getElementById('areaSearchInput')?.addEventListener('input', function (e) {
-            const query = e.target.value.toLowerCase().trim();
-            const rows = document.querySelectorAll('.area-row');
-            let visibleCount = 0;
-
-            rows.forEach(row => {
-                const name = row.getAttribute('data-name') || '';
-                if (name.includes(query)) {
-                    row.style.display = '';
-                    visibleCount++;
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-
-            const badge = document.getElementById('areaCountBadge');
-            if (badge) {
-                badge.innerText = visibleCount + ' khu vực';
-            }
-        });
-
         // Mở Modal Sửa khu vực và gán dữ liệu
         function openEditAreaModal(id, name) {
             const form = document.getElementById('editAreaForm');

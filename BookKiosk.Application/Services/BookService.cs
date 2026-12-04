@@ -25,13 +25,23 @@ public class BookService : IBookService
     }
 
     public async Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetBooksAsync(
-        int page, int pageSize, string? keyword, int? categoryId)
+        int page, int pageSize, string? keyword, int? categoryId, int? areaId = null,
+        decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool availableOnly = false)
     {
         // Guard: tránh page/pageSize không hợp lệ
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 100) pageSize = 12;
 
-        var (items, totalCount) = await _bookRepository.GetPagedAsync(page, pageSize, keyword, categoryId);
+        keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        if (keyword?.Length > 200) throw new ArgumentException("Từ khóa tối đa 200 ký tự.");
+        if (sellingPriceMin < 0 || sellingPriceMax < 0 ||
+            sellingPriceMin.HasValue && decimal.Truncate(sellingPriceMin.Value) != sellingPriceMin ||
+            sellingPriceMax.HasValue && decimal.Truncate(sellingPriceMax.Value) != sellingPriceMax)
+            throw new ArgumentException("Khoảng giá phải là số nguyên VND không âm.");
+        if (sellingPriceMin > sellingPriceMax) throw new ArgumentException("Giá tối thiểu không được lớn hơn giá tối đa.");
+
+        var (items, totalCount) = await _bookRepository.GetPagedAsync(page, pageSize, keyword, categoryId,
+            areaId, sellingPriceMin, sellingPriceMax, availableOnly);
 
         var result = new PaginatedResultDto<BookDto>
         {

@@ -207,11 +207,11 @@
         target.append(region);
     }
 
-    async function employeeOptions(onlyActive) {
+    async function employeeOptions(onlyActive, keyword = '') {
         const records = [];
         let cursor = 1, result;
         do {
-            result = await read('employee-options', { isActive: onlyActive ? true : '', page: cursor++, pageSize: 100 });
+            result = await read('employee-options', { keyword, isActive: onlyActive ? true : '', page: cursor++, pageSize: 100 });
             if (!Array.isArray(result.items)) throw new Error('API nhân viên không trả danh sách hợp lệ.');
             records.push(...result.items);
         } while (result.hasNextPage);
@@ -566,7 +566,10 @@
         for (const id of ['shift-hours', 'shift-minutes']) get(id).addEventListener('input', () => { legacyWorkedHours = null; updateWorkedHoursSummary(); });
         on('assignment-clear-hours', () => { legacyWorkedHours = null; set('shift-hours', ''); set('shift-minutes', ''); updateWorkedHoursSummary(); });
         on('shift-kiosk-retry', async () => { await loadKiosks(); });
-        on('shift-filter-clear', async () => { set('shift-filter-date', ''); set('shift-status', 'Tất cả'); await reload(); });
+        on('shift-filter-clear', async () => {
+            for (const id of ['shift-search', 'shift-filter-from', 'shift-filter-to', 'shift-employee-filter', 'shift-kiosk-filter']) set(id, '');
+            set('shift-status', 'Tất cả'); await reload();
+        });
         get('assignment-add').textContent = 'Đưa vào danh sách chưa lưu';
         get('shift-employee').addEventListener('change', () => {
             const raw = value('shift-employee');
@@ -742,11 +745,15 @@
             Object.assign(query, { keyword: value('employee-search'), employmentType: index(types, value('employee-type')),
                 isActive: active === 'Tất cả' ? '' : active === 'Đang hoạt động' });
         } else if (resource === 'shifts') {
-            Object.assign(query, { fromDate: value('shift-filter-date'), toDate: value('shift-filter-date'),
-                status: index(shiftStatuses, value('shift-status')) });
+            Object.assign(query, { keyword: value('shift-search'), fromDate: value('shift-filter-from'),
+                toDate: value('shift-filter-to'), status: index(shiftStatuses, value('shift-status')),
+                employeeId: value('shift-employee-filter'), kioskId: value('shift-kiosk-filter') });
         } else {
             Object.assign(query, filterPeriod());
-            if (admin) Object.assign(query, { employeeId: value('salary-employee-filter'), status: index(salaryStatuses, value('salary-status')) });
+            Object.assign(query, { keyword: value('salary-search'), netSalaryMin: money('salary-net-min'),
+                netSalaryMax: money('salary-net-max'), paidFrom: value('salary-paid-from'), paidTo: value('salary-paid-to') });
+            if (admin) Object.assign(query, { employeeId: value('salary-employee-filter'),
+                employmentType: index(types, value('salary-employment-type')), status: index(salaryStatuses, value('salary-status')) });
         }
         return query;
     }
@@ -756,14 +763,17 @@
             (!query.payMonth || item.payMonth === Number(query.payMonth)) && (!query.payYear || item.payYear === Number(query.payYear))) : data.items;
         if (!Array.isArray(items)) throw new Error('API nhân sự không trả danh sách hợp lệ.');
         snapshot = items;
-        if (resource === 'employees') table(list, ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Tài khoản', 'Trạng thái'], items,
-            item => [item.employeeCode, item.fullName, item.position, name(types, item.employmentType),
-                item.userId == null ? 'Chưa liên kết' : ('#' + item.userId), item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'],
-            async (item, button) => {
-                const record = await read(resource, {}, item.employeeId);
-                editorOpener = button;
-                editEmployee(record);
-            });
+        if (resource === 'employees') {
+            get('employee-result-count').textContent = (data.totalCount ?? items.length) + ' nhân viên';
+            table(list, ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Tài khoản', 'Trạng thái'], items,
+                item => [item.employeeCode, item.fullName, item.position, name(types, item.employmentType),
+                    item.userId == null ? 'Chưa liên kết' : ('#' + item.userId), item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'],
+                async (item, button) => {
+                    const record = await read(resource, {}, item.employeeId);
+                    editorOpener = button;
+                    editEmployee(record);
+                });
+        }
         else if (resource === 'shifts') {
             get('shift-total-count').textContent = data.totalCount;
             get('shift-open-count').textContent = items.filter(item => item.status === 1).length;
@@ -832,12 +842,34 @@
     }
 
     on('mini-hr-load', async () => { await reload(); });
+    on('employee-filter-reset', async () => {
+        set('employee-search', ''); set('employee-type', 'Tất cả'); set('employee-status', 'Tất cả');
+        await reload();
+    });
     run(async () => {
         await ({ employees, shifts, salary })[resource]();
         if (resource === 'salary' && admin) {
             const [active, all] = await Promise.all([employeeOptions(true), employeeOptions(false)]);
             options('salary-employee', 'Chọn nhân viên', active);
             options('salary-employee-filter', 'Tất cả', all);
+            get('salary-employee-filter-search')?.addEventListener('input', window.BookKioskAdvancedSearch.debounce(async event => {
+                options('salary-employee-filter', 'Tất cả', await employeeOptions(false, event.target.value));
+            }, 300));
+            get('salary-employee-search')?.addEventListener('input', window.BookKioskAdvancedSearch.debounce(async event => {
+                options('salary-employee', 'Chọn nhân viên', await employeeOptions(true, event.target.value), selected ? [selected] : []);
+            }, 300));
+        }
+        if (resource === 'shifts') {
+            options('shift-employee-filter', 'Tất cả', await employeeOptions(false));
+            await loadKiosks();
+            const kioskFilter = get('shift-kiosk-filter');
+            kioskFilter.replaceChildren(new Option('Tất cả', ''), ...Array.from(kiosks, ([id, label]) => new Option(label, id)));
+            get('shift-employee-filter-search')?.addEventListener('input', window.BookKioskAdvancedSearch.debounce(async event => {
+                options('shift-employee-filter', 'Tất cả', await employeeOptions(false, event.target.value));
+            }, 300));
+            get('shift-employee-search')?.addEventListener('input', window.BookKioskAdvancedSearch.debounce(async event => {
+                options('shift-employee', 'Chọn nhân viên', await employeeOptions(true, event.target.value), assignments);
+            }, 300));
         }
         await load(true);
     });

@@ -9,6 +9,10 @@ using Microsoft.Extensions.Logging;
 using BookKiosk.CMS.Models.Members;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Members;
+using BookKiosk.CMS.Helpers;
+using BookKiosk.CMS.Models.Common;
+using BookKiosk.Application.DTOs.Search;
+using BookKiosk.Domain.Enums;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -29,12 +33,30 @@ namespace BookKiosk.CMS.Controllers
         /// Màn hình tra cứu nhanh Khách hàng thành viên bằng Số điện thoại
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> Index(string? phone = null)
+        public async Task<IActionResult> Index(string? phone = null, string? keyword = null,
+            int? minPoints = null, int? maxPoints = null, DateOnly? registrationFrom = null,
+            DateOnly? registrationTo = null, bool? hasTransactions = null, int page = 1, int pageSize = 10)
         {
             var vm = new MemberIndexViewModel
             {
-                PhoneNumber = phone?.Trim()
+                PhoneNumber = phone?.Trim(), Keyword = keyword?.Trim(), MinPoints = minPoints,
+                MaxPoints = maxPoints, RegistrationFrom = registrationFrom, RegistrationTo = registrationTo,
+                HasTransactions = hasTransactions, Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100)
             };
+
+            if (User.IsInRole("Admin"))
+            {
+                var query = SearchQueryString.Build(new MemberManagementSearchFilter
+                {
+                    Keyword = vm.Keyword, MinPoints = vm.MinPoints, MaxPoints = vm.MaxPoints,
+                    RegistrationFrom = vm.RegistrationFrom, RegistrationTo = vm.RegistrationTo,
+                    HasTransactions = vm.HasTransactions, Page = vm.Page, PageSize = vm.PageSize,
+                    Direction = SearchSortDirection.Desc
+                });
+                var listResult = await _apiClient.GetAsync<PaginatedResult<MemberManagementItemDto>>($"/api/management/search/members?{query}");
+                if (listResult.Success && listResult.Data != null) vm.Members = listResult.Data;
+                else TempData["Error"] = listResult.Message ?? "Không thể tải danh sách thành viên.";
+            }
 
             if (string.IsNullOrWhiteSpace(vm.PhoneNumber))
             {
@@ -196,7 +218,9 @@ namespace BookKiosk.CMS.Controllers
         /// Màn hình Chi tiết Thẻ thành viên và Toàn bộ Lịch sử biến động điểm
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> Details(string phone, string? filter = "all")
+        public async Task<IActionResult> Details(string phone, string? keyword = null,
+            PointTransactionType? transactionType = null, DateOnly? fromDate = null,
+            DateOnly? toDate = null, int? minPoints = null, int? maxPoints = null, int page = 1)
         {
             if (string.IsNullOrWhiteSpace(phone))
             {
@@ -215,25 +239,22 @@ namespace BookKiosk.CMS.Controllers
             var vm = new MemberDetailsViewModel
             {
                 Member = member,
-                FilterType = string.IsNullOrWhiteSpace(filter) ? "all" : filter.Trim().ToLower()
+                Keyword = keyword?.Trim(), TransactionType = transactionType,
+                FromDate = fromDate, ToDate = toDate, MinPoints = minPoints,
+                MaxPoints = maxPoints, Page = Math.Max(1, page)
             };
-
-            // Lấy toàn bộ lịch sử điểm
-            var historyResult = await _apiClient.GetPointHistoryAsync(member.MemberId);
-            var allHistory = historyResult.Success && historyResult.Data != null 
-                ? historyResult.Data.OrderByDescending(h => h.CreatedAt).ToList() 
-                : new List<PointTransactionDto>();
-
-            vm.TotalEarnedPoints = allHistory.Where(h => h.Type == 1).Sum(h => h.Points);
-            vm.TotalRedeemedPoints = allHistory.Where(h => h.Type == 2).Sum(h => h.Points);
-
-            // Lọc theo loại giao dịch
-            vm.PointHistory = vm.FilterType switch
+            var query = SearchQueryString.Build(new PointHistorySearchFilter
             {
-                "earned" => allHistory.Where(h => h.Type == 1).ToList(),
-                "redeemed" => allHistory.Where(h => h.Type == 2).ToList(),
-                _ => allHistory
-            };
+                Keyword = vm.Keyword, TransactionType = vm.TransactionType,
+                FromDate = vm.FromDate, ToDate = vm.ToDate, MinPoints = vm.MinPoints,
+                MaxPoints = vm.MaxPoints, Page = vm.Page, PageSize = 10
+            });
+            var historyResult = await _apiClient.GetAsync<PointHistorySearchResultDto>(
+                $"/api/management/search/members/{member.MemberId}/points?{query}");
+            if (historyResult.Success && historyResult.Data != null)
+                vm.PointHistory = historyResult.Data;
+            else
+                ViewBag.ErrorMessage = historyResult.Message ?? "Không thể tải lịch sử điểm thành viên.";
 
             return View(vm);
         }

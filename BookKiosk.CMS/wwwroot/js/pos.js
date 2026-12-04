@@ -201,6 +201,14 @@
                 btnClearSearch.addEventListener('click', function () {
                     searchKeyword.value = '';
                     searchCategory.value = '';
+                    const area = document.getElementById('posSearchArea');
+                    const priceMin = document.getElementById('posPriceMin');
+                    const priceMax = document.getElementById('posPriceMax');
+                    const availableOnly = document.getElementById('posAvailableOnly');
+                    if (area) area.value = '';
+                    if (priceMin) priceMin.value = '';
+                    if (priceMax) priceMax.value = '';
+                    if (availableOnly) availableOnly.checked = true;
                     hideSearchResults();
                 });
             }
@@ -455,10 +463,23 @@
         async function performBookSearch() {
             const keyword = document.getElementById('posSearchKeyword').value.trim();
             const categoryId = document.getElementById('posSearchCategory').value;
+            const areaId = document.getElementById('posSearchArea')?.value;
+            const priceMinResult = window.BookKioskMoneyInput?.getValue(document.getElementById('posPriceMin'));
+            const priceMaxResult = window.BookKioskMoneyInput?.getValue(document.getElementById('posPriceMax'));
+            if (priceMinResult && !priceMinResult.valid) {
+                document.getElementById('posPriceMin')?.reportValidity();
+                return;
+            }
+            if (priceMaxResult && !priceMaxResult.valid) {
+                document.getElementById('posPriceMax')?.reportValidity();
+                return;
+            }
+            const priceMin = priceMinResult?.value;
+            const priceMax = priceMaxResult?.value;
 
-            if (!keyword && !categoryId) {
+            if (!keyword && !categoryId && !areaId && priceMin == null && priceMax == null) {
                 if (typeof showToast === 'function') {
-                    showToast('Vui lòng nhập từ khóa hoặc chọn danh mục để tìm sách.', 'info');
+                    showToast('Vui lòng nhập từ khóa hoặc chọn ít nhất một bộ lọc để tìm sách.', 'info');
                 }
                 return;
             }
@@ -466,7 +487,14 @@
             document.getElementById('posSearchResultsContainer').classList.remove('d-none');
             document.getElementById('posSearchResultsList').replaceChildren();
             document.getElementById('searchResultCount').textContent = '…';
-            await searchPagination.reset({ keyword, categoryId });
+            await searchPagination.reset({
+                keyword,
+                categoryId,
+                areaId,
+                sellingPriceMin: priceMin ?? '',
+                sellingPriceMax: priceMax ?? '',
+                availableOnly: document.getElementById('posAvailableOnly')?.checked !== false
+            });
         }
 
         function renderSearchResults(books, totalCount) {

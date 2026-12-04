@@ -44,7 +44,7 @@
 
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-body">
-        <form method="get" asp-action="Index" class="row g-2">
+        <form method="get" asp-action="Index" class="row g-2" data-advanced-search-form>
             <div class="col-md-5"><input name="search" value="@Model.SearchKeyword" class="form-control" placeholder="Tên đăng nhập hoặc họ tên" /></div>
             <div class="col-md-2">
                 <select name="role" class="form-select">
@@ -67,6 +67,7 @@
 </div>
 
 <div class="card cms-list-panel shadow-sm border-0">
+    <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả</strong><span class="text-muted">@Model.Users.TotalCount tài khoản</span></div>
     <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light"><tr><th>ID</th><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th class="text-end">Hành động</th></tr></thead>

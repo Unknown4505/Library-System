@@ -11,10 +11,13 @@ namespace BookKiosk.CMS.Services
         Task<ApiResult<PosBookDto>> GetBookByBarcodeAsync(string barcode);
 
         // 2. Tìm kiếm sách thủ công (API thật CÓ)
-        Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 10);
+        Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null,
+            int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null,
+            bool availableOnly = true, int page = 1, int pageSize = IPagination.ListPageSize);
 
         // 3. Lấy danh mục sách (API thật CÓ)
         Task<ApiResult<IEnumerable<PosCategoryDto>>> GetCategoriesAsync();
+        Task<ApiResult<IEnumerable<PosAreaDto>>> GetAreasAsync();
 
         // 4. Lấy danh sách Khuyến mãi (API thật CÓ /api/promotions)
         Task<ApiResult<IEnumerable<PosPromotionDto>>> GetActivePromotionsAsync();

@@ -61,6 +61,8 @@ namespace BookKiosk.CMS.Controllers
             {
                 viewModel.Categories = categoriesResult.Data;
             }
+            var areasResult = await _posApi.GetAreasAsync();
+            if (areasResult.Success && areasResult.Data != null) viewModel.Areas = areasResult.Data;
 
             // Khởi tạo danh sách khuyến mãi đang hoạt động
             var promoResult = await _posApi.GetActivePromotionsAsync();
@@ -91,9 +93,11 @@ namespace BookKiosk.CMS.Controllers
         // 3. TÌM KIẾM SÁCH THỦ CÔNG (Khi barcode hỏng)
         // ==========================================
         [HttpGet]
-        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int page = 1)
+        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int? areaId,
+            decimal? sellingPriceMin, decimal? sellingPriceMax, bool availableOnly = true, int page = 1)
         {
-            var result = await _posApi.SearchBooksAsync(keyword, categoryId, Math.Max(1, page), 10);
+            var result = await _posApi.SearchBooksAsync(keyword, categoryId, areaId, sellingPriceMin,
+                sellingPriceMax, availableOnly, Math.Max(1, page), BookKiosk.CMS.Models.Common.IPagination.ListPageSize);
             return FormatApiResponse(result);
         }
 

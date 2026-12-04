@@ -39,7 +39,9 @@ namespace BookKiosk.CMS.Services
             return await ExecuteRequestAsync<PosBookDto>(HttpMethod.Get, endpoint);
         }
 
-        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 10)
+        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null,
+            int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null,
+            bool availableOnly = true, int page = 1, int pageSize = IPagination.ListPageSize)
         {
             var queryParams = new List<string>
             {
@@ -52,6 +54,10 @@ namespace BookKiosk.CMS.Services
 
             if (categoryId.HasValue && categoryId.Value > 0)
                 queryParams.Add($"categoryId={categoryId.Value}");
+            if (areaId.HasValue && areaId.Value > 0) queryParams.Add($"areaId={areaId.Value}");
+            if (sellingPriceMin.HasValue) queryParams.Add($"sellingPriceMin={sellingPriceMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            if (sellingPriceMax.HasValue) queryParams.Add($"sellingPriceMax={sellingPriceMax.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            queryParams.Add($"availableOnly={availableOnly.ToString().ToLowerInvariant()}");
 
             var endpoint = $"/api/books?{string.Join("&", queryParams)}";
             return await ExecuteRequestAsync<PaginatedResult<PosBookDto>>(HttpMethod.Get, endpoint);
@@ -61,6 +67,8 @@ namespace BookKiosk.CMS.Services
         {
             return await ExecuteRequestAsync<IEnumerable<PosCategoryDto>>(HttpMethod.Get, "/api/categories");
         }
+        public Task<ApiResult<IEnumerable<PosAreaDto>>> GetAreasAsync() =>
+            ExecuteRequestAsync<IEnumerable<PosAreaDto>>(HttpMethod.Get, "/api/areas");
 
         #endregion
 

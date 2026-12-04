@@ -85,9 +85,22 @@
         }
     });
 
-    const searchBooks = () => bookPagination.reset({
-        keyword: document.getElementById('book-search-keyword').value.trim()
-    });
+    const searchBooks = () => {
+        const priceMinInput = document.getElementById('book-search-price-min');
+        const priceMaxInput = document.getElementById('book-search-price-max');
+        const priceMin = window.BookKioskMoneyInput?.getValue(priceMinInput);
+        const priceMax = window.BookKioskMoneyInput?.getValue(priceMaxInput);
+        if (priceMin && !priceMin.valid) return priceMinInput.reportValidity();
+        if (priceMax && !priceMax.valid) return priceMaxInput.reportValidity();
+        return bookPagination.reset({
+            keyword: document.getElementById('book-search-keyword').value.trim(),
+            categoryId: document.getElementById('book-search-category').value,
+            areaId: document.getElementById('book-search-area').value,
+            sellingPriceMin: priceMin?.value ?? '',
+            sellingPriceMax: priceMax?.value ?? '',
+            availableOnly: document.getElementById('book-search-available').checked
+        });
+    };
 
     function preview() {
         document.getElementById('promotion-preview-name').textContent = form.querySelector('[name="Name"]').value.trim() || 'Tên chương trình';

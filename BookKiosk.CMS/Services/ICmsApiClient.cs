@@ -32,7 +32,7 @@ namespace BookKiosk.CMS.Services
         Task<ApiResult<bool>> DeleteAreaAsync(int id);
 
         // --- Books (Quản lý sách Catalog & Barcode Scanner) ---
-        Task<ApiResult<PaginatedResult<BookDto>>> GetBooksAsync(int page = 1, int pageSize = 12, string? keyword = null, int? categoryId = null, int? areaId = null);
+        Task<ApiResult<PaginatedResult<BookDto>>> GetBooksAsync(int page = 1, int pageSize = 12, string? keyword = null, int? categoryId = null, int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool? availableOnly = null);
         Task<ApiResult<BookDto>> GetBookByIdAsync(int id);
         Task<ApiResult<BookDto>> GetBookByBarcodeAsync(string barcode);
         Task<ApiResult<int>> CreateBookAsync(CreateBookDto dto);

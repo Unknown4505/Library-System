@@ -5,6 +5,8 @@ using BookKiosk.CMS.Models.Catalog;
 using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Catalog;
+using BookKiosk.CMS.Helpers;
+using BookKiosk.Application.DTOs.Search;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -29,7 +31,18 @@ namespace BookKiosk.CMS.Controllers
             int pageSize = 10,
             string? keyword = null,
             int? categoryId = null,
-            int? areaId = null)
+            int? areaId = null,
+            string? publisher = null,
+            decimal? sellingPriceMin = null,
+            decimal? sellingPriceMax = null,
+            decimal? costPriceMin = null,
+            decimal? costPriceMax = null,
+            bool? isActive = null,
+            BookStockStatus? stockStatus = null,
+            int? minAvailableStock = null,
+            int? maxAvailableStock = null,
+            string? sort = null,
+            SearchSortDirection direction = SearchSortDirection.Desc)
         {
             var vm = new BookListViewModel
             {
@@ -37,12 +50,43 @@ namespace BookKiosk.CMS.Controllers
                 PageSize = IPagination.ListPageSize,
                 Keyword = keyword?.Trim(),
                 CategoryId = categoryId,
-                AreaId = areaId
+                AreaId = areaId,
+                Publisher = publisher?.Trim(),
+                SellingPriceMin = sellingPriceMin,
+                SellingPriceMax = sellingPriceMax,
+                CostPriceMin = costPriceMin,
+                CostPriceMax = costPriceMax,
+                IsActive = isActive,
+                StockStatus = stockStatus,
+                MinAvailableStock = minAvailableStock,
+                MaxAvailableStock = maxAvailableStock,
+                Sort = sort,
+                Direction = direction
             };
 
-            // 1. Tải danh sách sách phân trang từ Backend API
-            var booksResult = await IPagination.LoadAsync(vm.Page,
-                requested => _apiClient.GetBooksAsync(requested, vm.PageSize, vm.Keyword, vm.CategoryId, vm.AreaId));
+            var booksResult = await IPagination.LoadAsync(vm.Page, requested =>
+            {
+                var query = SearchQueryString.Build(new BookManagementSearchFilter
+                {
+                    Page = requested,
+                    PageSize = vm.PageSize,
+                    Keyword = vm.Keyword,
+                    CategoryId = vm.CategoryId,
+                    AreaId = vm.AreaId,
+                    Publisher = vm.Publisher,
+                    SellingPriceMin = vm.SellingPriceMin,
+                    SellingPriceMax = vm.SellingPriceMax,
+                    CostPriceMin = vm.CostPriceMin,
+                    CostPriceMax = vm.CostPriceMax,
+                    IsActive = vm.IsActive,
+                    StockStatus = vm.StockStatus,
+                    MinAvailableStock = vm.MinAvailableStock,
+                    MaxAvailableStock = vm.MaxAvailableStock,
+                    Sort = vm.Sort,
+                    Direction = vm.Direction
+                });
+                return _apiClient.GetAsync<PaginatedResult<BookDto>>($"/api/management/search/books?{query}");
+            });
             if (booksResult.Success && booksResult.Data != null)
             {
                 vm.Books = booksResult.Data;

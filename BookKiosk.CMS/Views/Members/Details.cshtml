@@ -1,4 +1,5 @@
 @model BookKiosk.CMS.ViewModels.Members.MemberDetailsViewModel
+@using BookKiosk.Domain.Enums
 @{
     ViewData["Title"] = $"Hồ sơ Thành viên - {Model.Member.FullName}";
 }
@@ -80,7 +81,7 @@
                     <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-4 border-success h-100 d-flex flex-column justify-content-between">
                         <div>
                             <span class="text-muted small text-uppercase fw-semibold">Tổng điểm đã tích (+)</span>
-                            <h3 class="fw-bold mb-0 text-success mt-2">+@Model.TotalEarnedPoints.ToString("N0")</h3>
+                            <h3 class="fw-bold mb-0 text-success mt-2">+@Model.PointHistory.TotalEarnedPoints.ToString("N0")</h3>
                         </div>
                         <div class="small text-muted mt-2">
                             <i class="fas fa-plus-circle text-success me-1"></i> Tích từ đơn hàng
@@ -92,7 +93,7 @@
                     <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-4 border-danger h-100 d-flex flex-column justify-content-between">
                         <div>
                             <span class="text-muted small text-uppercase fw-semibold">Tổng điểm đã tiêu (-)</span>
-                            <h3 class="fw-bold mb-0 text-danger mt-2">-@Model.TotalRedeemedPoints.ToString("N0")</h3>
+                            <h3 class="fw-bold mb-0 text-danger mt-2">-@Model.PointHistory.TotalRedeemedPoints.ToString("N0")</h3>
                         </div>
                         <div class="small text-muted mt-2">
                             <i class="fas fa-minus-circle text-danger me-1"></i> Đã trừ thanh toán
@@ -105,36 +106,27 @@
 
     <!-- Bảng toàn bộ lịch sử biến động điểm -->
     <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
-        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="card-header bg-white border-bottom py-3">
             <h6 class="fw-bold mb-0 text-dark">
                 <i class="fas fa-history me-2 text-primary"></i>Toàn bộ Lịch sử Biến động Điểm
             </h6>
-
-            <!-- Nav Tabs lọc loại giao dịch -->
-            <ul class="nav nav-pills">
-                <li class="nav-item">
-                    <a class="nav-link px-3 py-1 @(Model.FilterType == "all" ? "active" : "")" 
-                       asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" asp-route-filter="all">
-                        Tất cả
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link px-3 py-1 @(Model.FilterType == "earned" ? "active" : "")" 
-                       asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" asp-route-filter="earned">
-                        Tích điểm (+)
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link px-3 py-1 @(Model.FilterType == "redeemed" ? "active" : "")" 
-                       asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" asp-route-filter="redeemed">
-                        Tiêu điểm (-)
-                    </a>
-                </li>
-            </ul>
+            <form method="get" asp-action="Details" class="row g-2 mt-2" data-advanced-search-form>
+                <input type="hidden" name="phone" value="@Model.Member.PhoneNumber" />
+                <div class="col-md-5"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Mã giao dịch, mã đơn hoặc diễn giải" /></div>
+                <div class="col-md-3"><select name="transactionType" class="form-select"><option value="">Tất cả nghiệp vụ</option><option value="Earned" selected="@(Model.TransactionType == PointTransactionType.Earned)">Tích điểm</option><option value="Redeemed" selected="@(Model.TransactionType == PointTransactionType.Redeemed)">Tiêu điểm</option></select></div>
+                <div class="col-md-4 d-flex gap-2"><button class="btn btn-primary flex-fill">Tìm kiếm</button><a asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" class="btn btn-outline-secondary">Xóa lọc</a></div>
+                <div class="col-12"><button type="button" class="btn btn-link px-0" data-advanced-search-toggle>Bộ lọc nâng cao</button></div>
+                <div class="col-12" data-advanced-search-panel hidden><div class="row g-2">
+                    <div class="col-md-3"><label class="form-label">Từ ngày</label><input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                    <div class="col-md-3"><label class="form-label">Đến ngày</label><input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                    <div class="col-md-3"><label class="form-label">Điểm tối thiểu</label><input type="number" name="minPoints" value="@Model.MinPoints" class="form-control" /></div>
+                    <div class="col-md-3"><label class="form-label">Điểm tối đa</label><input type="number" name="maxPoints" value="@Model.MaxPoints" class="form-control" /></div>
+                </div></div>
+            </form>
         </div>
 
         <div class="card-body p-0">
-            @if (Model.PointHistory == null || !Model.PointHistory.Any())
+            @if (!Model.PointHistory.Items.Any())
             {
                 <div class="p-4 text-center">
                     <partial name="_EmptyState" model="@("Không có giao dịch tích hoặc tiêu điểm nào theo bộ lọc này.")" />
@@ -156,7 +148,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var tx in Model.PointHistory)
+                            @foreach (var tx in Model.PointHistory.Items)
                             {
                                 <tr>
                                     <td class="ps-4 font-monospace small text-muted">
@@ -167,23 +159,19 @@
                                         <div class="small text-muted">@tx.CreatedAt.ToString("HH:mm:ss")</div>
                                     </td>
                                     <td>
-                                        <span class="badge @tx.BadgeClass">
-                                            @tx.TypeText
-                                        </span>
+                                        <span class="badge @(tx.Type == PointTransactionType.Earned ? "bg-success" : "bg-danger")">@(tx.Type == PointTransactionType.Earned ? "Tích điểm" : "Tiêu điểm")</span>
                                     </td>
                                     <td>
-                                        <span class="@(tx.Type == 1 ? "text-success" : "text-danger") fw-bold fs-6">
-                                            @tx.PointsDisplay
-                                        </span>
+                                        <span class="@(tx.Type == PointTransactionType.Earned ? "text-success" : "text-danger") fw-bold fs-6">@(tx.Type == PointTransactionType.Earned ? "+" : "-")@Math.Abs(tx.Points).ToString("N0")</span>
                                     </td>
                                     <td class="small text-muted fw-semibold">
-                                        @tx.MoneyEquivalent
+                                        @((Math.Abs(tx.Points) * 1000).ToString("N0")) ₫
                                     </td>
                                     <td>
                                         @if (tx.OrderId.HasValue && tx.OrderId.Value > 0)
                                         {
                                             <span class="badge bg-light text-primary border">
-                                                <i class="fas fa-receipt me-1"></i> Đơn #@tx.OrderId.Value
+                                                <i class="fas fa-receipt me-1"></i> @(tx.OrderCode ?? $"Đơn #{tx.OrderId.Value}")
                                             </span>
                                         }
                                         else
@@ -201,5 +189,14 @@
                 </div>
             }
         </div>
+        @if (Model.PointHistory.TotalPages > 1)
+        {
+            <div class="card-footer bg-white"><nav><ul class="pagination justify-content-end mb-0">
+                @for (var p = 1; p <= Model.PointHistory.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.PointHistory.Page ? "active" : "")"><a class="page-link" asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" asp-route-page="@p" asp-route-keyword="@Model.Keyword" asp-route-transactionType="@Model.TransactionType" asp-route-fromDate="@Model.FromDate" asp-route-toDate="@Model.ToDate" asp-route-minPoints="@Model.MinPoints" asp-route-maxPoints="@Model.MaxPoints">@p</a></li>
+                }
+            </ul></nav></div>
+        }
     </div>
 </div>

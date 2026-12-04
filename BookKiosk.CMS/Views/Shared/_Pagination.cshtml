@@ -36,6 +36,8 @@
         return $"{Context.Request.PathBase}{Context.Request.Path}{query.ToQueryString()}";
     }
 }
+@if (count > 0)
+{
 <nav class="cms-pagination" aria-label="Phân trang">
     <span class="small text-muted" role="status">Hiển thị @(first)–@(end) / @count bản ghi · Trang @(pages == 0 ? 0 : page)/@pages</span>
     @if (pages > 1)
@@ -57,3 +59,4 @@
         </ul>
     }
 </nav>
+}

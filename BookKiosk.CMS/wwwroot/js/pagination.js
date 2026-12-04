@@ -48,6 +48,7 @@
 
         async function go(target = page, nextFilters = filters) {
             if (destroyed) return false;
+            nav.hidden = false;
             target = Number.isSafeInteger(target) && target > 0 ? target : 1;
             const requestKey = JSON.stringify([target, nextFilters]);
             if (pending && pendingTarget === requestKey) return false;
@@ -84,11 +85,12 @@
                 page = data.page;
                 render(data, filters);
                 failedPage = null;
+                nav.hidden = data.totalCount === 0;
                 const first = data.items.length ? (page - 1) * pageSize + 1 : 0;
                 const end = data.items.length ? first + data.items.length - 1 : 0;
                 summary.textContent = data.totalCount
                     ? `Hiển thị ${first}–${end} / ${data.totalCount} bản ghi · Trang ${page}/${data.totalPages}`
-                    : 'Không có bản ghi phù hợp · Trang 0/0';
+                    : '';
                 if (data.totalPages > 1) {
                     button('«', 1, page <= 1, false, 'Trang đầu');
                     button('‹', page - 1, page <= 1 || data.hasPreviousPage === false, false, 'Trang trước');
@@ -100,6 +102,7 @@
                 return true;
             } catch (error) {
                 if (pending !== request || request.signal.aborted) return false;
+                nav.hidden = false;
                 failedPage = target;
                 summary.textContent = error.name === 'TimeoutError'
                     ? 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.'

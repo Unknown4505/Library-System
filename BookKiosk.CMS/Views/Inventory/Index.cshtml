@@ -27,9 +27,12 @@
 <!-- Filter Toolbar Card -->
 <div class="card border-0 shadow-sm mb-4" style="border-radius: var(--bk-radius);">
     <div class="card-body p-3">
-        <form method="get" asp-action="Index" class="row g-2 align-items-center">
-            <!-- Lọc theo Nhà cung cấp -->
+        <form method="get" asp-action="Index" data-advanced-search>
+            <input type="hidden" name="page" value="1" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <div class="row g-2 align-items-center"><div class="col-lg-6"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Mã phiếu, tên/barcode sách hoặc người lập" /></div><div class="col-lg-6 d-flex gap-2"><button class="btn btn-primary flex-grow-1"><i class="fas fa-search me-1"></i>Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Tìm kiếm nâng cao</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a></div></div>
+            <div class="advanced-search-panel mt-3" data-advanced-panel hidden><div class="row g-3">
             <div class="col-md-4">
+                <label class="form-label">Nhà cung cấp</label>
                 <select name="supplierId" class="form-select bg-light">
                     <option value="">-- Tất cả nhà cung cấp --</option>
                     @foreach (var s in Model.Suppliers)
@@ -40,9 +43,8 @@
                     }
                 </select>
             </div>
-
-            <!-- Từ ngày -->
             <div class="col-md-3">
+                <label class="form-label">Từ ngày</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light text-muted small">Từ</span>
                     <input type="date" name="fromDate" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="form-control bg-light" />
@@ -51,24 +53,19 @@
 
             <!-- Đến ngày -->
             <div class="col-md-3">
+                <label class="form-label">Đến ngày</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light text-muted small">Đến</span>
                     <input type="date" name="toDate" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control bg-light" />
                 </div>
             </div>
 
-            <!-- Nút hành động -->
-            <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-primary px-3 flex-grow-1">
-                    <i class="fas fa-filter me-1"></i> Lọc
-                </button>
-                @if (Model.SupplierId.HasValue || Model.FromDate.HasValue || Model.ToDate.HasValue)
-                {
-                    <a asp-action="Index" class="btn btn-outline-secondary px-3" title="Đặt lại bộ lọc">
-                        <i class="fas fa-redo"></i>
-                    </a>
-                }
-            </div>
+            <div class="col-md-2"><label class="form-label">Mã người lập</label><input type="number" min="1" name="createdByUserId" value="@Model.CreatedByUserId" class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label">Tổng tiền từ</label><input name="totalAmountMin" value="@Model.TotalAmountMin" data-money-input class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label">Tổng tiền đến</label><input name="totalAmountMax" value="@Model.TotalAmountMax" data-money-input class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label">Tổng số lượng từ</label><input type="number" min="0" name="totalQuantityMin" value="@Model.TotalQuantityMin" class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label">Tổng số lượng đến</label><input type="number" min="0" name="totalQuantityMax" value="@Model.TotalQuantityMax" class="form-control" /></div>
+            </div><div class="text-end mt-3"><button class="btn btn-primary">Áp dụng bộ lọc</button></div></div>
         </form>
     </div>
 </div>
@@ -177,7 +174,7 @@
             </div>
 
         }
-        @if (ViewData["ListLoadFailed"] is not true)
+        @if (ViewData["ListLoadFailed"] is not true && Model.Receipts.TotalCount > 0)
         {
             <div class="p-3 border-top">
                 <partial name="_Pagination" model="Model.Receipts" />

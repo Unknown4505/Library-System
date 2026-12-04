@@ -41,10 +41,10 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         {
             "employees" => ("/api/employees", new[] { "keyword", "employmentType", "isActive", "page", "pageSize" }),
             // Separate lookup traffic so management lists cannot override the fixed size.
-            "employee-options" => ("/api/employees", new[] { "isActive", "page", "pageSize" }),
-            "shifts" => ("/api/work-shifts", new[] { "fromDate", "toDate", "status", "page", "pageSize" }),
+            "employee-options" => ("/api/employees", new[] { "keyword", "isActive", "page", "pageSize" }),
+            "shifts" => ("/api/management/search/work-shifts", new[] { "keyword", "fromDate", "toDate", "status", "employeeId", "kioskId", "assignmentActive", "page", "pageSize" }),
             "kiosks" => ("/api/hr/kiosks", NoFilters),
-            "salary" => ("/api/salary-payments", new[] { "employeeId", "payMonth", "payYear", "status", "page", "pageSize" }),
+            "salary" => ("/api/management/search/salary", new[] { "keyword", "employeeId", "employmentType", "payMonth", "payYear", "status", "netSalaryMin", "netSalaryMax", "paidFrom", "paidTo", "page", "pageSize" }),
             _ => ("", Array.Empty<string>())
         };
         if (path.Length == 0 || (id.HasValue && resource is "shifts" or "kiosks" or "employee-options")) return NotFound();
@@ -52,7 +52,7 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         if (!User.IsInRole("Admin"))
         {
             if (resource != "salary" || id.HasValue) return Forbid();
-            return await Forward(api, HttpMethod.Get, path + "/me", null, cancellationToken);
+            return await Forward(api, HttpMethod.Get, "/api/management/search/salary/me" + Request.QueryString, null, cancellationToken);
         }
 
         var query = filters.Where(Request.Query.ContainsKey)
@@ -62,7 +62,8 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
             query["page"] = int.TryParse(Request.Query["page"], out var page) ? Math.Max(1, page).ToString() : "1";
             query["pageSize"] = resource == "employee-options" ? "100" : "10";
         }
-        var route = id.HasValue ? $"{path}/{id.Value}" : QueryHelpers.AddQueryString(path, query);
+        var detailPath = resource switch { "shifts" => "/api/work-shifts", "salary" => "/api/salary-payments", _ => path };
+        var route = id.HasValue ? $"{detailPath}/{id.Value}" : QueryHelpers.AddQueryString(path, query);
         return await Forward(api, HttpMethod.Get, route, null, cancellationToken);
     }
 
