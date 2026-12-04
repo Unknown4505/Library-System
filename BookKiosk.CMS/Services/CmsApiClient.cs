@@ -256,7 +256,7 @@ namespace BookKiosk.CMS.Services
 
         public async Task<ApiResult<PaginatedResult<BookDto>>> GetBooksAsync(
             int page = 1,
-            int pageSize = 12,
+            int pageSize = IPagination.ListPageSize,
             string? keyword = null,
             int? categoryId = null,
             int? areaId = null,
@@ -583,7 +583,7 @@ namespace BookKiosk.CMS.Services
         }
 
         public Task<ApiResult<PaginatedResult<VoucherRedemptionDto>>> GetVoucherRedemptionsAsync(int id, int page = 1, int pageSize = 10) =>
-            GetAsync<PaginatedResult<VoucherRedemptionDto>>($"/api/promotions/{id}/redemptions?page={Math.Max(1, page)}&pageSize={Math.Clamp(pageSize, 1, 100)}");
+            GetAsync<PaginatedResult<VoucherRedemptionDto>>($"/api/promotions/{id}/redemptions?page={Math.Max(1, page)}&pageSize={IPagination.ListPageSize}");
 
         public async Task<ApiResult<PromotionDto>> CreatePromotionAsync(CreatePromotionDto dto)
         {

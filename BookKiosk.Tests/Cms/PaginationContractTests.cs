@@ -51,4 +51,32 @@ public sealed class PaginationContractTests
         const string json = """{"items":[11,12,13,14,15],"page":2,"pageSize":10,"totalCount":15,"totalPages":2,"hasNextPage":false,"hasPreviousPage":true}""";
         JsonSerializer.Deserialize<PaginatedResult<int>>(json, Web)!.Items.Should().HaveCount(5);
     }
+
+    [Fact]
+    public void Member_point_history_uses_shared_mvc_pagination()
+    {
+        var view = ReadCms("Views", "Members", "Details.cshtml");
+        view.Should().Contain("<partial name=\"_Pagination\" model=\"Model.PointHistoryPage\"");
+        view.Should().NotContain("<ul class=\"pagination justify-content-end");
+    }
+
+    [Fact]
+    public void Supplier_stock_and_member_lists_force_shared_page_size_and_boundary_recovery()
+    {
+        var suppliers = ReadCms("Controllers", "SuppliersController.cs");
+        var inventory = ReadCms("Controllers", "InventoryController.cs");
+        var members = ReadCms("Controllers", "MembersController.cs");
+        suppliers.Should().Contain("PageSize = IPagination.ListPageSize").And.Contain("IPagination.LoadAsync");
+        inventory.Should().Contain("PageSize = IPagination.ListPageSize").And.Contain("IPagination.LoadAsync(vm.Page");
+        members.Should().Contain("PageSize = IPagination.ListPageSize").And.Contain("LoadHistory(Math.Max(1, history.TotalPages))");
+        suppliers.Should().NotContain("Math.Clamp(pageSize");
+        inventory.Should().NotContain("Math.Clamp(pageSize");
+        members.Should().NotContain("Math.Clamp(pageSize");
+    }
+
+    private static string ReadCms(params string[] parts)
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "BookKiosk.CMS"));
+        return File.ReadAllText(Path.Combine([root, .. parts]));
+    }
 }

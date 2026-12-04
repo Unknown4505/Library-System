@@ -41,19 +41,22 @@ namespace BookKiosk.CMS.Controllers
             {
                 PhoneNumber = phone?.Trim(), Keyword = keyword?.Trim(), MinPoints = minPoints,
                 MaxPoints = maxPoints, RegistrationFrom = registrationFrom, RegistrationTo = registrationTo,
-                HasTransactions = hasTransactions, Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100)
+                HasTransactions = hasTransactions, Page = Math.Max(1, page), PageSize = IPagination.ListPageSize
             };
 
             if (User.IsInRole("Admin"))
             {
-                var query = SearchQueryString.Build(new MemberManagementSearchFilter
+                var listResult = await IPagination.LoadAsync(vm.Page, requested =>
                 {
-                    Keyword = vm.Keyword, MinPoints = vm.MinPoints, MaxPoints = vm.MaxPoints,
-                    RegistrationFrom = vm.RegistrationFrom, RegistrationTo = vm.RegistrationTo,
-                    HasTransactions = vm.HasTransactions, Page = vm.Page, PageSize = vm.PageSize,
-                    Direction = SearchSortDirection.Desc
+                    var query = SearchQueryString.Build(new MemberManagementSearchFilter
+                    {
+                        Keyword = vm.Keyword, MinPoints = vm.MinPoints, MaxPoints = vm.MaxPoints,
+                        RegistrationFrom = vm.RegistrationFrom, RegistrationTo = vm.RegistrationTo,
+                        HasTransactions = vm.HasTransactions, Page = requested, PageSize = IPagination.ListPageSize,
+                        Direction = SearchSortDirection.Desc
+                    });
+                    return _apiClient.GetAsync<PaginatedResult<MemberManagementItemDto>>($"/api/management/search/members?{query}");
                 });
-                var listResult = await _apiClient.GetAsync<PaginatedResult<MemberManagementItemDto>>($"/api/management/search/members?{query}");
                 if (listResult.Success && listResult.Data != null) vm.Members = listResult.Data;
                 else TempData["Error"] = listResult.Message ?? "Không thể tải danh sách thành viên.";
             }
@@ -243,14 +246,21 @@ namespace BookKiosk.CMS.Controllers
                 FromDate = fromDate, ToDate = toDate, MinPoints = minPoints,
                 MaxPoints = maxPoints, Page = Math.Max(1, page)
             };
-            var query = SearchQueryString.Build(new PointHistorySearchFilter
+            Task<ApiResult<PointHistorySearchResultDto>> LoadHistory(int requested)
             {
-                Keyword = vm.Keyword, TransactionType = vm.TransactionType,
-                FromDate = vm.FromDate, ToDate = vm.ToDate, MinPoints = vm.MinPoints,
-                MaxPoints = vm.MaxPoints, Page = vm.Page, PageSize = 10
-            });
-            var historyResult = await _apiClient.GetAsync<PointHistorySearchResultDto>(
-                $"/api/management/search/members/{member.MemberId}/points?{query}");
+                var query = SearchQueryString.Build(new PointHistorySearchFilter
+                {
+                    Keyword = vm.Keyword, TransactionType = vm.TransactionType,
+                    FromDate = vm.FromDate, ToDate = vm.ToDate, MinPoints = vm.MinPoints,
+                    MaxPoints = vm.MaxPoints, Page = requested, PageSize = IPagination.ListPageSize
+                });
+                return _apiClient.GetAsync<PointHistorySearchResultDto>(
+                    $"/api/management/search/members/{member.MemberId}/points?{query}");
+            }
+            var historyResult = await LoadHistory(vm.Page);
+            if (historyResult.Success && historyResult.Data is { } history &&
+                history.Page > Math.Max(1, history.TotalPages))
+                historyResult = await LoadHistory(Math.Max(1, history.TotalPages));
             if (historyResult.Success && historyResult.Data != null)
                 vm.PointHistory = historyResult.Data;
             else

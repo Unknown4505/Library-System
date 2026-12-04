@@ -151,6 +151,8 @@ namespace BookKiosk.CMS.Controllers
                 Search(PromotionRuntimeStatus.Inactive, 1, 1) };
             await Task.WhenAll(countTasks.Append(pageTask));
             vm.Results = pageTask.Result;
+            if (vm.Results.PageIndex > Math.Max(1, vm.Results.TotalPages))
+                vm.Results = await Search(selectedStatus, Math.Max(1, vm.Results.TotalPages), IPagination.ListPageSize);
             vm.TotalCount = countTasks[0].Result.TotalCount; vm.ActiveCount = countTasks[1].Result.TotalCount;
             vm.UpcomingCount = countTasks[2].Result.TotalCount; vm.ExpiredCount = countTasks[3].Result.TotalCount;
             vm.InactiveCount = countTasks[4].Result.TotalCount;

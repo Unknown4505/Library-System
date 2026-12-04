@@ -189,14 +189,9 @@
                 </div>
             }
         </div>
-        @if (Model.PointHistory.TotalPages > 1)
+        @if (Model.PointHistory.TotalCount > 0)
         {
-            <div class="card-footer bg-white"><nav><ul class="pagination justify-content-end mb-0">
-                @for (var p = 1; p <= Model.PointHistory.TotalPages; p++)
-                {
-                    <li class="page-item @(p == Model.PointHistory.Page ? "active" : "")"><a class="page-link" asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" asp-route-page="@p" asp-route-keyword="@Model.Keyword" asp-route-transactionType="@Model.TransactionType" asp-route-fromDate="@Model.FromDate" asp-route-toDate="@Model.ToDate" asp-route-minPoints="@Model.MinPoints" asp-route-maxPoints="@Model.MaxPoints">@p</a></li>
-                }
-            </ul></nav></div>
+            <div class="card-footer bg-white"><partial name="_Pagination" model="Model.PointHistoryPage" /></div>
         }
     </div>
 </div>

@@ -125,7 +125,7 @@ namespace BookKiosk.CMS.Controllers
         public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId = null, int? areaId = null,
             int page = 1, int pageSize = 10)
         {
-            var result = await _apiClient.GetBooksAsync(Math.Max(1, page), Math.Clamp(pageSize, 1, 50),
+            var result = await _apiClient.GetBooksAsync(Math.Max(1, page), IPagination.ListPageSize,
                 keyword?.Trim(), categoryId, areaId);
             if (!result.Success || result.Data == null)
                 return Json(new { success = false, message = result.Message ?? "Không thể tải danh sách sách." });
@@ -207,21 +207,24 @@ namespace BookKiosk.CMS.Controllers
                 StockStatus = stockStatus, PhysicalStockMin = physicalStockMin, PhysicalStockMax = physicalStockMax,
                 ReservedStockMin = reservedStockMin, ReservedStockMax = reservedStockMax,
                 AvailableStockMin = availableStockMin, AvailableStockMax = availableStockMax,
-                Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100)
+                Page = Math.Max(1, page), PageSize = IPagination.ListPageSize
             };
 
             // 1. Gọi API lấy dữ liệu tồn kho (nguồn thẩm quyền duy nhất)
             try
             {
-                var stockQuery = SearchQueryString.Build(new StockSearchFilter
+                var stockResult = await IPagination.LoadAsync(vm.Page, requested =>
                 {
-                    Page = vm.Page, PageSize = vm.PageSize, Keyword = vm.Keyword, LowOnly = vm.LowOnly,
-                    CategoryId = vm.CategoryId, AreaId = vm.AreaId, IsActive = vm.IsActive,
-                    StockStatus = vm.StockStatus, PhysicalStockMin = vm.PhysicalStockMin, PhysicalStockMax = vm.PhysicalStockMax,
-                    ReservedStockMin = vm.ReservedStockMin, ReservedStockMax = vm.ReservedStockMax,
-                    AvailableStockMin = vm.AvailableStockMin, AvailableStockMax = vm.AvailableStockMax
+                    var stockQuery = SearchQueryString.Build(new StockSearchFilter
+                    {
+                        Page = requested, PageSize = IPagination.ListPageSize, Keyword = vm.Keyword, LowOnly = vm.LowOnly,
+                        CategoryId = vm.CategoryId, AreaId = vm.AreaId, IsActive = vm.IsActive,
+                        StockStatus = vm.StockStatus, PhysicalStockMin = vm.PhysicalStockMin, PhysicalStockMax = vm.PhysicalStockMax,
+                        ReservedStockMin = vm.ReservedStockMin, ReservedStockMax = vm.ReservedStockMax,
+                        AvailableStockMin = vm.AvailableStockMin, AvailableStockMax = vm.AvailableStockMax
+                    });
+                    return _apiClient.GetAsync<PaginatedResult<StockItemDto>>($"/api/management/search/stock?{stockQuery}");
                 });
-                var stockResult = await _apiClient.GetAsync<PaginatedResult<StockItemDto>>($"/api/management/search/stock?{stockQuery}");
                 if (stockResult.Success && stockResult.Data != null)
                 {
                     vm.Stock = stockResult.Data;
