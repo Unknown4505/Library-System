@@ -17,7 +17,9 @@ using CategoriesController = BackendApi::BookKiosk.API.Controllers.CategoriesCon
 
 namespace BookKiosk.Tests.Backend;
 
-public sealed class CatalogConcurrencySqlAcceptanceTests(DisposableSqlQa db) : IClassFixture<DisposableSqlQa>
+public sealed class CatalogConcurrencySqlAcceptanceTests(
+    DisposableSqlQa db,
+    Xunit.Abstractions.ITestOutputHelper output) : IClassFixture<DisposableSqlQa>
 {
     [SqlQaFact]
     public async Task Catalog_update_and_stock_adjust_are_serializable_recoverable_and_never_overwrite_inventory()
@@ -50,6 +52,8 @@ public sealed class CatalogConcurrencySqlAcceptanceTests(DisposableSqlQa db) : I
             new UnitOfWork(stockContext), new InventoryRepository(stockContext))
             .AdjustStockAsync(new AdjustStockDto { BookId = bookId, ActualQuantity = 15 }, 1));
         var first = await Task.WhenAll(catalog, stock);
+        Assert.Contains(first, outcome => outcome.Success);
+        AssertExpectedFailures("book-update-vs-stock-adjust", first);
 
         await using (var check = db.Context())
         {
@@ -116,6 +120,8 @@ public sealed class CatalogConcurrencySqlAcceptanceTests(DisposableSqlQa db) : I
                     Items = [new CreateImportReceiptItemDto { BookId = bookId, Quantity = 3, CostPrice = 12 }]
                 }, userId));
         var raced = await Task.WhenAll(status, receipt);
+        Assert.Contains(raced, outcome => outcome.Success);
+        AssertExpectedFailures("supplier-patch-vs-create-receipt", raced);
 
         await using (var check = db.Context())
         {
@@ -140,6 +146,77 @@ public sealed class CatalogConcurrencySqlAcceptanceTests(DisposableSqlQa db) : I
                     }, userId));
             blocked.ChangeTracker.Clear();
             Assert.Equal(before, await blocked.ImportReceipts.CountAsync(r => r.SupplierId == supplierId));
+        }
+    }
+
+    [SqlQaTheory]
+    [InlineData("put", "legacy")]
+    [InlineData("put", "create")]
+    [InlineData("patch", "legacy")]
+    [InlineData("patch", "create")]
+    [InlineData("delete", "legacy")]
+    [InlineData("delete", "create")]
+    public async Task Every_supplier_deactivation_and_receipt_path_is_serializable_and_recoverable(
+        string mutationPath,
+        string receiptPath)
+    {
+        int supplierId, bookId, userId;
+        await using (var setup = db.Context())
+        {
+            var suffix = Guid.NewGuid().ToString("N")[..10];
+            var supplier = new Supplier { Name = "Supplier " + suffix, PhoneNumber = "0900000000", IsActive = true };
+            var user = new User
+            {
+                Username = "supplier_" + suffix, FullName = "QA", Role = UserRole.Admin, IsActive = true,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password1", 4)
+            };
+            var book = new Book
+            {
+                Barcode = Guid.NewGuid().ToString("N"), Title = "Receipt " + suffix, Author = "QA",
+                Category = new Category { Name = "Category " + suffix, IsActive = true },
+                StockQuantity = 10, CostPrice = 10, SellingPrice = 20, IsActive = true
+            };
+            setup.AddRange(supplier, user, book);
+            await setup.SaveChangesAsync();
+            supplierId = supplier.SupplierId; bookId = book.BookId; userId = user.UserId;
+        }
+
+        var gate = new BeforeSelectGate("[Suppliers]", 2);
+        await using var mutationContext = db.Context(gate);
+        await using var receiptContext = db.Context(gate);
+        var mutation = Capture(() => DeactivateSupplier(mutationPath, mutationContext, supplierId));
+        var receipt = Capture(() => CreateReceipt(receiptPath, receiptContext, supplierId, bookId, userId));
+        var outcomes = await Task.WhenAll(mutation, receipt);
+
+        Assert.Contains(outcomes, outcome => outcome.Success);
+        AssertExpectedFailures($"supplier-{mutationPath}-vs-{receiptPath}", outcomes);
+
+        await using (var check = db.Context())
+        {
+            var receipts = await check.ImportReceipts
+                .Where(item => item.SupplierId == supplierId)
+                .Select(item => new { DetailCount = item.ImportReceiptDetails.Count })
+                .ToListAsync();
+            var stock = await check.Books.Where(item => item.BookId == bookId)
+                .Select(item => item.StockQuantity).SingleAsync();
+            Assert.Equal(outcomes[1].Success ? 1 : 0, receipts.Count);
+            Assert.All(receipts, item => Assert.Equal(1, item.DetailCount));
+            Assert.Equal(outcomes[1].Success ? 13 : 10, stock);
+        }
+
+        if (!outcomes[0].Success)
+        {
+            await using var retry = db.Context();
+            await DeactivateSupplier(mutationPath, retry, supplierId);
+        }
+
+        if (!outcomes[1].Success)
+        {
+            await using (var reactivate = db.Context())
+                await new SupplierService(new SupplierRepository(reactivate), new UnitOfWork(reactivate))
+                    .SetStatusAsync(supplierId, true);
+            await using var retry = db.Context();
+            await CreateReceipt(receiptPath, retry, supplierId, bookId, userId);
         }
     }
 
@@ -177,7 +254,9 @@ public sealed class CatalogConcurrencySqlAcceptanceTests(DisposableSqlQa db) : I
             Barcode = Guid.NewGuid().ToString("N"), Title = "Placement race", Author = "QA",
             CategoryId = categoryId, AreaId = areaId, StockQuantity = 1, SellingPrice = 1, IsActive = true
         }));
-        await Task.WhenAll(deactivate, create);
+        var outcomes = await Task.WhenAll(deactivate, create);
+        Assert.Single(outcomes, outcome => outcome.Success);
+        AssertExpectedFailures(isCategory ? "category-deactivate-vs-book-create" : "area-deactivate-vs-book-create", outcomes);
 
         await using var check = db.Context();
         var categoryActive = await check.Categories.Where(c => c.CategoryId == categoryId).Select(c => c.IsActive).SingleAsync();
@@ -186,10 +265,88 @@ public sealed class CatalogConcurrencySqlAcceptanceTests(DisposableSqlQa db) : I
         Assert.False(activeBook && (!categoryActive || !areaActive));
     }
 
+    private void AssertExpectedFailures(
+        string scenario,
+        IEnumerable<(bool Success, Exception? Error)> outcomes)
+    {
+        foreach (var (success, error) in outcomes)
+        {
+            output.WriteLine($"{scenario}: success={success}; error={error?.GetBaseException().GetType().Name}; message={error?.GetBaseException().Message}");
+            if (success) continue;
+
+            Assert.NotNull(error);
+            var root = error.GetBaseException();
+            Assert.True(
+                root is InvalidOperationException or DbException or DbUpdateException,
+                $"Unexpected race failure for {scenario}: {root.GetType().FullName}: {root.Message}");
+        }
+    }
+
     private static async Task<(bool Success, Exception? Error)> Capture(Func<Task> action)
     {
         try { await action(); return (true, null); }
         catch (Exception error) { return (false, error); }
+    }
+
+    private static async Task DeactivateSupplier(
+        string path,
+        BookKiosk.Infrastructure.Data.ApplicationDbContext context,
+        int supplierId)
+    {
+        var service = new SupplierService(new SupplierRepository(context), new UnitOfWork(context));
+        switch (path)
+        {
+            case "put":
+                await service.UpdateSupplierAsync(supplierId, new UpdateSupplierDto
+                {
+                    Name = "Supplier updated", PhoneNumber = "0900000000", IsActive = false
+                });
+                break;
+            case "patch":
+                await service.SetStatusAsync(supplierId, false);
+                break;
+            case "delete":
+                await service.DeleteSupplierAsync(supplierId);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(path));
+        }
+    }
+
+    private static async Task CreateReceipt(
+        string path,
+        BookKiosk.Infrastructure.Data.ApplicationDbContext context,
+        int supplierId,
+        int bookId,
+        int userId)
+    {
+        var service = new InventoryService(new UnitOfWork(context), new InventoryRepository(context));
+        if (path == "legacy")
+        {
+            var result = await service.ImportStockAsync(new ImportReceipt
+            {
+                SupplierId = supplierId,
+                UserId = userId,
+                ImportReceiptDetails =
+                [
+                    new ImportReceiptDetail { BookId = bookId, Quantity = 3, CostPrice = 12 }
+                ]
+            });
+            if (!result.Success) throw new InvalidOperationException(result.Message);
+            return;
+        }
+
+        if (path == "create")
+        {
+            await service.CreateReceiptAsync(new CreateImportReceiptDto
+            {
+                SupplierId = supplierId,
+                Items = [new CreateImportReceiptItemDto { BookId = bookId, Quantity = 3, CostPrice = 12 }]
+            }, userId);
+            return;
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(path));
     }
 
     private sealed class BeforeSelectGate(string table, int participants) : DbCommandInterceptor

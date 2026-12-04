@@ -10,7 +10,8 @@ public interface IBookService
 
     /// <summary>Phân trang, tìm kiếm và lọc theo danh mục — dùng cho Kiosk SearchPage</summary>
     Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetBooksAsync(
-        int page, int pageSize, string? keyword, int? categoryId);
+        int page, int pageSize, string? keyword, int? categoryId, int? areaId = null,
+        decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool availableOnly = false);
     Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetManagementBooksAsync(BookManagementFilterDto filter);
 
     Task<ApiResponseDto<BookDto>> GetBookByIdAsync(int id);

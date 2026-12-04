@@ -8,6 +8,10 @@ using Microsoft.Extensions.Logging;
 using BookKiosk.CMS.Models.Promotions;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Promotions;
+using BookKiosk.CMS.Helpers;
+using BookKiosk.CMS.Models.Common;
+using BookKiosk.Application.DTOs.Search;
+using BookKiosk.Domain.Enums;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -94,70 +98,62 @@ namespace BookKiosk.CMS.Controllers
         /// Danh sách chương trình khuyến mãi (Admin quản lý toàn diện, Staff xem các khuyến mãi đang hiệu lực)
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> Index(string? status = "all", string? keyword = null)
+        public async Task<IActionResult> Index(string? status = "all", string? keyword = null,
+            PromotionType? promotionType = null, DateOnly? effectiveFrom = null, DateOnly? effectiveTo = null,
+            VoucherQuotaStatus? voucherQuota = null, bool? memberOnly = null, int page = 1)
         {
             var vm = new PromotionListViewModel
             {
                 Keyword = keyword?.Trim(),
                 CurrentStatus = string.IsNullOrWhiteSpace(status) ? "all" : status.Trim().ToLower(),
-                IsAdmin = IsAdmin
+                IsAdmin = IsAdmin, PromotionType = promotionType, EffectiveFrom = effectiveFrom,
+                EffectiveTo = effectiveTo, VoucherQuota = voucherQuota, MemberOnly = memberOnly,
+                Page = Math.Max(1, page)
             };
-
-            // 1. Tải dữ liệu từ API
-            List<PromotionDto> allPromotions = new();
-            if (IsAdmin)
+            if (!IsAdmin)
             {
-                var result = await _apiClient.GetPromotionsAsync();
-                if (result.Success && result.Data != null)
+                var active = await _apiClient.GetActivePromotionsAsync();
+                var items = active.Data?.Select(p => new PromotionSearchItemDto
                 {
-                    allPromotions = result.Data.ToList();
-                }
-                else if (!result.Success)
-                {
-                    TempData["AlertMessage"] = result.Message ?? "Không thể tải danh sách chương trình khuyến mãi.";
-                    TempData["AlertType"] = "danger";
-                }
-            }
-            else
-            {
-                // Nhân viên thu ngân chỉ xem các khuyến mãi đang hiệu lực
-                var result = await _apiClient.GetActivePromotionsAsync();
-                if (result.Success && result.Data != null)
-                {
-                    allPromotions = result.Data.ToList();
-                }
+                    PromotionId = p.PromotionId, Name = p.Name, Description = p.Description,
+                    PromotionType = (PromotionType)p.PromotionType, StartDate = p.StartDate, EndDate = p.EndDate,
+                    IsActive = p.IsActive, VoucherCode = p.VoucherDiscount?.Code,
+                    MemberOnly = p.VoucherDiscount?.MemberOnly, UsageLimit = p.VoucherDiscount?.UsageLimit,
+                    ReservedCount = p.VoucherDiscount?.ReservedCount ?? 0, RedeemedCount = p.VoucherDiscount?.RedeemedCount ?? 0,
+                    ProductCount = p.ProductDiscounts.Count, TierCount = p.OrderDiscountTiers.Count
+                }).ToList() ?? new();
+                vm.Results = new PaginatedResult<PromotionSearchItemDto> { Items = items, TotalCount = items.Count, Page = 1, PageSize = Math.Max(1, items.Count) };
+                vm.TotalCount = vm.ActiveCount = items.Count;
+                vm.CurrentStatus = "active";
+                return View(vm);
             }
 
-            // 2. Thống kê số lượng theo trạng thái
-            vm.TotalCount = allPromotions.Count;
-            vm.ActiveCount = allPromotions.Count(p => p.IsEffectiveNow);
-            vm.UpcomingCount = allPromotions.Count(p => p.IsActive && DateTime.UtcNow < p.StartDate);
-            vm.ExpiredCount = allPromotions.Count(p => p.IsActive && DateTime.UtcNow > p.EndDate);
-            vm.InactiveCount = allPromotions.Count(p => !p.IsActive);
-
-            // 3. Lọc theo từ khóa
-            var query = allPromotions.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(vm.Keyword))
+            PromotionRuntimeStatus? selectedStatus = vm.CurrentStatus switch
             {
-                var kw = vm.Keyword.ToLower();
-                query = query.Where(p =>
-                    (p.Name != null && p.Name.ToLower().Contains(kw)) ||
-                    (p.Description != null && p.Description.ToLower().Contains(kw)) ||
-                    (p.BookTitle != null && p.BookTitle.ToLower().Contains(kw)) ||
-                    (p.VoucherDiscount?.Code.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false));
-            }
-
-            // 4. Lọc theo tab trạng thái
-            query = vm.CurrentStatus switch
-            {
-                "active" => query.Where(p => p.IsEffectiveNow),
-                "upcoming" => query.Where(p => p.IsActive && DateTime.UtcNow < p.StartDate),
-                "expired" => query.Where(p => p.IsActive && DateTime.UtcNow > p.EndDate),
-                "inactive" => query.Where(p => !p.IsActive),
-                _ => query
+                "active" => PromotionRuntimeStatus.Effective, "upcoming" => PromotionRuntimeStatus.Upcoming,
+                "expired" => PromotionRuntimeStatus.Expired, "inactive" => PromotionRuntimeStatus.Inactive, _ => null
             };
-
-            vm.Promotions = query.OrderByDescending(p => p.PromotionId).ToList();
+            PromotionSearchFilter Filter(PromotionRuntimeStatus? runtimeStatus, int targetPage = 1, int size = 10) => new()
+            {
+                Keyword = vm.Keyword, PromotionType = vm.PromotionType, EffectiveFrom = vm.EffectiveFrom,
+                EffectiveTo = vm.EffectiveTo, VoucherQuota = vm.VoucherQuota, MemberOnly = vm.MemberOnly,
+                Status = runtimeStatus, Page = targetPage, PageSize = size
+            };
+            async Task<PaginatedResult<PromotionSearchItemDto>> Search(PromotionRuntimeStatus? runtimeStatus, int targetPage, int size)
+            {
+                var result = await _apiClient.GetAsync<PaginatedResult<PromotionSearchItemDto>>(
+                    $"/api/management/search/promotions?{SearchQueryString.Build(Filter(runtimeStatus, targetPage, size))}");
+                return result.Success && result.Data != null ? result.Data : new();
+            }
+            var pageTask = Search(selectedStatus, vm.Page, 10);
+            var countTasks = new[] { Search(null, 1, 1), Search(PromotionRuntimeStatus.Effective, 1, 1),
+                Search(PromotionRuntimeStatus.Upcoming, 1, 1), Search(PromotionRuntimeStatus.Expired, 1, 1),
+                Search(PromotionRuntimeStatus.Inactive, 1, 1) };
+            await Task.WhenAll(countTasks.Append(pageTask));
+            vm.Results = pageTask.Result;
+            vm.TotalCount = countTasks[0].Result.TotalCount; vm.ActiveCount = countTasks[1].Result.TotalCount;
+            vm.UpcomingCount = countTasks[2].Result.TotalCount; vm.ExpiredCount = countTasks[3].Result.TotalCount;
+            vm.InactiveCount = countTasks[4].Result.TotalCount;
             return View(vm);
         }
 
@@ -353,7 +349,11 @@ namespace BookKiosk.CMS.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Redemptions(int id, int page = 1)
+        public async Task<IActionResult> Redemptions(int id, int page = 1, string? keyword = null,
+            VoucherRedemptionStatus? status = null, bool? isMember = null,
+            DateOnly? createdFrom = null, DateOnly? createdTo = null,
+            DateOnly? redeemedFrom = null, DateOnly? redeemedTo = null,
+            DateOnly? releasedFrom = null, DateOnly? releasedTo = null)
         {
             var promotion = await _apiClient.GetPromotionByIdAsync(id);
             if (!promotion.Success || promotion.Data?.PromotionType != 3)
@@ -362,16 +362,22 @@ namespace BookKiosk.CMS.Controllers
                 TempData["ToastType"] = "error";
                 return RedirectToAction(nameof(Index));
             }
-            var result = await _apiClient.GetVoucherRedemptionsAsync(id, page, 10);
+            var filter = new RedemptionSearchFilter { Page = Math.Max(1, page), PageSize = 10,
+                Keyword = keyword?.Trim(), Status = status, IsMember = isMember,
+                CreatedFrom = createdFrom, CreatedTo = createdTo, RedeemedFrom = redeemedFrom,
+                RedeemedTo = redeemedTo, ReleasedFrom = releasedFrom, ReleasedTo = releasedTo };
+            var query = SearchQueryString.Build(filter);
+            var result = await _apiClient.GetAsync<PaginatedResult<RedemptionSearchItemDto>>($"/api/management/search/promotions/{id}/redemptions?{query}");
             if (!result.Success || result.Data == null)
             {
                 TempData["ToastMessage"] = result.Message ?? "Không tải được lịch sử voucher.";
                 TempData["ToastType"] = "error";
                 return RedirectToAction(nameof(Index));
             }
-            ViewBag.PromotionName = promotion.Data.Name;
-            ViewBag.PromotionId = id;
-            return View(result.Data);
+            return View(new RedemptionListViewModel { PromotionId = id, PromotionName = promotion.Data.Name,
+                Results = result.Data, Keyword = filter.Keyword, Status = status, IsMember = isMember,
+                CreatedFrom = createdFrom, CreatedTo = createdTo, RedeemedFrom = redeemedFrom,
+                RedeemedTo = redeemedTo, ReleasedFrom = releasedFrom, ReleasedTo = releasedTo, Page = filter.Page });
         }
 
         /// <summary>
@@ -455,7 +461,9 @@ namespace BookKiosk.CMS.Controllers
         /// Tìm kiếm sách theo từ khóa có phân trang phục vụ cấu hình khuyến mãi (AJAX - Admin)
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> SearchBooks(string? keyword, int page = 1, int pageSize = 8)
+        public async Task<IActionResult> SearchBooks(string? keyword, int page = 1, int pageSize = 8,
+            int? categoryId = null, int? areaId = null, decimal? sellingPriceMin = null,
+            decimal? sellingPriceMax = null, bool? availableOnly = null)
         {
             if (!IsAdmin)
             {
@@ -464,7 +472,9 @@ namespace BookKiosk.CMS.Controllers
 
             try
             {
-                var result = await _apiClient.GetBooksAsync(page: Math.Max(1, page), pageSize: Math.Clamp(pageSize, 1, 50), keyword: keyword?.Trim());
+                var result = await _apiClient.GetBooksAsync(page: Math.Max(1, page), pageSize: Math.Clamp(pageSize, 1, 50),
+                    keyword: keyword?.Trim(), categoryId: categoryId, areaId: areaId,
+                    sellingPriceMin: sellingPriceMin, sellingPriceMax: sellingPriceMax, availableOnly: availableOnly);
                 if (result.Success && result.Data != null)
                 {
                     return Json(new

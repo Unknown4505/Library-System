@@ -38,7 +38,7 @@
         </fieldset>
         @if (live)
         {
-            <button id="mini-hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
+            <div class="d-flex gap-2 mt-3"><button id="mini-hr-load" class="btn btn-outline-primary" type="button">Áp dụng bộ lọc</button><button id="employee-filter-reset" class="btn btn-outline-secondary" type="button">Xóa lọc</button><span id="employee-result-count" class="text-muted align-self-center ms-auto"></span></div>
             <div id="mini-hr-paging" class="mini-hr-pagination" aria-label="Phân trang" hidden>
                 <button id="mini-hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
                 <span id="mini-hr-page-number" class="align-self-center"></span>

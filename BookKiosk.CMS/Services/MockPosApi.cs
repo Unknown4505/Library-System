@@ -238,7 +238,9 @@ namespace BookKiosk.CMS.Services
         // ==============================================================
         // 2. Tìm kiếm sách thủ công (Search Books)
         // ==============================================================
-        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 12)
+        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null,
+            int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null,
+            bool availableOnly = true, int page = 1, int pageSize = 12)
         {
             await Task.Delay(100);
 
@@ -256,6 +258,10 @@ namespace BookKiosk.CMS.Services
             {
                 query = query.Where(b => b.CategoryId == categoryId.Value);
             }
+            if (areaId.HasValue && areaId.Value > 0) query = query.Where(b => b.AreaId == areaId.Value);
+            if (sellingPriceMin.HasValue) query = query.Where(b => b.SellingPrice >= sellingPriceMin.Value);
+            if (sellingPriceMax.HasValue) query = query.Where(b => b.SellingPrice <= sellingPriceMax.Value);
+            if (availableOnly) query = query.Where(b => b.AvailableStock > 0);
 
             var allItems = query.ToList();
             var totalCount = allItems.Count;
@@ -281,6 +287,11 @@ namespace BookKiosk.CMS.Services
             await Task.Delay(50);
             return ApiResult<IEnumerable<PosCategoryDto>>.Ok(_categories);
         }
+
+        public Task<ApiResult<IEnumerable<PosAreaDto>>> GetAreasAsync() =>
+            Task.FromResult(ApiResult<IEnumerable<PosAreaDto>>.Ok(_books.Values.Where(b => b.AreaId.HasValue)
+                .GroupBy(b => new { b.AreaId, b.AreaName })
+                .Select(group => new PosAreaDto { AreaId = group.Key.AreaId!.Value, Name = group.Key.AreaName ?? $"Khu {group.Key.AreaId}" })));
 
         // ==============================================================
         // 4. Khuyến mãi đang hoạt động

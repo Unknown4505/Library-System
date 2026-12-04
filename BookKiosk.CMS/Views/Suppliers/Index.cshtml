@@ -37,16 +37,10 @@ else
         <div class="d-flex align-items-center gap-2">
             <h6 class="mb-0 fw-bold text-dark">Danh sách đối tác</h6>
             <span class="badge bg-primary-subtle text-primary rounded-pill px-2" id="supplierCountBadge">
-                @Model.Suppliers.Count() đối tác
+                @Model.Results.TotalCount đối tác
             </span>
         </div>
-        <div class="input-group" style="max-width: 320px;">
-            <span class="input-group-text bg-light border-end-0 text-muted">
-                <i class="fas fa-search"></i>
-            </span>
-            <input type="text" id="supplierSearchInput" class="form-control bg-light border-start-0" 
-                   placeholder="Tìm kiếm đối tác, SĐT, người liên hệ..." />
-        </div>
+        <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2" data-advanced-search><input type="hidden" name="page" value="1" /><input name="keyword" value="@Model.SearchKeyword" maxlength="200" class="form-control" placeholder="Tên, SĐT, người liên hệ, email" style="max-width:280px" /><button class="btn btn-primary">Tìm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a><div class="advanced-search-panel w-100" data-advanced-panel hidden><div class="row g-2"><div class="col-md-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive==true?"selected":"")>Hoạt động</!option><!option value="false" @(Model.IsActive==false?"selected":"")>Vô hiệu</!option></select></div><div class="col-md-3"><label class="form-label">Lịch sử nhập</label><select name="hasImportReceipts" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.HasImportReceipts==true?"selected":"")>Có phiếu nhập</!option><!option value="false" @(Model.HasImportReceipts==false?"selected":"")>Chưa có phiếu</!option></select></div><div class="col-md-3"><label class="form-label">Lần nhập cuối từ</label><input type="date" name="lastImportFrom" value="@Model.LastImportFrom?.ToString("yyyy-MM-dd")" class="form-control" /></div><div class="col-md-3"><label class="form-label">Lần nhập cuối đến</label><input type="date" name="lastImportTo" value="@Model.LastImportTo?.ToString("yyyy-MM-dd")" class="form-control" /></div><div class="col-md-3"><label class="form-label">Số phiếu từ</label><input type="number" min="0" name="receiptCountMin" value="@Model.ReceiptCountMin" class="form-control" /></div><div class="col-md-3"><label class="form-label">Số phiếu đến</label><input type="number" min="0" name="receiptCountMax" value="@Model.ReceiptCountMax" class="form-control" /></div></div></div></form>
     </div>
 
     <!-- Table Body -->
@@ -160,6 +154,7 @@ else
                     </tbody>
                 </table>
             </div>
+            <div class="p-3 border-top"><partial name="_Pagination" model="Model.Results" /></div>
         }
     </div>
 </div>

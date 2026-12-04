@@ -40,9 +40,9 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         var (path, filters) = resource switch
         {
             "employees" => ("/api/employees", new[] { "keyword", "employmentType", "isActive", "page", "pageSize" }),
-            "shifts" => ("/api/work-shifts", new[] { "fromDate", "toDate", "status", "page", "pageSize" }),
+            "shifts" => ("/api/management/search/work-shifts", new[] { "keyword", "fromDate", "toDate", "status", "employeeId", "kioskId", "assignmentActive", "page", "pageSize" }),
             "kiosks" => ("/api/hr/kiosks", NoFilters),
-            "salary" => ("/api/salary-payments", new[] { "employeeId", "payMonth", "payYear", "status", "page", "pageSize" }),
+            "salary" => ("/api/management/search/salary", new[] { "keyword", "employeeId", "employmentType", "payMonth", "payYear", "status", "netSalaryMin", "netSalaryMax", "paidFrom", "paidTo", "page", "pageSize" }),
             _ => ("", Array.Empty<string>())
         };
         if (path.Length == 0 || (id.HasValue && resource is "shifts" or "kiosks")) return NotFound();
@@ -50,14 +50,11 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         if (!User.IsInRole("Admin"))
         {
             if (resource != "salary" || id.HasValue) return Forbid();
-            var ownRoute = QueryHelpers.AddQueryString(path + "/me",
-                filters.Where(key => key is "payMonth" or "payYear" or "page" or "pageSize")
-                    .Where(Request.Query.ContainsKey)
-                    .ToDictionary(key => key, key => (string?)Request.Query[key].ToString()));
-            return await Forward(api, HttpMethod.Get, ownRoute, null, cancellationToken);
+            return await Forward(api, HttpMethod.Get, "/api/management/search/salary/me" + Request.QueryString, null, cancellationToken);
         }
 
-        var route = id.HasValue ? $"{path}/{id.Value}" : QueryHelpers.AddQueryString(path,
+        var detailPath = resource switch { "shifts" => "/api/work-shifts", "salary" => "/api/salary-payments", _ => path };
+        var route = id.HasValue ? $"{detailPath}/{id.Value}" : QueryHelpers.AddQueryString(path,
             filters.Where(Request.Query.ContainsKey).ToDictionary(key => key, key => (string?)Request.Query[key].ToString()));
         return await Forward(api, HttpMethod.Get, route, null, cancellationToken);
     }

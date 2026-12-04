@@ -1,5 +1,7 @@
 extern alias BackendApi;
 
+using System.Net;
+using System.Text.Json;
 using BookKiosk.Application.DTOs.Books;
 using BookKiosk.Application.DTOs.Common;
 using BookKiosk.Domain.Entities;
@@ -138,6 +140,34 @@ public sealed class PagingMatrixSqlAcceptanceTests(DisposableSqlQa db) : IClassF
             var result = await new AreasController(context).GetManagement(new AreaManagementFilterDto { Keyword = prefix + "AREA-", Page = page, PageSize = 10 });
             return Assert.IsType<ApiResponseDto<PaginatedResultDto<AreaDto>>>(Assert.IsType<OkObjectResult>(result).Value!).Data!;
         });
+
+        using var host = new BooksApiTestHost(db.ConnectionString);
+        using var adminClient = host.Client("Admin", userId.ToString());
+        await AssertHttpPages(adminClient, $"/api/management/search/books?keyword={prefix}BOOK-", "bookId");
+        await AssertHttpPages(adminClient, $"/api/management/search/categories?keyword={prefix}CATEGORY-", "id");
+        await AssertHttpPages(adminClient, $"/api/management/search/areas?keyword={prefix}AREA-", "id");
+        await AssertHttpPages(adminClient, $"/api/management/search/suppliers?keyword={prefix}SUP-", "supplierId");
+        await AssertHttpPages(adminClient, $"/api/management/search/stock?keyword={prefix}BOOK-", "bookId");
+        await AssertHttpPages(adminClient, $"/api/management/search/receipts?supplierId={supplierId}", "importReceiptId");
+        await AssertHttpPages(adminClient, $"/api/orders?keyword={prefix}ORDER-", "orderId");
+        await AssertHttpPages(adminClient, $"/api/management/search/promotions?keyword={prefix}PROMO-", "promotionId");
+        await AssertHttpPages(adminClient, $"/api/management/search/members/{memberId}/points?keyword={prefix}POINT-", "pointTransactionId");
+        await AssertHttpPages(adminClient, $"/api/users?keyword={prefix}USER-", "userId");
+        await AssertHttpPages(adminClient, $"/api/employees?keyword={prefix}EMP-", "employeeId");
+        await AssertHttpPages(adminClient, $"/api/management/search/work-shifts?keyword={prefix}SHIFT-", "workShiftId");
+        await AssertHttpPages(adminClient, $"/api/management/search/salary?keyword={prefix}EMP-&payMonth=8&payYear=2030", "salaryPaymentId");
+
+        using var ownClient = host.Client("Staff", ownUserId.ToString());
+        await AssertHttpPages(ownClient, "/api/management/search/salary/me", "salaryPaymentId");
+
+        using var publicClient = host.Client();
+        await AssertHttpPages(publicClient, $"/api/books?keyword={prefix}BOOK-&pageSize=10", "bookId");
+        await AssertHttpPages(publicClient, $"/api/books?keyword={prefix}BOOK-", "bookId", [12, 12, 11]);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await adminClient.GetAsync("/api/management/search/books?page=0&pageSize=10")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await adminClient.GetAsync("/api/management/search/books?page=1&pageSize=101")).StatusCode);
     }
 
     private static async Task<List<T>> Matrix<T>(
@@ -181,5 +211,43 @@ public sealed class PagingMatrixSqlAcceptanceTests(DisposableSqlQa db) : IClassF
             Assert.Equal(10, result.PageSize);
             Assert.Equal(page == 4 ? 5 : 10, result.Items.Count);
         }
+    }
+
+    private static async Task AssertHttpPages(
+        HttpClient client,
+        string route,
+        string idProperty,
+        int[]? expectedCounts = null)
+    {
+        expectedCounts ??= [10, 10, 10, 5];
+        var ids = new List<int>();
+        var separator = route.Contains('?') ? "&" : "?";
+        for (var page = 1; page <= expectedCounts.Length; page++)
+        {
+            using var response = await client.GetAsync($"{route}{separator}page={page}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(35, data.GetProperty("totalCount").GetInt32());
+            Assert.Equal(page, data.GetProperty("page").GetInt32());
+            Assert.Equal(expectedCounts[0], data.GetProperty("pageSize").GetInt32());
+            Assert.Equal(expectedCounts.Length, data.GetProperty("totalPages").GetInt32());
+            Assert.Equal(page < expectedCounts.Length, data.GetProperty("hasNextPage").GetBoolean());
+            Assert.Equal(page > 1, data.GetProperty("hasPreviousPage").GetBoolean());
+            var items = data.GetProperty("items").EnumerateArray().ToArray();
+            Assert.Equal(expectedCounts[page - 1], items.Length);
+            ids.AddRange(items.Select(item => item.GetProperty(idProperty).GetInt32()));
+        }
+
+        Assert.Equal(35, ids.Count);
+        Assert.Equal(35, ids.Distinct().Count());
+
+        using var outOfRange = await client.GetAsync($"{route}{separator}page={expectedCounts.Length + 1}");
+        Assert.Equal(HttpStatusCode.OK, outOfRange.StatusCode);
+        using var outOfRangeJson = JsonDocument.Parse(await outOfRange.Content.ReadAsStringAsync());
+        var outOfRangeData = outOfRangeJson.RootElement.GetProperty("data");
+        Assert.Equal(0, outOfRangeData.GetProperty("items").GetArrayLength());
+        Assert.False(outOfRangeData.GetProperty("hasNextPage").GetBoolean());
+        Assert.True(outOfRangeData.GetProperty("hasPreviousPage").GetBoolean());
     }
 }

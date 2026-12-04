@@ -11,7 +11,8 @@ public interface IBookRepository
     /// Trả về (items, totalCount) để Service tạo PaginatedResultDto.
     /// </summary>
     Task<(IEnumerable<Book> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? keyword, int? categoryId);
+        int page, int pageSize, string? keyword, int? categoryId, int? areaId = null,
+        decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool availableOnly = false);
     Task<(IEnumerable<Book> Items, int TotalCount)> GetManagementPagedAsync(
         int page, int pageSize, string? keyword, int? categoryId, bool? isActive);
 

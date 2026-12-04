@@ -30,7 +30,8 @@ public class BookRepository : IBookRepository
     }
 
     public async Task<(IEnumerable<Book> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? keyword, int? categoryId)
+        int page, int pageSize, string? keyword, int? categoryId, int? areaId = null,
+        decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool availableOnly = false)
     {
         var query = _context.Books
             .Include(b => b.Category)
@@ -42,25 +43,20 @@ public class BookRepository : IBookRepository
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var trimmed = keyword.Trim();
-            // Guard: Nếu chuỗi tìm kiếm vượt quá 500 ký tự, trả về rỗng ngay lập tức để chống DoS và tránh cắt cụt sai lệch
-            if (trimmed.Length > 500)
-            {
-                return (Enumerable.Empty<Book>(), 0);
-            }
-
-            var kwLower = trimmed.ToLower();
             query = query.Where(b =>
-                b.Title.ToLower().Contains(kwLower) ||
-                b.Author.ToLower().Contains(kwLower) ||
-                b.Barcode.ToLower().Contains(kwLower) ||
-                (b.Publisher != null && b.Publisher.ToLower().Contains(kwLower)) ||
-                (b.Category != null && b.Category.Name.ToLower().Contains(kwLower)) ||
-                (b.Area != null && b.Area.Name.ToLower().Contains(kwLower)));
+                b.Title.Contains(trimmed) || b.Author.Contains(trimmed) || b.Barcode.Contains(trimmed) ||
+                (b.Publisher != null && b.Publisher.Contains(trimmed)) ||
+                (b.Category != null && b.Category.Name.Contains(trimmed)) ||
+                (b.Area != null && b.Area.Name.Contains(trimmed)));
         }
 
         // Lọc theo danh mục
         if (categoryId.HasValue)
             query = query.Where(b => b.CategoryId == categoryId.Value);
+        if (areaId.HasValue) query = query.Where(b => b.AreaId == areaId.Value);
+        if (sellingPriceMin.HasValue) query = query.Where(b => b.SellingPrice >= sellingPriceMin.Value);
+        if (sellingPriceMax.HasValue) query = query.Where(b => b.SellingPrice <= sellingPriceMax.Value);
+        if (availableOnly) query = query.Where(b => b.StockQuantity - b.ReservedQuantity > 0);
 
         var totalCount = await query.CountAsync();
 

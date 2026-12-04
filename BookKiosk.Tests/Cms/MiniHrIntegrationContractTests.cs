@@ -44,8 +44,8 @@ public sealed class MiniHrIntegrationContractTests
         js.Should().Contain("const query = { page, pageSize: 10 }");
         js.Should().Contain("const items = data.items;");
         js.Should().NotContain("data.filter(item => item.status === 2");
-        controller.Should().Contain("key is \"payMonth\" or \"payYear\" or \"page\" or \"pageSize\"");
-        controller.Should().Contain("path + \"/me\"");
+        controller.Should().Contain("/api/management/search/salary/me");
+        controller.Should().Contain("+ Request.QueryString");
     }
 
     private static string ReadCms(params string[] parts)

@@ -78,7 +78,7 @@
     <!-- 2. BỘ LỌC TÌM KIẾM (FILTER CARD) -->
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body p-3">
-            <form method="get" action="/Orders" class="row g-2 align-items-end">
+            <form method="get" action="/Orders" class="row g-2 align-items-end" data-advanced-search-form>
                 <input type="hidden" name="tab" value="@activeTab" />
                 @if (activeTab == "support")
                 {
@@ -146,6 +146,7 @@
 
     <!-- 3. BẢNG DANH SÁCH HÓA ĐƠN ĐƠN HÀNG -->
     <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả hóa đơn</strong><span class="text-muted">@Model.Orders.TotalCount mục</span></div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover orders-table mb-0 align-middle">

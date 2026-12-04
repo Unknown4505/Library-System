@@ -80,15 +80,25 @@ Sau khi chọn bootstrap SQL, không khởi động API trỏ vào database đó
 
 ## 4. Cấu hình Secret và CORS
 
-API dùng các key canonical `ApiSettings:ApiKey`, `Jwt:Key` và `Cors:AllowedOrigins`. Cấu hình Development có API Key/JWT demo để chạy local; có thể ghi đè bằng user-secrets:
+API dùng các key canonical `ApiSettings:ApiKey`, `ApiSettings:PublicBaseUrl`, `Jwt:Key` và `Cors:AllowedOrigins`. Cấu hình Development có API Key/JWT demo để chạy local; có thể ghi đè bằng user-secrets:
 
 ```bash
 dotnet user-secrets init --project BookKiosk.API
 dotnet user-secrets set "ApiSettings:ApiKey" "<development-kiosk-key>" --project BookKiosk.API
 dotnet user-secrets set "Jwt:Key" "<development-jwt-signing-key-at-least-32-bytes>" --project BookKiosk.API
+dotnet user-secrets set "ApiSettings:PublicBaseUrl" "https://localhost:7111/" --project BookKiosk.API
 ```
 
-Hoặc dùng environment variables `ApiSettings__ApiKey` và `Jwt__Key`. Production bắt buộc phải cung cấp secret thật; fallback JWT chỉ hoạt động ở Development. Origin local của CMS là `https://localhost:7125`/`http://localhost:5131` và được khai báo trong `Cors:AllowedOrigins`. Kiosk WPF không chịu CORS.
+Hoặc dùng environment variables `ApiSettings__ApiKey`, `ApiSettings__PublicBaseUrl` và `Jwt__Key`. `PublicBaseUrl` là origin/path public tin cậy của API dùng cho URL ảnh bìa; không lấy từ Host header. Local có thể dùng `https://localhost:7111/`; LAN dùng URL mà máy CMS/Kiosk thật sự truy cập được, ví dụ `http://192.168.1.25:5014/`; Production dùng HTTPS public của hệ thống. Đồng thời đặt `AllowedHosts` thành danh sách hostname/IP tương ứng, phân cách bằng dấu `;`. Cấu hình thiếu hoặc URL sai làm API dừng an toàn khi khởi động.
+
+Nếu API nằm sau reverse proxy, chỉ bật forwarded headers khi đã biết chính xác IP proxy:
+
+```text
+ReverseProxy__Enabled=true
+ReverseProxy__KnownProxies__0=10.0.0.10
+```
+
+API chỉ nhận `X-Forwarded-For` và `X-Forwarded-Proto` từ IP đã khai báo, giới hạn một proxy hop. `X-Forwarded-Host` không được dùng để sinh URL. Production bắt buộc phải cung cấp secret thật; fallback JWT chỉ hoạt động ở Development. Origin local của CMS là `https://localhost:7125`/`http://localhost:5131` và được khai báo trong `Cors:AllowedOrigins`. Kiosk WPF không chịu CORS.
 
 Kiosk dùng `ApiSettings:BaseUrl` và `ApiSettings:ApiKey` trong config riêng. Giá trị API Key phải trùng với API. Chuỗi `kiosk-secret-key` trong file Development chỉ là dữ liệu local mẫu, không dùng khi deploy.
 

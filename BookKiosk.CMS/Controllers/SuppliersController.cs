@@ -4,6 +4,8 @@ using BookKiosk.CMS.Models.Inventory;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.ViewModels.Inventory;
+using BookKiosk.CMS.Helpers;
+using BookKiosk.Application.DTOs.Search;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -26,9 +28,14 @@ namespace BookKiosk.CMS.Controllers
         /// </summary>
         [HttpGet("")]
         [HttpGet("Index")]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? keyword = null, bool? isActive = null, bool? hasImportReceipts = null,
+            DateOnly? lastImportFrom = null, DateOnly? lastImportTo = null, int? receiptCountMin = null,
+            int? receiptCountMax = null, int page = 1, int pageSize = 10)
         {
-            return View(await LoadListAsync(new SupplierListViewModel()));
+            return View(await LoadListAsync(new SupplierListViewModel { SearchKeyword = keyword?.Trim(), IsActive = isActive,
+                HasImportReceipts = hasImportReceipts, LastImportFrom = lastImportFrom, LastImportTo = lastImportTo,
+                ReceiptCountMin = receiptCountMin, ReceiptCountMax = receiptCountMax,
+                Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100) }));
         }
 
         /// <summary>
@@ -109,8 +116,11 @@ namespace BookKiosk.CMS.Controllers
 
         private async Task<SupplierListViewModel> LoadListAsync(SupplierListViewModel model)
         {
-            var result = await _apiClient.GetSuppliersAsync();
-            if (result.Success) model.Suppliers = result.Data ?? new List<SupplierDto>();
+            var query = SearchQueryString.Build(new SupplierSearchFilter { Keyword = model.SearchKeyword, IsActive = model.IsActive,
+                HasImportReceipts = model.HasImportReceipts, LastImportFrom = model.LastImportFrom, LastImportTo = model.LastImportTo,
+                ReceiptCountMin = model.ReceiptCountMin, ReceiptCountMax = model.ReceiptCountMax, Page = model.Page, PageSize = model.PageSize });
+            var result = await _apiClient.GetAsync<PaginatedResult<SupplierSearchItemDto>>($"/api/management/search/suppliers?{query}");
+            if (result.Success && result.Data != null) model.Results = result.Data;
             else model.LoadError = "Không thể tải danh sách nhà cung cấp. Dữ liệu bạn đang nhập vẫn được giữ lại.";
             return model;
         }

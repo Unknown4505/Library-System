@@ -100,36 +100,34 @@ public class SupplierService : ISupplierService
 
     public async Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto)
     {
-        var supplier = await _supplierRepository.GetByIdAsync(id);
-        if (supplier == null)
-            throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
-
         if (string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Tên nhà cung cấp không được để trống.");
 
         var phone = SupplierContactPolicy.NormalizePhone(dto.PhoneNumber);
         var email = SupplierContactPolicy.NormalizeEmail(dto.Email);
-
-        supplier.Name = dto.Name.Trim();
-        supplier.ContactName = NormalizeContactName(dto.ContactName);
-        supplier.PhoneNumber = phone.Trim();
-        supplier.Email = email;
-        supplier.Address = dto.Address?.Trim();
-        supplier.IsActive = dto.IsActive;
-
-        await _supplierRepository.UpdateAsync(supplier);
-        await _unitOfWork.SaveChangesAsync();
-
-        return new SupplierDto
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
         {
-            SupplierId = supplier.SupplierId,
-            Name = supplier.Name,
-            ContactName = supplier.ContactName,
-            PhoneNumber = supplier.PhoneNumber,
-            Email = supplier.Email,
-            Address = supplier.Address,
-            IsActive = supplier.IsActive
-        };
+            var supplier = await _supplierRepository.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
+
+            supplier.Name = dto.Name.Trim();
+            supplier.ContactName = NormalizeContactName(dto.ContactName);
+            supplier.PhoneNumber = phone.Trim();
+            supplier.Email = email;
+            supplier.Address = dto.Address?.Trim();
+            supplier.IsActive = dto.IsActive;
+
+            await _supplierRepository.UpdateAsync(supplier);
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitAsync();
+            return Map(supplier);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<bool> DeleteSupplierAsync(int id)
