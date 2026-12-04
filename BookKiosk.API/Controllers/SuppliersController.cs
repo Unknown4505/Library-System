@@ -69,7 +69,7 @@ public class SuppliersController : ControllerBase
     {
         try
         {
-            var result = await _supplierService.UpdateSupplierAsync(id, dto);
+            var result = await _supplierService.UpdateSupplierAsync(id, dto, preserveStatus: User.IsInRole("Manager"));
             return Ok(ApiResponseDto<SupplierDto>.Ok(result, "Cập nhật nhà cung cấp thành công."));
         }
         catch (KeyNotFoundException ex)

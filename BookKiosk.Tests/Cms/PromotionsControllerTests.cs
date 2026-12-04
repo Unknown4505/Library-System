@@ -10,6 +10,7 @@ using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.Models.Promotions;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Promotions;
+using BookKiosk.Application.DTOs.Search;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,57 @@ namespace BookKiosk.Tests.Cms
         };
 
         #region 1. RBAC Tests
+
+        [Fact]
+        public async Task Index_Manager_UsesEffectiveServerPaginationWithoutLoadingAllPromotions()
+        {
+            string? requestedUrl = null;
+            _apiClientMock
+                .Setup(client => client.GetAsync<PaginatedResult<PromotionSearchItemDto>>(It.IsAny<string>()))
+                .Callback<string>(url => requestedUrl = url)
+                .ReturnsAsync(ApiResult<PaginatedResult<PromotionSearchItemDto>>.Ok(new()
+                {
+                    Items = new List<PromotionSearchItemDto>
+                    {
+                        new() { PromotionId = 11, Name = "Khuyến mãi 11", IsActive = true },
+                        new() { PromotionId = 12, Name = "Khuyến mãi 12", IsActive = true }
+                    },
+                    Page = 2,
+                    PageSize = 10,
+                    TotalCount = 12,
+                    TotalPages = 2
+                }));
+            var controller = CreateController("Manager");
+
+            var result = await controller.Index(keyword: "sách", page: 2) as ViewResult;
+
+            result.Should().NotBeNull();
+            var model = result!.Model.Should().BeOfType<PromotionListViewModel>().Subject;
+            model.Results.Page.Should().Be(2);
+            model.Results.TotalCount.Should().Be(12);
+            model.CurrentStatus.Should().Be("active");
+            requestedUrl.Should().StartWith("/api/management/search/promotions/active?");
+            requestedUrl.Should().Contain("keyword=s%C3%A1ch");
+            requestedUrl.Should().Contain("page=2");
+            requestedUrl.Should().Contain("pageSize=10");
+            _apiClientMock.Verify(client => client.GetActivePromotionsAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task Index_Manager_ApiFailure_ShowsUnavailableStateInsteadOfFakeEmptyResult()
+        {
+            _apiClientMock
+                .Setup(client => client.GetAsync<PaginatedResult<PromotionSearchItemDto>>(It.IsAny<string>()))
+                .ReturnsAsync(ApiResult<PaginatedResult<PromotionSearchItemDto>>.Fail("offline", 503));
+            var controller = CreateController("Manager");
+
+            var result = await controller.Index(page: 1) as ViewResult;
+
+            var model = result!.Model.Should().BeOfType<PromotionListViewModel>().Subject;
+            model.LoadError.Should().NotBeNullOrWhiteSpace();
+            model.Results.TotalCount.Should().Be(0);
+            _apiClientMock.Verify(client => client.GetActivePromotionsAsync(), Times.Never);
+        }
 
         [Fact]
         public void Create_StaffRole_RedirectsToIndexWithToastError()

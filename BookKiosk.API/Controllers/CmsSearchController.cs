@@ -34,6 +34,15 @@ public sealed class CmsSearchController(ICmsSearchService service) : ControllerB
     public async Task<IActionResult> Promotions([FromQuery] PromotionSearchFilter filter) =>
         Ok(ApiResponseDto<object>.Ok(await service.PromotionsAsync(filter)));
 
+    [HttpGet("promotions/active"), Authorize(Roles = "Manager,Staff")]
+    public async Task<IActionResult> ActivePromotions([FromQuery] PromotionSearchFilter filter)
+    {
+        // Non-admin users may search only promotions that are effective right now.
+        // Ignore a forged status query instead of exposing upcoming, expired or inactive data.
+        filter.Status = PromotionRuntimeStatus.Effective;
+        return Ok(ApiResponseDto<object>.Ok(await service.PromotionsAsync(filter)));
+    }
+
     [HttpGet("promotions/{promotionId:int}/redemptions"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> Redemptions(int promotionId, [FromQuery] RedemptionSearchFilter filter) =>
         Ok(ApiResponseDto<object>.Ok(await service.RedemptionsAsync(promotionId, filter)));
@@ -50,7 +59,7 @@ public sealed class CmsSearchController(ICmsSearchService service) : ControllerB
     public async Task<IActionResult> Areas([FromQuery] CatalogSearchFilter filter) =>
         Ok(ApiResponseDto<object>.Ok(await service.AreasAsync(filter)));
 
-    [HttpGet("suppliers"), Authorize(Roles = "Admin")]
+    [HttpGet("suppliers"), Authorize(Roles = "Admin,Manager")]
     public async Task<IActionResult> Suppliers([FromQuery] SupplierSearchFilter filter) =>
         Ok(ApiResponseDto<object>.Ok(await service.SuppliersAsync(filter)));
 

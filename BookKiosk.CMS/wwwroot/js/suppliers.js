@@ -73,7 +73,6 @@
         });
         form.querySelectorAll('[data-field-error]').forEach(el => el.textContent = '');
         form.querySelector('[data-form-error]').classList.add('d-none');
-        form.querySelector('input[type="checkbox"]').checked = button.dataset.active === 'true';
         bootstrap.Modal.getOrCreateInstance(form.closest('.modal')).show();
     }));
     document.getElementById('supplierSearchInput')?.addEventListener('input', event => {

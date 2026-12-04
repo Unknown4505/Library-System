@@ -27,6 +27,7 @@ namespace BookKiosk.CMS.ViewModels.Promotions
         public int InactiveCount { get; set; }
 
         public bool IsAdmin { get; set; }
+        public string? LoadError { get; set; }
     }
 
     public class ProductDiscountItemViewModel

@@ -29,18 +29,24 @@
     <div class="row g-3 mb-4">
         <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tổng</small><div class="fs-4 fw-bold">@Model.TotalCount</div></div></div></div>
         <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Đang hiệu lực</small><div class="fs-4 fw-bold text-success">@Model.ActiveCount</div></div></div></div>
-        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Sắp diễn ra</small><div class="fs-4 fw-bold text-info">@Model.UpcomingCount</div></div></div></div>
-        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Hết hạn</small><div class="fs-4 fw-bold text-secondary">@Model.ExpiredCount</div></div></div></div>
-        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tạm ngưng</small><div class="fs-4 fw-bold text-warning">@Model.InactiveCount</div></div></div></div>
+        @if (Model.IsAdmin)
+        {
+            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Sắp diễn ra</small><div class="fs-4 fw-bold text-info">@Model.UpcomingCount</div></div></div></div>
+            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Hết hạn</small><div class="fs-4 fw-bold text-secondary">@Model.ExpiredCount</div></div></div></div>
+            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tạm ngưng</small><div class="fs-4 fw-bold text-warning">@Model.InactiveCount</div></div></div></div>
+        }
     </div>
 
     <form method="get" asp-action="Index" class="card shadow-sm border-0 mb-4" data-advanced-search-form>
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-lg-6"><label class="form-label">Từ khóa</label><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên, mô tả hoặc mã voucher" /></div>
-                <div class="col-lg-3"><label class="form-label">Trạng thái</label><select name="status" class="form-select">
-                    <option value="all" selected="@(Model.CurrentStatus == "all")">Tất cả</option><option value="active" selected="@(Model.CurrentStatus == "active")">Đang hiệu lực</option><option value="upcoming" selected="@(Model.CurrentStatus == "upcoming")">Sắp diễn ra</option><option value="expired" selected="@(Model.CurrentStatus == "expired")">Hết hạn</option><option value="inactive" selected="@(Model.CurrentStatus == "inactive")">Tạm ngưng</option>
-                </select></div>
+                <div class="@(Model.IsAdmin ? "col-lg-6" : "col-lg-9")"><label class="form-label">Từ khóa</label><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên, mô tả hoặc mã voucher" /></div>
+                @if (Model.IsAdmin)
+                {
+                    <div class="col-lg-3"><label class="form-label">Trạng thái</label><select name="status" class="form-select">
+                        <option value="all" selected="@(Model.CurrentStatus == "all")">Tất cả</option><option value="active" selected="@(Model.CurrentStatus == "active")">Đang hiệu lực</option><option value="upcoming" selected="@(Model.CurrentStatus == "upcoming")">Sắp diễn ra</option><option value="expired" selected="@(Model.CurrentStatus == "expired")">Hết hạn</option><option value="inactive" selected="@(Model.CurrentStatus == "inactive")">Tạm ngưng</option>
+                    </select></div>
+                }
                 <div class="col-lg-3 d-flex gap-2"><button class="btn btn-primary flex-fill" type="submit">Tìm kiếm</button><a asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a></div>
             </div>
             <button type="button" class="btn btn-link px-0 mt-2" data-advanced-search-toggle aria-expanded="false">Bộ lọc nâng cao</button>
@@ -55,8 +61,12 @@
     </form>
 
     <div class="card cms-list-panel shadow-sm border-0 overflow-hidden">
-        <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả</strong><span class="text-muted">@Model.Results.TotalCount mục</span></div>
-        @if (!Model.Results.Items.Any()) { <div class="p-4"><partial name="_EmptyState" model="@("Không tìm thấy chương trình khuyến mãi phù hợp.")" /></div> }
+        <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả</strong>@if (string.IsNullOrWhiteSpace(Model.LoadError)) { <span class="text-muted">@Model.Results.TotalCount mục</span> }</div>
+        @if (!string.IsNullOrWhiteSpace(Model.LoadError))
+        {
+            <div class="alert alert-warning m-3" role="alert">@Model.LoadError</div>
+        }
+        else if (!Model.Results.Items.Any()) { <div class="p-4"><partial name="_EmptyState" model="@("Không tìm thấy chương trình khuyến mãi phù hợp.")" /></div> }
         else
         {
             <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu"><table class="table table-hover align-middle mb-0">

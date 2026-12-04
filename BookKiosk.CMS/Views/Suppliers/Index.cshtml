@@ -139,7 +139,7 @@ else
                                         <button type="button" class="btn btn-outline-primary" title="Sửa thông tin"
                                                 data-supplier-edit data-url="@Url.Action("Edit", "Suppliers", new { id = s.SupplierId })"
                                                 data-name="@s.Name" data-contact="@s.ContactName" data-phone="@s.PhoneNumber"
-                                                data-email="@s.Email" data-address="@s.Address" data-active="@s.IsActive.ToString().ToLowerInvariant()">
+                                                data-email="@s.Email" data-address="@s.Address">
                                             <i class="fas fa-edit"></i>
                                         </button>
                                         @if (canChangeStatus)
@@ -216,15 +216,7 @@ else
                                 }
                             </div>
                         }
-                        @if (editing)
-                        {
-                            <div class="form-check form-switch">
-                                <input type="checkbox" class="form-check-input" id="editSupplierIsActive" name="IsActive" value="true" checked="@Model.EditForm.IsActive" />
-                                <input type="hidden" name="IsActive" value="false" />
-                                <label class="form-check-label" for="editSupplierIsActive">Đang hợp tác / Hoạt động</label>
-                            </div>
-                        }
-                        else { <input type="hidden" name="IsActive" value="@Model.CreateForm.IsActive.ToString().ToLowerInvariant()" /> }
+                        @if (!editing) { <input type="hidden" name="IsActive" value="@Model.CreateForm.IsActive.ToString().ToLowerInvariant()" /> }
                         <span data-submit-status class="small text-muted" role="status" aria-live="polite"></span>
                     </div>
                     <div class="modal-footer">

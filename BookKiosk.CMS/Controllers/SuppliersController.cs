@@ -9,7 +9,7 @@ using BookKiosk.Application.DTOs.Search;
 
 namespace BookKiosk.CMS.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Admin,Manager")]
     [Route("[controller]")]
     [Route("Supplier")]
     public class SuppliersController : Controller

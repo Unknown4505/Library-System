@@ -15,7 +15,7 @@ public interface ISupplierService
     Task<IEnumerable<SupplierDto>> GetSuppliersAsync();
     Task<SupplierDto> GetSupplierByIdAsync(int id);
     Task<SupplierDto> CreateSupplierAsync(CreateSupplierDto dto);
-    Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto);
+    Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto, bool preserveStatus = false);
     Task<bool> DeleteSupplierAsync(int id);
     Task<PaginatedResultDto<SupplierDto>> GetManagementAsync(SupplierManagementFilterDto filter);
     Task<bool> SetStatusAsync(int id, bool isActive);
@@ -98,7 +98,7 @@ public class SupplierService : ISupplierService
         };
     }
 
-    public async Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto)
+    public async Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto, bool preserveStatus = false)
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Tên nhà cung cấp không được để trống.");
@@ -116,7 +116,8 @@ public class SupplierService : ISupplierService
             supplier.PhoneNumber = phone.Trim();
             supplier.Email = email;
             supplier.Address = dto.Address?.Trim();
-            supplier.IsActive = dto.IsActive;
+            if (!preserveStatus)
+                supplier.IsActive = dto.IsActive;
 
             await _supplierRepository.UpdateAsync(supplier);
             await _unitOfWork.SaveChangesAsync();
