@@ -46,6 +46,8 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Book.Title}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="70" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding Book.SellingPrice, StringFormat={}{0:N0} đ}" FontSize="22" Foreground="#e74c3c" FontWeight="Bold" Margin="0,5,0,10"/>
+                                    <TextBlock Text="{Binding AvailableStock, StringFormat=Còn {0} cuốn}"
+                                               FontSize="18" Foreground="#5f6b76"/>
                                     
                                     <!-- Số lượng -->
                                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,15,0,0">
@@ -113,7 +115,9 @@
                     <TextBlock Text="{Binding SubTotal, StringFormat={}{0:N0} đ}" FontSize="36" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
                 </Grid>
                 
-                <Button Content="💳 THANH TOÁN" Click="CheckoutButton_Click" FontSize="36" FontWeight="Bold" Background="#2ecc71" Foreground="White" Height="100" Focusable="False">
+                <Button Content="💳 THANH TOÁN" Click="CheckoutButton_Click"
+                        IsEnabled="{Binding CanCheckout}"
+                        FontSize="36" FontWeight="Bold" Background="#2ecc71" Foreground="White" Height="100" Focusable="False">
                     <Button.Resources>
                         <Style TargetType="Border"><Setter Property="CornerRadius" Value="15"/></Style>
                     </Button.Resources>

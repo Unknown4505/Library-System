@@ -271,7 +271,11 @@
                 return false;
             }
 
-            if (targetQty > item.availableStock) {
+            // A stock refresh can leave an existing cart line temporarily above stock.
+            // Allow only movements toward a valid state; increases and unchanged
+            // overstock values remain invalid, including the checkout revalidation.
+            const isRecoveryDecrease = targetQty < item.quantity;
+            if (targetQty > item.availableStock && !isRecoveryDecrease) {
                 if (typeof showToast === 'function') {
                     const message = item.quantity > item.availableStock
                         ? `Tồn kho vừa thay đổi, hiện chỉ còn ${item.availableStock} cuốn. Vui lòng giảm số lượng trước khi tạo đơn.`
@@ -285,6 +289,12 @@
             if (item.quantity !== targetQty) {
                 item.quantity = targetQty;
                 renderCart();
+
+                if (targetQty > item.availableStock && typeof showToast === 'function') {
+                    showToast(
+                        `Đã giảm số lượng. Vui lòng tiếp tục giảm về tối đa ${item.availableStock} cuốn trước khi thanh toán.`,
+                        'warning');
+                }
             }
 
             return true;
@@ -456,7 +466,13 @@
             const subTotal = calculateSubTotal();
             if (badgeCount) badgeCount.textContent = totalQty.toString();
             if (subTotalDisplay) subTotalDisplay.textContent = formatMoneyVnd(subTotal);
-            if (checkoutBtn) checkoutBtn.disabled = false;
+            if (checkoutBtn) {
+                const hasOverstockedLine = cartItems.some(item => item.quantity > item.availableStock);
+                checkoutBtn.disabled = hasOverstockedLine;
+                checkoutBtn.title = hasOverstockedLine
+                    ? 'Vui lòng giảm các dòng vượt tồn kho trước khi tạo đơn.'
+                    : '';
+            }
 
             PosApp.PromoModule.suggestBestPromo(subTotal);
         }

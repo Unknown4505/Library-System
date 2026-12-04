@@ -27,6 +27,9 @@ public sealed class QuantityInputContractTests
         js.Should().Contain("setQuantity(existing.bookId, existing.quantity + 1)");
         js.Should().Contain("existing.availableStock = latestAvailableStock");
         js.Should().Contain("setQuantity(bookId, item.quantity + delta");
+        js.Should().Contain("const isRecoveryDecrease = targetQty < item.quantity");
+        js.Should().Contain("targetQty > item.availableStock && !isRecoveryDecrease");
+        js.Should().Contain("checkoutBtn.disabled = hasOverstockedLine");
         js.Should().Contain("function commitPendingQuantityEdits()");
         js.Should().Contain("if (!PosApp.CartModule.commitPendingQuantityEdits())");
         js.IndexOf("commitPendingQuantityEdits()", StringComparison.Ordinal)
@@ -62,6 +65,8 @@ public sealed class QuantityInputContractTests
         xaml.Should().Contain("x:Name=\"QuantityNumpad\"");
         xaml.Should().Contain("MaxLength=\"5\"");
         xaml.Should().Contain("Click=\"CheckoutButton_Click\"");
+        xaml.Should().Contain("IsEnabled=\"{Binding CanCheckout}\"");
+        xaml.Should().Contain("Text=\"{Binding AvailableStock, StringFormat=Còn {0} cuốn}\"");
 
         var keyboard = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "VirtualKeyboardControl.xaml.cs"));
         keyboard.Should().Contain("public void ReplaceOnNextInput()");
@@ -69,10 +74,17 @@ public sealed class QuantityInputContractTests
         keyboard.Should().Contain("nextValue.Length > MaxLength");
 
         service.Should().Contain("public bool SetQuantity(int bookId, int quantity)");
-        service.Should().Contain("quantity > item.Book.AvailableStock");
-        service.Should().Contain("existingItem.Book.AvailableStock = Math.Max(0, book.AvailableStock)");
+        service.Should().Contain("quantity > item.AvailableStock && !isRecoveryDecrease");
+        service.Should().Contain("existingItem.UpdateAvailableStock(book.AvailableStock)");
         service.Should().Contain("SetQuantity(book.BookId, existingItem.Quantity + 1)");
         service.Should().Contain("SetQuantity(bookId, existingItem.Quantity - 1)");
+        service.Should().Contain("public bool CanCheckout");
+        service.Should().Contain("GetFirstInvalidQuantityItem()");
+
+        var cartItem = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Models", "CartItemModel.cs"));
+        cartItem.Should().Contain("public int AvailableStock => Book.AvailableStock");
+        cartItem.Should().Contain("public bool UpdateAvailableStock(int availableStock)");
+        cartItem.Should().Contain("OnPropertyChanged(nameof(AvailableStock))");
 
         var cartView = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "CartView.xaml.cs"));
         cartView.Should().Contain("private async void CheckoutButton_Click");

@@ -17,6 +17,7 @@ namespace BookKiosk.Kiosk.ViewModels
         public ObservableCollection<CartItemModel> CartItems => _cartService.Items;
         public decimal SubTotal => _cartService.GetTotalAmount();
         public bool HasItems => CartItems.Count > 0;
+        public bool CanCheckout => _cartService.CanCheckout;
 
         public ICommand IncreaseCommand { get; }
         public ICommand DecreaseCommand { get; }
@@ -46,6 +47,7 @@ namespace BookKiosk.Kiosk.ViewModels
         {
             OnPropertyChanged(nameof(SubTotal));
             OnPropertyChanged(nameof(HasItems));
+            OnPropertyChanged(nameof(CanCheckout));
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
 
@@ -88,15 +90,15 @@ namespace BookKiosk.Kiosk.ViewModels
                 return false;
             }
 
-            if (quantity > item.Book.AvailableStock)
+            if (!_cartService.SetQuantity(bookId, quantity))
             {
                 await _dialogService.ShowDialogAsync(
-                    $"Số lượng tối đa của sách này là {item.Book.AvailableStock} cuốn.",
+                    $"Số lượng tối đa của sách này là {item.AvailableStock} cuốn.",
                     false);
                 return false;
             }
 
-            return _cartService.SetQuantity(bookId, quantity);
+            return true;
         }
 
         public async Task CheckoutAsync()
@@ -104,6 +106,16 @@ namespace BookKiosk.Kiosk.ViewModels
             if (!HasItems)
             {
                 await _dialogService.ShowDialogAsync("Bạn chưa có sách để thanh toán!", false);
+                return;
+            }
+
+            var invalidItem = _cartService.GetFirstInvalidQuantityItem();
+            if (invalidItem != null)
+            {
+                await _dialogService.ShowDialogAsync(
+                    $"Sách \"{invalidItem.Book.Title}\" chỉ còn {invalidItem.AvailableStock} cuốn. " +
+                    "Vui lòng giảm số lượng trước khi thanh toán.",
+                    false);
                 return;
             }
             

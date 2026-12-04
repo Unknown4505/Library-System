@@ -55,8 +55,7 @@ class FakeElement {
         const matches = [];
         const visit = element => {
             for (const child of element.children) {
-                if (selector === '.cart-item-row' && child.classList.contains('cart-item-row')) matches.push(child);
-                if (selector === '.qty-input' && child.classList.contains('qty-input')) matches.push(child);
+                if (selector.startsWith('.') && child.classList.contains(selector.slice(1))) matches.push(child);
                 visit(child);
             }
         };
@@ -110,7 +109,7 @@ function loadProductionPos() {
         clearInterval() {},
         setTimeout(callback) { callback(); return 0; },
         clearTimeout() {},
-        confirm() { return false; },
+        confirm() { return true; },
         showToast() {},
         showLoading() {},
         hideLoading() {},
@@ -128,6 +127,13 @@ function findQuantityInput(document) {
     const inputs = document.querySelectorAll('#posCartTableBody .cart-item-row .qty-input');
     assert.equal(inputs.length, 1, 'Cart must render exactly one quantity input for one book.');
     return inputs[0];
+}
+
+function findQuantityButton(document, label) {
+    const tableBody = document.getElementById('posCartTableBody');
+    const button = tableBody.querySelectorAll('.qty-btn').find(item => item.textContent === label);
+    assert.ok(button, `Cart must render the ${label} quantity button.`);
+    return button;
 }
 
 function snapshotCart(cart) {
@@ -180,7 +186,43 @@ function run() {
         'Invalid pending input must not overwrite the last valid quantity.'
     );
 
-    console.log('PASS pos-quantity-runtime: latest stock, single row, pending input, invalid guard');
+    cart.clearCart();
+    cart.addItemFromApi({ ...baseBook, availableStock: 20 });
+    input = findQuantityInput(document);
+    input.value = '5';
+    assert.equal(cart.commitPendingQuantityEdits(), true);
+
+    cart.addItemFromApi({ ...baseBook, availableStock: 3 });
+    assert.deepEqual(snapshotCart(cart), [{ bookId: 17, quantity: 5 }]);
+    assert.equal(document.getElementById('btnCheckoutOrder').disabled, true);
+
+    findQuantityButton(document, '-').listeners.click();
+    assert.deepEqual(
+        snapshotCart(cart),
+        [{ bookId: 17, quantity: 4 }],
+        'Minus must move an overstocked line one step toward the latest stock.'
+    );
+    assert.equal(cart.commitPendingQuantityEdits(), false, 'Checkout validation must reject quantity 4 while stock is 3.');
+
+    findQuantityButton(document, '-').listeners.click();
+    assert.deepEqual(snapshotCart(cart), [{ bookId: 17, quantity: 3 }]);
+    assert.equal(cart.commitPendingQuantityEdits(), true);
+    assert.equal(document.getElementById('btnCheckoutOrder').disabled, false);
+
+    findQuantityButton(document, '+').listeners.click();
+    assert.deepEqual(
+        snapshotCart(cart),
+        [{ bookId: 17, quantity: 3 }],
+        'Plus must remain blocked above the latest stock.'
+    );
+
+    cart.addItemFromApi({ ...baseBook, availableStock: 0 });
+    findQuantityButton(document, '-').listeners.click();
+    findQuantityButton(document, '-').listeners.click();
+    findQuantityButton(document, '-').listeners.click();
+    assert.deepEqual(snapshotCart(cart), [], 'Stock zero must still allow recovery by removing the line.');
+
+    console.log('PASS pos-quantity-runtime: stock refresh, recovery decrease, checkout guard, removal');
 }
 
 run();
