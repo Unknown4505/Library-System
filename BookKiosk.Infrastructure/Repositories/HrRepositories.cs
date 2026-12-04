@@ -156,7 +156,18 @@ public sealed class SalaryPaymentRepository(ApplicationDbContext context) : ISal
         return query.FirstOrDefaultAsync(s => s.SalaryPaymentId == id);
     }
     public Task<SalaryPayment?> GetOwnPaidAsync(int id, int userId) => context.SalaryPayments.AsNoTracking().Include(s => s.Employee).FirstOrDefaultAsync(s => s.SalaryPaymentId == id && s.Status == SalaryPaymentStatus.Paid && s.Employee!.UserId == userId);
-    public async Task<IReadOnlyList<SalaryPayment>> GetOwnPaidListAsync(int userId) => await context.SalaryPayments.AsNoTracking().Include(s => s.Employee).Where(s => s.Status == SalaryPaymentStatus.Paid && s.Employee!.UserId == userId).OrderByDescending(s => s.PayYear).ThenByDescending(s => s.PayMonth).ToListAsync();
+    public async Task<(IReadOnlyList<SalaryPayment> Items, int TotalCount)> GetOwnPaidPagedAsync(
+        int userId, int page, int pageSize, int? month, int? year)
+    {
+        var query = context.SalaryPayments.AsNoTracking().Include(s => s.Employee)
+            .Where(s => s.Status == SalaryPaymentStatus.Paid && s.Employee!.UserId == userId);
+        if (month.HasValue) query = query.Where(s => s.PayMonth == month.Value);
+        if (year.HasValue) query = query.Where(s => s.PayYear == year.Value);
+        var count = await query.CountAsync();
+        var items = await query.OrderByDescending(s => s.PayYear).ThenByDescending(s => s.PayMonth).ThenByDescending(s => s.SalaryPaymentId)
+            .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
+        return (items, count);
+    }
     public Task<bool> HasEmployeeLinkAsync(int userId) => context.Employees.AnyAsync(e => e.UserId == userId);
     public Task<Employee?> GetEmployeeAsync(int employeeId) => context.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == employeeId);
     public async Task<decimal> SumFinalizedHoursAsync(int employeeId, int month, int year) => await context.EmployeeShiftAssignments.AsNoTracking()

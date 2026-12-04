@@ -1,7 +1,7 @@
 # CMS Advanced Search & Shared Filter System
 
-Decision ID: `CMS-ADVANCED-SEARCH-01`  
-Baseline: `main@32ba36c72a4f2939b460cc1f9bc7143a2e4b5122`  
+Decision ID: `CMS-ADVANCED-SEARCH-01`
+Baseline: `main@32ba36c72a4f2939b460cc1f9bc7143a2e4b5122`
 Status: **IMPLEMENTATION IN PROGRESS — LOCAL, NOT ACCEPTED**
 
 ## 1. Decision

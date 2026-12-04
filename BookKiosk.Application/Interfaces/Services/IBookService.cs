@@ -12,11 +12,13 @@ public interface IBookService
     Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetBooksAsync(
         int page, int pageSize, string? keyword, int? categoryId, int? areaId = null,
         decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool availableOnly = false);
+    Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetManagementBooksAsync(BookManagementFilterDto filter);
 
     Task<ApiResponseDto<BookDto>> GetBookByIdAsync(int id);
     Task<ApiResponseDto<BookDto>> GetBookByBarcodeAsync(string barcode);
     Task<ApiResponseDto<int>> CreateBookAsync(CreateBookDto dto);
     Task<ApiResponseDto<bool>> UpdateBookAsync(int id, UpdateBookDto dto);
     Task<ApiResponseDto<bool>> DeleteBookAsync(int id);
+    Task<ApiResponseDto<bool>> SetBookStatusAsync(int id, bool isActive);
 }
 

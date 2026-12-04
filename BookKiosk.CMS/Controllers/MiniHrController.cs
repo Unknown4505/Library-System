@@ -52,7 +52,12 @@ public sealed class MiniHrController(IConfiguration configuration) : Controller
         if (!User.IsInRole("Admin"))
         {
             if (resource != "salary" || id.HasValue) return Forbid();
-            return await Forward(api, HttpMethod.Get, "/api/management/search/salary/me" + Request.QueryString, null, cancellationToken);
+            var ownFilters = new[] { "keyword", "payMonth", "payYear", "netSalaryMin", "netSalaryMax", "paidFrom", "paidTo" };
+            var ownQuery = ownFilters.Where(Request.Query.ContainsKey)
+                .ToDictionary(key => key, key => (string?)Request.Query[key].ToString());
+            ownQuery["page"] = int.TryParse(Request.Query["page"], out var ownPage) ? Math.Max(1, ownPage).ToString() : "1";
+            ownQuery["pageSize"] = "10";
+            return await Forward(api, HttpMethod.Get, QueryHelpers.AddQueryString("/api/management/search/salary/me", ownQuery), null, cancellationToken);
         }
 
         var query = filters.Where(Request.Query.ContainsKey)

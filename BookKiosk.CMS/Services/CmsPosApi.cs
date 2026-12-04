@@ -77,13 +77,19 @@ namespace BookKiosk.CMS.Services
         public async Task<ApiResult<IEnumerable<PosPromotionDto>>> GetActivePromotionsAsync()
         {
             // Backend chỉ có GET /api/promotions (có [Authorize])
-            var result = await ExecuteRequestAsync<IEnumerable<PosPromotionDto>>(HttpMethod.Get, "/api/promotions");
-            if (!result.Success || result.Data == null)
-                return result;
+            var promotions = new List<PosPromotionDto>();
+            for (var page = 1; ; page++)
+            {
+                var result = await ExecuteRequestAsync<PaginatedResult<PosPromotionDto>>(HttpMethod.Get, $"/api/promotions?page={page}&pageSize=10");
+                if (!result.Success || result.Data == null)
+                    return ApiResult<IEnumerable<PosPromotionDto>>.Fail(result.Message ?? "Không thể tải khuyến mãi.", result.StatusCode);
+                promotions.AddRange(result.Data.Items);
+                if (!result.Data.HasNextPage) break;
+            }
 
             // Lọc client-side: Đang active và nằm trong khung thời gian hiệu lực
             var now = DateTime.UtcNow;
-            var activeList = result.Data
+            var activeList = promotions
                 .Where(p => p.IsActive && p.StartDate <= now && p.EndDate >= now)
                 .ToList();
 

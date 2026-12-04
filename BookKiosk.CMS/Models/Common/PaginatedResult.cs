@@ -50,13 +50,12 @@ namespace BookKiosk.CMS.Models.Common
         [JsonRequired]
         public int TotalPages { get; set; }
 
-        // The current BE DTO omits hasPreviousPage. Keep that compatibility until #121
-        // lands, but honor and validate navigation metadata when it is supplied.
+        // Older responses may omit hasPreviousPage; use the current Backend formula as fallback.
         private bool? _hasPreviousPage;
         private bool? _hasNextPage;
         public bool HasPreviousPage
         {
-            get => _hasPreviousPage ?? PageIndex > 1;
+            get => _hasPreviousPage ?? (PageIndex > 1 && TotalPages > 0);
             set => _hasPreviousPage = value;
         }
         public bool HasNextPage
@@ -71,7 +70,7 @@ namespace BookKiosk.CMS.Models.Common
                 TotalPages != (int)Math.Ceiling((double)TotalCount / PageSize) ||
                 Items.Count != Math.Min(PageSize, Math.Max(0L, TotalCount - ((long)PageIndex - 1) * PageSize)) ||
                 _hasNextPage is null || HasNextPage != (PageIndex < TotalPages) ||
-                HasPreviousPage != (PageIndex > 1))
+                HasPreviousPage != (PageIndex > 1 && TotalPages > 0))
                 throw new JsonException("API trả metadata phân trang không hợp lệ.");
         }
     }

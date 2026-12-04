@@ -1,5 +1,6 @@
 using BookKiosk.Application.Validation;
 using BookKiosk.Application.DTOs.Inventory;
+using BookKiosk.Application.DTOs.Common;
 using BookKiosk.Application.Interfaces.Repositories;
 using BookKiosk.Domain.Entities;
 using System;
@@ -16,6 +17,8 @@ public interface ISupplierService
     Task<SupplierDto> CreateSupplierAsync(CreateSupplierDto dto);
     Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto);
     Task<bool> DeleteSupplierAsync(int id);
+    Task<PaginatedResultDto<SupplierDto>> GetManagementAsync(SupplierManagementFilterDto filter);
+    Task<bool> SetStatusAsync(int id, bool isActive);
 }
 
 public class SupplierService : ISupplierService
@@ -97,58 +100,79 @@ public class SupplierService : ISupplierService
 
     public async Task<SupplierDto> UpdateSupplierAsync(int id, UpdateSupplierDto dto)
     {
-        var supplier = await _supplierRepository.GetByIdAsync(id);
-        if (supplier == null)
-            throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
-
         if (string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Tên nhà cung cấp không được để trống.");
 
         var phone = SupplierContactPolicy.NormalizePhone(dto.PhoneNumber);
         var email = SupplierContactPolicy.NormalizeEmail(dto.Email);
-
-        supplier.Name = dto.Name.Trim();
-        supplier.ContactName = NormalizeContactName(dto.ContactName);
-        supplier.PhoneNumber = phone.Trim();
-        supplier.Email = email;
-        supplier.Address = dto.Address?.Trim();
-        supplier.IsActive = dto.IsActive;
-
-        await _supplierRepository.UpdateAsync(supplier);
-        await _unitOfWork.SaveChangesAsync();
-
-        return new SupplierDto
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
         {
-            SupplierId = supplier.SupplierId,
-            Name = supplier.Name,
-            ContactName = supplier.ContactName,
-            PhoneNumber = supplier.PhoneNumber,
-            Email = supplier.Email,
-            Address = supplier.Address,
-            IsActive = supplier.IsActive
-        };
+            var supplier = await _supplierRepository.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
+
+            supplier.Name = dto.Name.Trim();
+            supplier.ContactName = NormalizeContactName(dto.ContactName);
+            supplier.PhoneNumber = phone.Trim();
+            supplier.Email = email;
+            supplier.Address = dto.Address?.Trim();
+            supplier.IsActive = dto.IsActive;
+
+            await _supplierRepository.UpdateAsync(supplier);
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitAsync();
+            return Map(supplier);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<bool> DeleteSupplierAsync(int id)
     {
-        var supplier = await _supplierRepository.GetByIdAsync(id);
-        if (supplier == null)
-            throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
+        return await SetStatusAsync(id, false);
+    }
 
-        var hasLinkedReceipts = await _supplierRepository.HasLinkedReceiptsAsync(id);
-        if (hasLinkedReceipts)
+    public async Task<PaginatedResultDto<SupplierDto>> GetManagementAsync(SupplierManagementFilterDto filter)
+    {
+        var (page, pageSize) = filter.NormalizePagination();
+        var (items, totalCount) = await _supplierRepository.GetPagedAsync(page, pageSize, filter.Keyword, filter.IsActive);
+        return new PaginatedResultDto<SupplierDto>
         {
-            // Soft-delete để bảo toàn lịch sử phiếu nhập kho
-            supplier.IsActive = false;
-            await _supplierRepository.UpdateAsync(supplier);
-            await _unitOfWork.SaveChangesAsync();
+            Items = items.Select(Map).ToList(), TotalCount = totalCount, Page = page, PageSize = pageSize
+        };
+    }
+
+    public async Task<bool> SetStatusAsync(int id, bool isActive)
+    {
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var supplier = await _supplierRepository.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("Không tìm thấy thông tin nhà cung cấp.");
+            if (supplier.IsActive != isActive)
+            {
+                supplier.IsActive = isActive;
+                await _supplierRepository.UpdateAsync(supplier);
+                await _unitOfWork.SaveChangesAsync();
+            }
+            await _unitOfWork.CommitAsync();
             return true;
         }
-
-        await _supplierRepository.DeleteAsync(supplier);
-        await _unitOfWork.SaveChangesAsync();
-        return true;
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
     }
+
+    private static SupplierDto Map(Supplier s) => new()
+    {
+        SupplierId = s.SupplierId, Name = s.Name, ContactName = s.ContactName,
+        PhoneNumber = s.PhoneNumber, Email = s.Email, Address = s.Address, IsActive = s.IsActive
+    };
 
     private static string? NormalizeContactName(string? contactName)
     {

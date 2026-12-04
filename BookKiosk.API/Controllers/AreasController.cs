@@ -5,6 +5,7 @@ using BookKiosk.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace BookKiosk.API.Controllers;
 
@@ -26,16 +27,34 @@ public class AreasController : ControllerBase
     public async Task<IActionResult> GetAreas()
     {
         var areas = await _context.Areas
+            .Where(a => a.IsActive)
             .OrderBy(a => a.Name)
             .Select(a => new AreaDto
             {
                 AreaId = a.AreaId,
                 Name = a.Name,
                 MapCoordinates = a.MapCoordinates
+                ,IsActive = a.IsActive
             })
             .ToListAsync();
             
         return Ok(ApiResponseDto<IEnumerable<AreaDto>>.Ok(areas));
+    }
+
+    [HttpGet("management")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetManagement([FromQuery] AreaManagementFilterDto filter)
+    {
+        var (page, pageSize) = filter.NormalizePagination();
+        var query = _context.Areas.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(filter.Keyword)) { var keyword = filter.Keyword.Trim(); query = query.Where(a => a.Name.Contains(keyword)); }
+        if (filter.IsActive.HasValue) query = query.Where(a => a.IsActive == filter.IsActive.Value);
+        var totalCount = await query.CountAsync();
+        var items = await query.OrderBy(a => a.Name).ThenBy(a => a.AreaId)
+            .Skip(PaginationGuard.Offset(page, pageSize)).Take(pageSize).Select(a => new AreaDto
+            { AreaId = a.AreaId, Name = a.Name, MapCoordinates = a.MapCoordinates, IsActive = a.IsActive }).ToListAsync();
+        return Ok(ApiResponseDto<PaginatedResultDto<AreaDto>>.Ok(new()
+        { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize }));
     }
 
     [HttpPost]
@@ -84,13 +103,28 @@ public class AreasController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteArea(int id)
     {
-        var area = await _context.Areas.FindAsync(id);
-        if (area == null)
-            return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", "Không tìm thấy khu vực."));
+        return await SetStatusCore(id, false);
+    }
 
-        _context.Areas.Remove(area);
+    [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] CatalogStatusRequestDto request) =>
+        request.IsActive.HasValue ? await SetStatusCore(id, request.IsActive.Value) :
+        BadRequest(ApiResponseDto<object>.Error("VALIDATION_ERROR", "isActive là bắt buộc."));
+
+    private async Task<IActionResult> SetStatusCore(int id, bool isActive)
+    {
+        await using var transaction = _context.Database.IsRelational()
+            ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
+        var area = await _context.Areas.FirstOrDefaultAsync(a => a.AreaId == id);
+        if (area == null) return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", "Không tìm thấy khu vực."));
+        if (area.IsActive == isActive) { if (transaction != null) await transaction.CommitAsync(); return Ok(ApiResponseDto<bool>.Ok(true)); }
+        if (!isActive && await _context.Books.AnyAsync(b => b.AreaId == id))
+            return Conflict(ApiResponseDto<object>.Error("AREA_IN_USE", "Không thể ngừng khu vực đang được sách sử dụng."));
+        area.IsActive = isActive;
         await _context.SaveChangesAsync();
-        return Ok(ApiResponseDto<bool>.Ok(true, "Xóa khu vực thành công; sách liên quan được bỏ vị trí kệ."));
+        if (transaction != null) await transaction.CommitAsync();
+        return Ok(ApiResponseDto<bool>.Ok(true, isActive ? "Khôi phục khu vực thành công." : "Ngừng khu vực thành công."));
     }
 
     private static AreaDto ToDto(Area area) => new()
@@ -98,5 +132,6 @@ public class AreasController : ControllerBase
         AreaId = area.AreaId,
         Name = area.Name,
         MapCoordinates = area.MapCoordinates
+        ,IsActive = area.IsActive
     };
 }

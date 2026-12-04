@@ -11,7 +11,7 @@ namespace BookKiosk.Application.Services;
 public interface IMemberService
 {
     Task<ApiResponseDto<MemberDto>> GetMemberByPhoneAsync(string phoneNumber);
-    Task<ApiResponseDto<IEnumerable<PointTransaction>>> GetPointHistoryAsync(int id);
+    Task<ApiResponseDto<PaginatedResultDto<PointTransaction>>> GetPointHistoryAsync(int id, int page, int pageSize);
     Task<ApiResponseDto<MemberDto>> CreateMemberAsync(CreateMemberDto request);
     Task<ApiResponseDto<MemberDto>> UpdateMemberAsync(int id, UpdateMemberDto request);
 }
@@ -36,10 +36,12 @@ public class MemberService : IMemberService
         return ApiResponseDto<MemberDto>.Ok(_mapper.Map<MemberDto>(member));
     }
 
-    public async Task<ApiResponseDto<IEnumerable<PointTransaction>>> GetPointHistoryAsync(int id)
+    public async Task<ApiResponseDto<PaginatedResultDto<PointTransaction>>> GetPointHistoryAsync(int id, int page, int pageSize)
     {
-        var history = await _memberRepository.GetPointHistoryAsync(id);
-        return ApiResponseDto<IEnumerable<PointTransaction>>.Ok(history);
+        (page, pageSize) = PaginationGuard.Normalize(page, pageSize, 10, 10);
+        var (items, totalCount) = await _memberRepository.GetPointHistoryPagedAsync(id, page, pageSize);
+        return ApiResponseDto<PaginatedResultDto<PointTransaction>>.Ok(new()
+        { Items = items.ToList(), TotalCount = totalCount, Page = page, PageSize = pageSize });
     }
 
     public async Task<ApiResponseDto<MemberDto>> CreateMemberAsync(CreateMemberDto request)

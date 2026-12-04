@@ -9,7 +9,7 @@ namespace BookKiosk.Application.Services;
 
 public interface IPromotionService
 {
-    Task<ApiResponseDto<IEnumerable<PromotionDto>>> GetPromotionsAsync();
+    Task<ApiResponseDto<PaginatedResultDto<PromotionDto>>> GetPromotionsAsync(int page, int pageSize);
     Task<ApiResponseDto<PromotionDto>> GetPromotionByIdAsync(int id);
     Task<ApiResponseDto<PromotionDto>> CreatePromotionAsync(CreatePromotionDto request);
     Task<ApiResponseDto<PromotionDto>> UpdatePromotionAsync(int id, UpdatePromotionDto request);
@@ -32,8 +32,19 @@ public sealed class PromotionService : IPromotionService
         this.mapper = mapper;
     }
 
-    public async Task<ApiResponseDto<IEnumerable<PromotionDto>>> GetPromotionsAsync() =>
-        ApiResponseDto<IEnumerable<PromotionDto>>.Ok((await repository.GetAllAsync()).Select(Map).ToList());
+    public async Task<ApiResponseDto<PaginatedResultDto<PromotionDto>>> GetPromotionsAsync(int page, int pageSize)
+    {
+        (page, pageSize) = PaginationGuard.Normalize(page, pageSize, 10, 10);
+        var (promotions, totalCount) = await repository.GetPagedAsync(page, pageSize);
+        var pageItems = promotions.ToList();
+        var usage = await repository.GetVoucherUsageByPromotionIdsAsync(
+            pageItems.Where(p => p.PromotionType == PromotionType.VoucherDiscount).Select(p => p.PromotionId));
+        return ApiResponseDto<PaginatedResultDto<PromotionDto>>.Ok(new()
+        {
+            Items = pageItems.Select(p => Map(p, usage.TryGetValue(p.PromotionId, out var counts) ? counts : null)).ToList(),
+            TotalCount = totalCount, Page = page, PageSize = pageSize
+        });
+    }
 
     public async Task<ApiResponseDto<PromotionDto>> GetPromotionByIdAsync(int id)
     {
@@ -144,7 +155,7 @@ public sealed class PromotionService : IPromotionService
         });
     }
 
-    private PromotionDto Map(Promotion entity)
+    private PromotionDto Map(Promotion entity, (int Reserved, int Redeemed)? usage = null)
     {
         var dto = mapper.Map<PromotionDto>(entity);
         dto.StartDate = DateTime.SpecifyKind(entity.StartDate, DateTimeKind.Utc);
@@ -160,8 +171,8 @@ public sealed class PromotionService : IPromotionService
                 Code = entity.VoucherDiscount.Code, MinOrderValue = entity.VoucherDiscount.MinOrderValue,
                 DiscountAmount = entity.VoucherDiscount.DiscountAmount, UsageLimit = entity.VoucherDiscount.UsageLimit,
                 PerMemberLimit = entity.VoucherDiscount.PerMemberLimit, MemberOnly = entity.VoucherDiscount.MemberOnly,
-                ReservedCount = entity.VoucherDiscount.Redemptions.Count(x => x.Status == VoucherRedemptionStatus.Reserved),
-                RedeemedCount = entity.VoucherDiscount.Redemptions.Count(x => x.Status == VoucherRedemptionStatus.Redeemed)
+                ReservedCount = usage?.Reserved ?? entity.VoucherDiscount.Redemptions.Count(x => x.Status == VoucherRedemptionStatus.Reserved),
+                RedeemedCount = usage?.Redeemed ?? entity.VoucherDiscount.Redemptions.Count(x => x.Status == VoucherRedemptionStatus.Redeemed)
             };
         }
         return dto;

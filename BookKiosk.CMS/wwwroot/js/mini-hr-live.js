@@ -759,8 +759,7 @@
     }
 
     function renderList(data, query) {
-        const items = resource === 'salary' && !admin ? data.filter(item => item.status === 2 &&
-            (!query.payMonth || item.payMonth === Number(query.payMonth)) && (!query.payYear || item.payYear === Number(query.payYear))) : data.items;
+        const items = data.items;
         if (!Array.isArray(items)) throw new Error('API nhân sự không trả danh sách hợp lệ.');
         snapshot = items;
         if (resource === 'employees') {
@@ -803,8 +802,7 @@
         feedback('');
     }
 
-    const paging = resource === 'salary' && !admin ? null :
-        window.CmsPagination.create(get('mini-hr-paging'), {
+    const paging = window.CmsPagination.create(get('mini-hr-paging'), {
             loadPage: (query, signal) => read(resource, query, '', signal),
             render: renderList,
             loading(active) {
@@ -819,11 +817,7 @@
         });
 
     async function load(reset = false) {
-        if (paging) return reset ? paging.reset(listQuery()) : paging.go();
-        const query = listQuery();
-        feedback('Đang tải dữ liệu nhân sự…');
-        renderList(await read(resource, query), query);
-        return true;
+        return reset ? paging.reset(listQuery()) : paging.go();
     }
 
     async function reload(loadPage = () => load(true)) {

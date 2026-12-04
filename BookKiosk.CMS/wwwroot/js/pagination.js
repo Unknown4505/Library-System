@@ -74,7 +74,7 @@
                     typeof value.hasNextPage === 'boolean' &&
                     value.hasNextPage === (value.page < value.totalPages) &&
                     (value.hasPreviousPage == null ||
-                        value.hasPreviousPage === (value.page > 1));
+                        value.hasPreviousPage === (value.page > 1 && value.totalPages > 0));
                 if (pending !== request) return false;
                 if (valid(data) && data.page > Math.max(1, data.totalPages)) {
                     data = await get(Math.max(1, data.totalPages));

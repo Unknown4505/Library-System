@@ -14,7 +14,8 @@ public interface ISalaryPaymentService
 {
     Task<PaginatedResultDto<SalaryPaymentDto>> GetAsync(SalaryPaymentFilterDto filter);
     Task<SalaryPaymentDto> GetByIdAsync(int id, int actorUserId, bool isAdmin);
-    Task<IReadOnlyList<SalaryPaymentDto>> GetMineAsync(int actorUserId);
+    Task<PaginatedResultDto<SalaryPaymentDto>> GetMineAsync(
+        int actorUserId, int page, int pageSize, int? payMonth, int? payYear);
     Task<SalaryPaymentDto> CreateAsync(CreateSalaryPaymentDto dto);
     Task<SalaryPaymentDto> UpdateDraftAsync(int id, UpdateSalaryPaymentDto dto);
     Task<SalaryPaymentDto> PayAsync(int id, int actorUserId, string confirmationRevision);
@@ -25,7 +26,7 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
     public async Task<PaginatedResultDto<SalaryPaymentDto>> GetAsync(SalaryPaymentFilterDto filter)
     {
         ValidatePeriod(filter.PayMonth,filter.PayYear);if(filter.Status.HasValue&&!Enum.IsDefined(filter.Status.Value))throw new ArgumentException("Trạng thái lương không hợp lệ.");
-        var(page,size)=PaginationGuard.Normalize(filter.Page,filter.PageSize);var(items,count)=await repository.GetPagedAsync(page,size,filter.EmployeeId,filter.PayMonth,filter.PayYear,filter.Status);
+        var(page,size)=PaginationGuard.Normalize(filter.Page,filter.PageSize,10,10);var(items,count)=await repository.GetPagedAsync(page,size,filter.EmployeeId,filter.PayMonth,filter.PayYear,filter.Status);
         return new(){Items=items.Select(Map).ToList(),TotalCount=count,Page=page,PageSize=size};
     }
 
@@ -38,12 +39,15 @@ public sealed class SalaryPaymentService(ISalaryPaymentRepository repository, IU
         throw new KeyNotFoundException("Không tìm thấy phiếu lương.");
     }
 
-    public async Task<IReadOnlyList<SalaryPaymentDto>> GetMineAsync(int actorUserId)
+    public async Task<PaginatedResultDto<SalaryPaymentDto>> GetMineAsync(
+        int actorUserId, int page, int pageSize, int? payMonth, int? payYear)
     {
+        ValidatePeriod(payMonth,payYear);
         var user=await users.GetByIdAsync(actorUserId);if(user is null||!user.IsActive)throw new UnauthorizedAccessException("Tài khoản không còn hợp lệ.");
         if(!await repository.HasEmployeeLinkAsync(actorUserId))throw new UnauthorizedAccessException("Tài khoản chưa liên kết hồ sơ nhân viên cá nhân.");
-        var list=await repository.GetOwnPaidListAsync(actorUserId);
-        return list.Select(Map).ToList();
+        (page,pageSize)=PaginationGuard.Normalize(page,pageSize,10,10);
+        var(list,count)=await repository.GetOwnPaidPagedAsync(actorUserId,page,pageSize,payMonth,payYear);
+        return new(){Items=list.Select(Map).ToList(),TotalCount=count,Page=page,PageSize=pageSize};
     }
 
     public async Task<SalaryPaymentDto> CreateAsync(CreateSalaryPaymentDto dto)
