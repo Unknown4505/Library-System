@@ -14,6 +14,8 @@ namespace BookKiosk.Kiosk.Controls
     {
         private TextBox? _activeQuantityTextBox;
         private bool _isCommittingQuantity;
+        private bool _skipNextLostFocusCommit;
+        private bool _isCheckoutRunning;
 
         public CartView()
         {
@@ -49,7 +51,15 @@ namespace BookKiosk.Kiosk.Controls
 
         private void QuantityTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
-            e.Handled = e.Text.Any(character => !char.IsDigit(character));
+            if (sender is not TextBox textBox)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            var resultingLength = textBox.Text.Length - textBox.SelectionLength + e.Text.Length;
+            e.Handled = e.Text.Any(character => !char.IsDigit(character))
+                || (textBox.MaxLength > 0 && resultingLength > textBox.MaxLength);
         }
 
         private void QuantityTextBox_Pasting(object sender, DataObjectPastingEventArgs e)
@@ -64,6 +74,16 @@ namespace BookKiosk.Kiosk.Controls
             if (string.IsNullOrWhiteSpace(pastedText) || pastedText.Any(character => !char.IsDigit(character)))
             {
                 e.CancelCommand();
+                return;
+            }
+
+            if (sender is TextBox textBox)
+            {
+                var resultingLength = textBox.Text.Length - textBox.SelectionLength + pastedText.Length;
+                if (textBox.MaxLength > 0 && resultingLength > textBox.MaxLength)
+                {
+                    e.CancelCommand();
+                }
             }
         }
 
@@ -74,13 +94,18 @@ namespace BookKiosk.Kiosk.Controls
             e.Handled = true;
             if (await CommitQuantityAsync(textBox))
             {
-                QuantityKeyboardPopup.IsOpen = false;
-                Keyboard.ClearFocus();
+                CloseQuantityEditor();
             }
         }
 
         private async void QuantityTextBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
+            if (_skipNextLostFocusCommit)
+            {
+                _skipNextLostFocusCommit = false;
+                return;
+            }
+
             if (sender is TextBox textBox)
             {
                 await CommitQuantityAsync(textBox);
@@ -93,8 +118,36 @@ namespace BookKiosk.Kiosk.Controls
 
             if (await CommitQuantityAsync(_activeQuantityTextBox))
             {
-                QuantityKeyboardPopup.IsOpen = false;
-                Keyboard.ClearFocus();
+                CloseQuantityEditor();
+            }
+        }
+
+        private void CloseQuantityEditor()
+        {
+            _skipNextLostFocusCommit = _activeQuantityTextBox?.IsKeyboardFocusWithin == true;
+            QuantityKeyboardPopup.IsOpen = false;
+            Keyboard.ClearFocus();
+        }
+
+        private async void CheckoutButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isCheckoutRunning || DataContext is not CartViewModel viewModel) return;
+
+            _isCheckoutRunning = true;
+            try
+            {
+                if (_activeQuantityTextBox != null
+                    && (QuantityKeyboardPopup.IsOpen || _activeQuantityTextBox.IsKeyboardFocusWithin))
+                {
+                    if (!await CommitQuantityAsync(_activeQuantityTextBox)) return;
+                    CloseQuantityEditor();
+                }
+
+                await viewModel.CheckoutAsync();
+            }
+            finally
+            {
+                _isCheckoutRunning = false;
             }
         }
 

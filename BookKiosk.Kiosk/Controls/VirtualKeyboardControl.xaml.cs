@@ -21,6 +21,20 @@ namespace BookKiosk.Kiosk.Controls
             set => SetValue(TargetTextProperty, value);
         }
 
+        public static readonly DependencyProperty MaxLengthProperty =
+            DependencyProperty.Register(
+                nameof(MaxLength),
+                typeof(int),
+                typeof(VirtualKeyboardControl),
+                new PropertyMetadata(0));
+
+        /// <summary>Maximum target length. Zero keeps the keypad unlimited.</summary>
+        public int MaxLength
+        {
+            get => (int)GetValue(MaxLengthProperty);
+            set => SetValue(MaxLengthProperty, value);
+        }
+
         // Event for when Enter is clicked
         public static readonly RoutedEvent EnterClickedEvent = EventManager.RegisterRoutedEvent(
             nameof(EnterClicked), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(VirtualKeyboardControl));
@@ -46,9 +60,15 @@ namespace BookKiosk.Kiosk.Controls
             if (sender is Button btn && btn.Content != null)
             {
                 var digit = btn.Content.ToString() ?? string.Empty;
+                var nextValue = _replaceOnNextInput ? digit : (TargetText ?? string.Empty) + digit;
+                if (MaxLength > 0 && nextValue.Length > MaxLength)
+                {
+                    return;
+                }
+
                 SetCurrentValue(
                     TargetTextProperty,
-                    _replaceOnNextInput ? digit : (TargetText ?? string.Empty) + digit);
+                    nextValue);
                 _replaceOnNextInput = false;
             }
         }

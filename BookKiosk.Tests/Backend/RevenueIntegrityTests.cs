@@ -152,7 +152,7 @@ public class RevenueIntegrityTests
         else
             await Assert.ThrowsAsync<ArgumentException>(() => service.CheckoutKioskAsync(new CheckoutRequestDto
             { MemberId = 1, PointsToUse = points, Items = new() { new() { BookId = 1, Quantity = 1 } } }));
-        work.Verify(x => x.BeginTransactionAsync(), Times.Once);
+        work.Verify(x => x.BeginTransactionAsync(System.Data.IsolationLevel.Serializable), Times.Once);
         work.Verify(x => x.RollbackAsync(), Times.Once);
         work.Verify(x => x.CommitAsync(), Times.Never);
         orders.Verify(x => x.AddOrderAsync(It.IsAny<Order>()), Times.Never);

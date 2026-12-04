@@ -39,7 +39,7 @@ namespace BookKiosk.Kiosk.ViewModels
             IncreaseCommand = new RelayCommand(ExecuteIncrease);
             DecreaseCommand = new RelayCommand(ExecuteDecrease);
             RemoveCommand = new RelayCommand(ExecuteRemove);
-            CheckoutCommand = new RelayCommand(ExecuteCheckout);
+            CheckoutCommand = new RelayCommand(_ => _ = CheckoutAsync());
         }
 
         private void OnCartChanged()
@@ -99,7 +99,7 @@ namespace BookKiosk.Kiosk.ViewModels
             return _cartService.SetQuantity(bookId, quantity);
         }
 
-        private async void ExecuteCheckout(object parameter)
+        public async Task CheckoutAsync()
         {
             if (!HasItems)
             {

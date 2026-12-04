@@ -27,6 +27,7 @@ Máy Kiosk là thiết bị cố định đặt tại cửa hàng, luôn đượ
 
 ### Cơ chế: Header `X-Api-Key`
 - Backend API đọc secret từ key canonical `ApiSettings:ApiKey`; production phải cấp bằng environment variable `ApiSettings__ApiKey` hoặc secret store, không commit vào `appsettings.json`.
+- URL ảnh bìa tuyệt đối chỉ được ghép từ `ApiSettings:PublicBaseUrl` đã validate. `Request.Host` và `X-Forwarded-Host` không phải nguồn tin cậy. `AllowedHosts` phải liệt kê hostname/IP triển khai; không dùng wildcard. Forwarded headers chỉ bật cùng danh sách IP reverse proxy tin cậy.
 - Kiosk App (WPF) sẽ nhúng sẵn đoạn mã này trong config của nó.
 - Mỗi khi Kiosk gọi bất kỳ API nào (Tạo đơn, Heartbeat, Tra cứu), nó bắt buộc phải chèn vào HTTP Header:
   `X-Api-Key: <Kiosk_Secret_Key_Cua_Du_An>`

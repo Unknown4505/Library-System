@@ -215,23 +215,25 @@
                 return;
             }
 
-            if (book.availableStock <= 0) {
+            const latestAvailableStock = Math.max(0, Number(book.availableStock) || 0);
+            const existing = cartItems.find(i => i.bookId === book.bookId);
+            if (existing) {
+                // The scan response is the freshest stock snapshot. Keep the cart row
+                // identity, but never validate a duplicate scan against stale stock.
+                existing.availableStock = latestAvailableStock;
+                if (!setQuantity(existing.bookId, existing.quantity + 1)) return;
+            } else if (latestAvailableStock <= 0) {
                 if (typeof showToast === 'function') {
                     showToast(`Sách "${book.title}" hiện đã hết hàng trong kho.`, 'danger');
                 }
                 return;
-            }
-
-            const existing = cartItems.find(i => i.bookId === book.bookId);
-            if (existing) {
-                if (!setQuantity(existing.bookId, existing.quantity + 1)) return;
             } else {
                 cartItems.push({
                     bookId: book.bookId,
                     barcode: book.barcode,
                     title: book.title,
                     unitPrice: Number(book.sellingPrice) || 0,
-                    availableStock: Number(book.availableStock) || 0,
+                    availableStock: latestAvailableStock,
                     quantity: 1
                 });
 
@@ -271,7 +273,10 @@
 
             if (targetQty > item.availableStock) {
                 if (typeof showToast === 'function') {
-                    showToast(`Không thể vượt quá tồn kho khả dụng (${item.availableStock} cuốn)!`, 'warning');
+                    const message = item.quantity > item.availableStock
+                        ? `Tồn kho vừa thay đổi, hiện chỉ còn ${item.availableStock} cuốn. Vui lòng giảm số lượng trước khi tạo đơn.`
+                        : `Không thể vượt quá tồn kho khả dụng (${item.availableStock} cuốn)!`;
+                    showToast(message, 'warning');
                 }
                 renderCart();
                 return false;
@@ -592,12 +597,26 @@
             return cartItems.map(i => ({ bookId: i.bookId, quantity: i.quantity }));
         }
 
+        function commitPendingQuantityEdits() {
+            const pendingInputs = Array.from(document.querySelectorAll('#posCartTableBody .cart-item-row .qty-input'));
+            for (const input of pendingInputs) {
+                const row = input.closest('.cart-item-row');
+                const bookId = Number(row?.dataset.bookId);
+                if (!Number.isInteger(bookId) || !setQuantity(bookId, input.value)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         return {
             init: init,
             addByBarcode: addByBarcode,
             addItemFromApi: addItemFromApi,
             clearCart: clearCart,
             calculateSubTotal: calculateSubTotal,
+            commitPendingQuantityEdits: commitPendingQuantityEdits,
             getItems: getItems
         };
     })();
@@ -1268,6 +1287,13 @@
 
         async function createCounterOrder() {
             if (isSubmitting) return;
+
+            if (!PosApp.CartModule.commitPendingQuantityEdits()) {
+                if (typeof showToast === 'function') {
+                    showToast('Vui lòng sửa số lượng chưa hợp lệ trước khi tạo đơn.', 'warning');
+                }
+                return;
+            }
 
             const items = PosApp.CartModule.getItems();
             if (items.length === 0) {

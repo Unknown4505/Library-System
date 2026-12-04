@@ -3,6 +3,8 @@ using Serilog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using BookKiosk.Infrastructure.Data;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 // 1. Cấu hình Serilog
 Log.Logger = new LoggerConfiguration()
@@ -15,6 +17,31 @@ try
     Log.Information("Starting web application");
     
     var builder = WebApplication.CreateBuilder(args);
+
+    var publicApiUrl = new BookKiosk.API.Services.PublicApiUrlProvider(builder.Configuration);
+    builder.Services.AddSingleton(publicApiUrl);
+
+    var useForwardedHeaders = builder.Configuration.GetValue<bool>("ReverseProxy:Enabled");
+    if (useForwardedHeaders)
+    {
+        var configuredProxies = builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [];
+        var knownProxies = configuredProxies.Select(value =>
+            IPAddress.TryParse(value, out var address) ? address : throw new InvalidOperationException(
+                "ReverseProxy:KnownProxies chỉ được chứa địa chỉ IP hợp lệ.")).ToArray();
+        if (knownProxies.Length == 0)
+            throw new InvalidOperationException("ReverseProxy:Enabled yêu cầu ít nhất một ReverseProxy:KnownProxies.");
+
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            // Không xử lý X-Forwarded-Host. Public URL luôn đến từ cấu hình tin cậy.
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardLimit = 1;
+            options.RequireHeaderSymmetry = true;
+            options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+            foreach (var proxy in knownProxies) options.KnownProxies.Add(proxy);
+        });
+    }
 
     // Sử dụng Serilog thay cho Logger mặc định
     builder.Host.UseSerilog();
@@ -239,6 +266,9 @@ try
     }
 
     // Configure the HTTP request pipeline.
+
+    if (useForwardedHeaders)
+        app.UseForwardedHeaders();
     
     // Đăng ký Middleware bắt lỗi Global
     app.UseMiddleware<BookKiosk.API.Middleware.GlobalExceptionHandlerMiddleware>();
@@ -272,6 +302,7 @@ try
 catch (Exception ex)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

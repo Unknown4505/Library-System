@@ -25,7 +25,12 @@ public sealed class QuantityInputContractTests
 
         js.Should().Contain("function setQuantity(bookId, requestedQuantity");
         js.Should().Contain("setQuantity(existing.bookId, existing.quantity + 1)");
+        js.Should().Contain("existing.availableStock = latestAvailableStock");
         js.Should().Contain("setQuantity(bookId, item.quantity + delta");
+        js.Should().Contain("function commitPendingQuantityEdits()");
+        js.Should().Contain("if (!PosApp.CartModule.commitPendingQuantityEdits())");
+        js.IndexOf("commitPendingQuantityEdits()", StringComparison.Ordinal)
+            .Should().BeLessThan(js.IndexOf("const items = PosApp.CartModule.getItems()", StringComparison.Ordinal));
         js.Should().Contain("qtyInput.type = 'number'");
         js.Should().Contain("qtyInput.min = '1'");
         js.Should().Contain("qtyInput.max = item.availableStock.toString()");
@@ -55,14 +60,24 @@ public sealed class QuantityInputContractTests
         plusIndex.Should().BeGreaterThan(inputIndex);
         xaml.Should().Contain("x:Name=\"QuantityKeyboardPopup\"");
         xaml.Should().Contain("x:Name=\"QuantityNumpad\"");
+        xaml.Should().Contain("MaxLength=\"5\"");
+        xaml.Should().Contain("Click=\"CheckoutButton_Click\"");
 
         var keyboard = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "VirtualKeyboardControl.xaml.cs"));
         keyboard.Should().Contain("public void ReplaceOnNextInput()");
+        keyboard.Should().Contain("public int MaxLength");
+        keyboard.Should().Contain("nextValue.Length > MaxLength");
 
         service.Should().Contain("public bool SetQuantity(int bookId, int quantity)");
         service.Should().Contain("quantity > item.Book.AvailableStock");
+        service.Should().Contain("existingItem.Book.AvailableStock = Math.Max(0, book.AvailableStock)");
         service.Should().Contain("SetQuantity(book.BookId, existingItem.Quantity + 1)");
         service.Should().Contain("SetQuantity(bookId, existingItem.Quantity - 1)");
+
+        var cartView = File.ReadAllText(Path.Combine(root, "BookKiosk.Kiosk", "Controls", "CartView.xaml.cs"));
+        cartView.Should().Contain("private async void CheckoutButton_Click");
+        cartView.Should().Contain("await CommitQuantityAsync(_activeQuantityTextBox)");
+        cartView.Should().Contain("_skipNextLostFocusCommit");
     }
 
     [Fact]

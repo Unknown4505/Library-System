@@ -113,7 +113,7 @@
                     <TextBlock Text="{Binding SubTotal, StringFormat={}{0:N0} đ}" FontSize="36" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
                 </Grid>
                 
-                <Button Content="💳 THANH TOÁN" Command="{Binding CheckoutCommand}" FontSize="36" FontWeight="Bold" Background="#2ecc71" Foreground="White" Height="100" Focusable="False">
+                <Button Content="💳 THANH TOÁN" Click="CheckoutButton_Click" FontSize="36" FontWeight="Bold" Background="#2ecc71" Foreground="White" Height="100" Focusable="False">
                     <Button.Resources>
                         <Style TargetType="Border"><Setter Property="CornerRadius" Value="15"/></Style>
                     </Button.Resources>
@@ -146,6 +146,7 @@
                                HorizontalAlignment="Center" Margin="0,0,0,8"/>
                     <local:VirtualKeyboardControl x:Name="QuantityNumpad"
                                                   Width="320" Height="400"
+                                                  MaxLength="5"
                                                   EnterClicked="QuantityNumpad_EnterClicked"/>
                 </StackPanel>
             </Border>

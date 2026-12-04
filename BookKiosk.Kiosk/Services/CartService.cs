@@ -16,6 +16,9 @@ namespace BookKiosk.Kiosk.Services
             var existingItem = Items.FirstOrDefault(i => i.Book.BookId == book.BookId);
             if (existingItem != null)
             {
+                // A repeated scan/add carries the newest stock snapshot. Preserve the
+                // existing cart row and quantity while refreshing its validation limit.
+                existingItem.Book.AvailableStock = Math.Max(0, book.AvailableStock);
                 SetQuantity(book.BookId, existingItem.Quantity + 1);
                 return;
             }
