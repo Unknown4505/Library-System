@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,6 +9,10 @@ public sealed record HumanResourcesApiResult(int Status, JsonNode? Data, string?
 
 public sealed class HumanResourcesApi(HttpClient client)
 {
+    private const decimal MaxMoney = 999999999999999999m;
+    private static readonly string[] WritableMoneyFields =
+        ["currentBaseSalary", "hourlyRate", "allowanceAmount", "deductionAmount"];
+
     public Task<HumanResourcesApiResult> GetEmployeesAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
     public Task<HumanResourcesApiResult> WriteEmployeeAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
     public Task<HumanResourcesApiResult> GetWorkShiftsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
@@ -24,11 +29,11 @@ public sealed class HumanResourcesApi(HttpClient client)
         {
             if (body.ValueKind != JsonValueKind.Object) return new(400, null, ErrorFor(400));
             var parsed = JsonSerializer.Deserialize<JsonObject>(body)!;
-            foreach (var key in new[] { "currentBaseSalary", "hourlyRate", "allowanceAmount", "deductionAmount" })
+            foreach (var key in WritableMoneyFields)
             {
-                if (parsed[key] is not JsonValue value || !value.TryGetValue<string>(out var raw)) continue;
-                if (!decimal.TryParse(raw, System.Globalization.NumberStyles.None,
-                        System.Globalization.CultureInfo.InvariantCulture, out var amount) || amount > 999999999999999999m)
+                if (!parsed.TryGetPropertyValue(key, out var moneyNode) || moneyNode is null) continue;
+                if (moneyNode is not JsonValue value || !value.TryGetValue<string>(out var raw) ||
+                    !TryParseCanonicalMoney(raw, out var amount))
                     return new(400, null, ErrorFor(400));
                 parsed[key] = amount;
             }
@@ -77,7 +82,36 @@ public sealed class HumanResourcesApi(HttpClient client)
         _ => "Chưa xác nhận được kết quả từ API nhân sự. Tải lại dữ liệu trước khi thử lại thao tác ghi."
     };
 
-    // The contract permits 18-digit VND amounts, beyond JavaScript's safe integer range.
+    private static bool TryParseCanonicalMoney(string raw, out decimal amount)
+    {
+        amount = 0;
+        if (raw.Length is < 1 or > 18 || (raw.Length > 1 && raw[0] == '0')) return false;
+        foreach (var character in raw)
+            if (character is < '0' or > '9') return false;
+        return decimal.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out amount) &&
+               amount is >= 0 and <= MaxMoney;
+    }
+
+    private static bool IsMoneyField(string key) => key is
+        "currentBaseSalary" or "hourlyRate" or "hourlyRateSnapshot" or "baseSalarySnapshot" or
+        "allowanceAmount" or "deductionAmount" or "netSalary";
+
+    private static string RequireExactMoney(JsonValue value)
+    {
+        if (value.TryGetValue<decimal>(out var numeric))
+        {
+            if (numeric < 0 || numeric > MaxMoney || decimal.Truncate(numeric) != numeric)
+                throw new JsonException("Invalid monetary value in Human Resources response.");
+            return numeric.ToString("0", CultureInfo.InvariantCulture);
+        }
+
+        if (value.TryGetValue<string>(out var raw) && TryParseCanonicalMoney(raw, out var amount))
+            return amount.ToString("0", CultureInfo.InvariantCulture);
+        throw new JsonException("Invalid monetary value in Human Resources response.");
+    }
+
+    // The HR contract permits 18-digit VND amounts, beyond JavaScript's safe integer range.
+    // They cross the CMS JSON boundary as canonical strings so the browser never rounds them.
     private static void PreserveMoneyPrecision(JsonNode node)
     {
         if (node is JsonArray array)
@@ -89,11 +123,17 @@ public sealed class HumanResourcesApi(HttpClient client)
         {
             foreach (var (key, value) in obj.ToArray())
             {
-                if (value is JsonObject or JsonArray) PreserveMoneyPrecision(value);
-                else if ((key is "currentBaseSalary" or "hourlyRate" or "hourlyRateSnapshot" or "baseSalarySnapshot"
-                         or "allowanceAmount" or "deductionAmount" or "netSalary") &&
-                         value is JsonValue amount && amount.TryGetValue<decimal>(out var money))
-                    obj[key] = money.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+                if (IsMoneyField(key))
+                {
+                    if (value is not null)
+                        obj[key] = value is JsonValue amount
+                            ? RequireExactMoney(amount)
+                            : throw new JsonException("Invalid monetary value in Human Resources response.");
+                }
+                else if (value is JsonObject or JsonArray)
+                {
+                    PreserveMoneyPrecision(value);
+                }
             }
         }
     }
