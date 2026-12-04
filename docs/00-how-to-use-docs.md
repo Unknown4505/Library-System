@@ -64,8 +64,8 @@ docs/
 ├── 10-srs-functional-requirements.md ← Yêu cầu chức năng
 ├── 11-end-to-end-test-plan.md   ← Kế hoạch và evidence E2E
 ├── 12-workflow-handoff-and-scope.md ← Current/target, sơ đồ và handoff #28/#29
-├── 13-mini-hr-shift-salary-pos-kiosk-design.md ← Kiến trúc Mini HR/POS/Kiosk
-├── 14-mini-hr-frontend-handoff.md ← Handoff Frontend Mini HR
+├── 13-mini-hr-shift-salary-pos-kiosk-design.md ← Kiến trúc Nhân sự/POS/Kiosk (giữ tên file lịch sử)
+├── 14-mini-hr-frontend-handoff.md ← Handoff Frontend Nhân sự (giữ tên file lịch sử)
 ├── 15-cms-soft-delete-contract.md ← Contract Soft Delete/Restore CMS đã duyệt, chưa triển khai
 ├── 16-cms-reporting-contract.md ← Contract analytics/reporting CMS
 └── 17-promotion-v8-contract.md ← Contract Promotion V8, voucher và shared money input

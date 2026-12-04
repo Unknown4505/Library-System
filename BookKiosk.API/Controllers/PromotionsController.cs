@@ -20,9 +20,9 @@ public class PromotionsController : ControllerBase
 
     [HttpGet]
     [Authorize(Roles = "Admin,Manager,Staff")]
-    public async Task<IActionResult> GetPromotions()
+    public async Task<IActionResult> GetPromotions([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
     {
-        return Ok(await _promotionService.GetPromotionsAsync());
+        return Ok(await _promotionService.GetPromotionsAsync(page, pageSize));
     }
 
     [HttpGet("{id:int}")]

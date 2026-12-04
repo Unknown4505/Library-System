@@ -2,9 +2,7 @@
 @{
     var currentPath = Context.Request.Path.Value ?? "";
     bool isAdmin = User.IsInRole("Admin");
-    var hrAction = ViewContext.RouteData.Values["controller"] as string == "MiniHr"
-        ? ViewContext.RouteData.Values["action"] as string
-        : null;
+    var hrController = ViewContext.RouteData.Values["controller"] as string;
 }
 
 <div class="sidebar d-flex flex-column" id="sidebar">
@@ -123,18 +121,18 @@
             <div class="sidebar-heading mt-2">Nhân sự</div>
             @if (isAdmin)
             {
-                <a asp-controller="MiniHr" asp-action="Employees" class="nav-link @(hrAction == "Employees" ? "active" : "")"
-                   aria-current="@(hrAction == "Employees" ? "page" : null)">
+                <a asp-controller="Employees" asp-action="Index" class="nav-link @(hrController == "Employees" ? "active" : "")"
+                   aria-current="@(hrController == "Employees" ? "page" : null)">
                     <i class="fas fa-id-card" aria-hidden="true"></i><span>Nhân viên</span>
                 </a>
-                <a asp-controller="MiniHr" asp-action="WorkShifts" class="nav-link @(hrAction == "WorkShifts" ? "active" : "")"
-                   aria-current="@(hrAction == "WorkShifts" ? "page" : null)">
+                <a asp-controller="WorkShifts" asp-action="Index" class="nav-link @(hrController == "WorkShifts" ? "active" : "")"
+                   aria-current="@(hrController == "WorkShifts" ? "page" : null)">
                     <i class="fas fa-calendar" aria-hidden="true"></i><span>Ca làm</span>
                 </a>
             }
-            <a asp-controller="MiniHr" asp-action="SalaryPayments" class="nav-link @(hrAction == "SalaryPayments" ? "active" : "")"
-               aria-current="@(hrAction == "SalaryPayments" ? "page" : null)">
-                <i class="fas fa-file-invoice" aria-hidden="true"></i><span>@(isAdmin ? "Lương" : "Phiếu lương của tôi")</span>
+            <a asp-controller="SalaryPayments" asp-action="Index" class="nav-link @(hrController == "SalaryPayments" ? "active" : "")"
+               aria-current="@(hrController == "SalaryPayments" ? "page" : null)">
+                <i class="fas fa-file-invoice" aria-hidden="true"></i><span>Lương</span>
             </a>
         }
     </div>

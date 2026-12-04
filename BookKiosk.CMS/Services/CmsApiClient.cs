@@ -499,7 +499,7 @@ namespace BookKiosk.CMS.Services
             }
 
             var endpoint = $"/api/inventory/stock?{string.Join("&", queryParams)}";
-            return await GetAsync<IEnumerable<StockItemDto>>(endpoint);
+            return await GetAllPagesAsync<StockItemDto>(endpoint);
         }
 
         public async Task<ApiResult<bool>> AdjustStockAsync(AdjustStockDto dto)
@@ -560,7 +560,7 @@ namespace BookKiosk.CMS.Services
 
         public async Task<ApiResult<IEnumerable<PromotionDto>>> GetPromotionsAsync()
         {
-            return await GetAsync<IEnumerable<PromotionDto>>("/api/promotions");
+            return await GetAllPagesAsync<PromotionDto>("/api/promotions");
         }
 
         public async Task<ApiResult<IEnumerable<PromotionDto>>> GetActivePromotionsAsync()
@@ -581,19 +581,7 @@ namespace BookKiosk.CMS.Services
 
         public async Task<ApiResult<PromotionDto>> GetPromotionByIdAsync(int id)
         {
-            var allResult = await GetPromotionsAsync();
-            if (!allResult.Success || allResult.Data == null)
-            {
-                return ApiResult<PromotionDto>.Fail(allResult.Message ?? "Không thể lấy danh sách chương trình khuyến mãi.");
-            }
-
-            var promo = allResult.Data.FirstOrDefault(p => p.PromotionId == id);
-            if (promo == null)
-            {
-                return ApiResult<PromotionDto>.Fail("Không tìm thấy chương trình khuyến mãi tương ứng.");
-            }
-
-            return ApiResult<PromotionDto>.Ok(promo);
+            return await GetAsync<PromotionDto>($"/api/promotions/{id}");
         }
 
         public Task<ApiResult<PaginatedResult<VoucherRedemptionDto>>> GetVoucherRedemptionsAsync(int id, int page = 1, int pageSize = 10) =>
@@ -662,7 +650,7 @@ namespace BookKiosk.CMS.Services
 
         public async Task<ApiResult<IEnumerable<PointTransactionDto>>> GetPointHistoryAsync(int memberId)
         {
-            return await GetAsync<IEnumerable<PointTransactionDto>>($"/api/members/{memberId}/point-history");
+            return await GetAllPagesAsync<PointTransactionDto>($"/api/members/{memberId}/point-history");
         }
 
         public async Task<ApiResult<MemberDto>> CreateMemberAsync(CreateMemberDto dto)
@@ -678,6 +666,21 @@ namespace BookKiosk.CMS.Services
         #endregion
 
         #region Response Handler
+
+        private async Task<ApiResult<IEnumerable<T>>> GetAllPagesAsync<T>(string endpoint)
+        {
+            var items = new List<T>();
+            var separator = endpoint.Contains('?') ? "&" : "?";
+            for (var page = 1; ; page++)
+            {
+                var result = await GetAsync<PaginatedResult<T>>($"{endpoint}{separator}page={page}&pageSize=10");
+                if (!result.Success || result.Data == null)
+                    return ApiResult<IEnumerable<T>>.Fail(result.Message ?? "Không thể tải danh sách.", result.StatusCode);
+                items.AddRange(result.Data.Items);
+                if (!result.Data.HasNextPage) break;
+            }
+            return ApiResult<IEnumerable<T>>.Ok(items);
+        }
 
         private async Task<ApiResult<T>> HandleResponseAsync<T>(HttpResponseMessage response)
         {

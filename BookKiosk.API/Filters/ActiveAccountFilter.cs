@@ -10,7 +10,7 @@ namespace BookKiosk.API.Filters;
 
 public sealed class ActiveAccountFilter(IUserRepository users) : IAsyncActionFilter
 {
-    public const string CurrentRoleItemKey = "MiniHr.CurrentDatabaseRole";
+    public const string CurrentRoleItemKey = "HumanResources.CurrentDatabaseRole";
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {

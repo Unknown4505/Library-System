@@ -10,10 +10,16 @@ public interface IEmployeeRepository
     Task AddAsync(Employee employee);
     Task<bool> EmployeeCodeExistsAsync(string normalizedCode, int? excludeId = null);
     Task<bool> UserExistsAsync(int userId);
+    Task<bool> UserExistsAndActiveAsync(int userId);
     Task<bool> UserAlreadyLinkedAsync(int userId, int? excludeEmployeeId = null);
+    Task<(IReadOnlyList<EmployeeAccountCandidate> Items, int TotalCount)> GetAccountCandidatesAsync(
+        int page, int pageSize, string? keyword, int? currentEmployeeId);
     Task<bool> HasActiveAssignmentsAsync(int employeeId);
     Task<bool> HasDraftSalaryPaymentAsync(int employeeId);
+    Task<bool> HasPaidSalaryPaymentAsync(int employeeId);
 }
+
+public sealed record EmployeeAccountCandidate(User User, int? LinkedEmployeeId);
 
 public interface IWorkShiftRepository
 {
@@ -38,7 +44,8 @@ public interface ISalaryPaymentRepository
     Task<(IReadOnlyList<SalaryPayment> Items, int TotalCount)> GetPagedAsync(int page, int pageSize, int? employeeId, int? month, int? year, SalaryPaymentStatus? status);
     Task<SalaryPayment?> GetByIdAsync(int id, bool tracking = true);
     Task<SalaryPayment?> GetOwnPaidAsync(int id, int userId);
-    Task<IReadOnlyList<SalaryPayment>> GetOwnPaidListAsync(int userId);
+    Task<(IReadOnlyList<SalaryPayment> Items, int TotalCount)> GetOwnPaidPagedAsync(
+        int userId, int page, int pageSize, int? month, int? year);
     Task<bool> HasEmployeeLinkAsync(int userId);
     Task<Employee?> GetEmployeeAsync(int employeeId);
     Task<decimal> SumFinalizedHoursAsync(int employeeId, int month, int year);
