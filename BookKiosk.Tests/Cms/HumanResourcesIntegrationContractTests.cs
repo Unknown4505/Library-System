@@ -52,6 +52,24 @@ public sealed class HumanResourcesIntegrationContractTests
     }
 
     [Fact]
+    public void Resource_specific_lists_use_ten_item_pages_and_keep_lookup_pagination()
+    {
+        var employees=ReadCms("wwwroot","js","employees.js");
+        var shifts=ReadCms("wwwroot","js","work-shifts.js");
+        var salary=ReadCms("wwwroot","js","salary-payments.js");
+        var salaryController=ReadCms("Controllers","SalaryPaymentsController.cs");
+
+        employees.Should().Contain("pageSize: 10");
+        shifts.Should().Contain("page, pageSize: 10");
+        salary.Should().Contain("page, pageSize: 10");
+        employees.Should().Contain("accountPage, pageSize: 10");
+        employees.Should().Contain("data.hasNextPage");
+        salary.Should().Contain("const items = data.items ??");
+        salaryController.Should().Contain("/api/management/search/salary/me");
+        salaryController.Should().Contain("+ Request.QueryString");
+    }
+
+    [Fact]
     public void Production_cms_uses_resource_specific_hr_components()
     {
         var cmsRoot=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","BookKiosk.CMS"));

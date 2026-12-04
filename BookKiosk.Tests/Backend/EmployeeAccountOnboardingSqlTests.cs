@@ -92,8 +92,12 @@ public sealed class EmployeeAccountOnboardingSqlTests(DisposableSqlQa database) 
 
         await using var privacy = database.Context();
         var salaries = new SalaryPaymentRepository(privacy);
-        (await salaries.GetOwnPaidListAsync(activeUserId)).Should().ContainSingle(item => item.EmployeeId == employeeId);
-        (await salaries.GetOwnPaidListAsync(replacementUserId)).Should().BeEmpty();
+        var activeSalary = await salaries.GetOwnPaidPagedAsync(activeUserId, 1, 10, null, null);
+        activeSalary.Items.Should().ContainSingle(item => item.EmployeeId == employeeId);
+        activeSalary.TotalCount.Should().Be(1);
+        var replacementSalary = await salaries.GetOwnPaidPagedAsync(replacementUserId, 1, 10, null, null);
+        replacementSalary.Items.Should().BeEmpty();
+        replacementSalary.TotalCount.Should().Be(0);
     }
 
     private async Task Update(int employeeId, string code, int? userId)

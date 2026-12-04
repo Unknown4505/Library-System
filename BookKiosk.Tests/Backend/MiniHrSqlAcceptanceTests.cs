@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using BookKiosk.Application.DTOs.Common;
 using BookKiosk.Application.DTOs.HR;
 using BookKiosk.Application.DTOs.Order;
@@ -33,6 +34,90 @@ namespace BookKiosk.Tests.Backend;
 public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture<DisposableSqlQa>
 {
     private const string KeyText = "QA_ONLY_MINI_HR_KEY_12345678901234567890123456789";
+
+    [SqlQaFact]
+    public async Task Own_salary_is_server_filtered_paginated_and_never_exposes_draft_or_other_employee()
+    {
+        int staffId;
+        await using (var setup = db.Context())
+        {
+            var staff = User("hr_own_page", UserRole.Staff);
+            var other = User("hr_own_other", UserRole.Staff);
+            setup.Users.AddRange(staff, other);
+            await setup.SaveChangesAsync();
+            staffId = staff.UserId;
+            var employee = Employee("HR-OWN-01", staff.UserId);
+            var otherEmployee = Employee("HR-OWN-02", other.UserId);
+            setup.Employees.AddRange(employee, otherEmployee);
+            await setup.SaveChangesAsync();
+            setup.SalaryPayments.AddRange(Enumerable.Range(2000, 25).Select(year => new SalaryPayment
+            {
+                EmployeeId = employee.EmployeeId, PayMonth = 6, PayYear = year,
+                EmploymentTypeSnapshot = EmploymentType.FullTime,
+                BaseSalarySnapshot = 10_000_000m, NetSalary = 10_000_000m,
+                Status = SalaryPaymentStatus.Paid, PaidAt = DateTime.UtcNow
+            }));
+            setup.SalaryPayments.AddRange(
+                new SalaryPayment
+                {
+                    EmployeeId = employee.EmployeeId, PayMonth = 7, PayYear = 2024,
+                    EmploymentTypeSnapshot = EmploymentType.FullTime,
+                    BaseSalarySnapshot = 10_000_000m, NetSalary = 10_000_000m,
+                    Status = SalaryPaymentStatus.Draft
+                },
+                new SalaryPayment
+                {
+                    EmployeeId = otherEmployee.EmployeeId, PayMonth = 6, PayYear = 2024,
+                    EmploymentTypeSnapshot = EmploymentType.FullTime,
+                    BaseSalarySnapshot = 10_000_000m, NetSalary = 10_000_000m,
+                    Status = SalaryPaymentStatus.Paid, PaidAt = DateTime.UtcNow
+                });
+            await setup.SaveChangesAsync();
+        }
+
+        using var host = await Host();
+        using var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(staffId, "Staff"));
+
+        using (var response = await client.GetAsync("/api/salary-payments/me?page=2&pageSize=10&payMonth=6"))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(25, data.GetProperty("totalCount").GetInt32());
+            Assert.Equal(2, data.GetProperty("page").GetInt32());
+            Assert.Equal(10, data.GetProperty("pageSize").GetInt32());
+            var items = data.GetProperty("items").EnumerateArray().ToArray();
+            Assert.Equal(10, items.Length);
+            Assert.Equal(2014, items[0].GetProperty("payYear").GetInt32());
+            Assert.All(items, item =>
+            {
+                Assert.Equal(6, item.GetProperty("payMonth").GetInt32());
+                Assert.Equal((int)SalaryPaymentStatus.Paid, item.GetProperty("status").GetInt32());
+                Assert.Equal("HR-OWN-01", item.GetProperty("employeeCode").GetString());
+            });
+        }
+
+        using (var response = await client.GetAsync("/api/salary-payments/me?page=3&pageSize=10&payMonth=6"))
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(5, json.RootElement.GetProperty("data").GetProperty("items").GetArrayLength());
+        }
+        using (var response = await client.GetAsync("/api/salary-payments/me?payMonth=6&payYear=2024"))
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(1, data.GetProperty("totalCount").GetInt32());
+            Assert.Equal(2024, data.GetProperty("items")[0].GetProperty("payYear").GetInt32());
+        }
+        using (var response = await client.GetAsync("/api/salary-payments/me?payMonth=5"))
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(0, data.GetProperty("totalCount").GetInt32());
+            Assert.Equal(0, data.GetProperty("items").GetArrayLength());
+        }
+    }
 
     [SqlQaFact]
     public async Task Actual_jwt_uses_current_database_role_and_enforces_salary_ownership()

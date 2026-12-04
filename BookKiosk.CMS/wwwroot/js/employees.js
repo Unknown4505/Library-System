@@ -36,7 +36,7 @@
             employmentType: type === employmentTypes[0] ? 1 : type === employmentTypes[1] ? 2 : '',
             isActive: status === 'Đang hoạt động' ? true : status === 'Đã vô hiệu hóa' ? false : '',
             page: employeePage,
-            pageSize: 20
+            pageSize: 10
         };
     }
 

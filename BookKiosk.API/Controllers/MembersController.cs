@@ -22,9 +22,9 @@ public class MembersController : ControllerBase
     }
 
     [HttpGet("{id:int}/point-history")]
-    public async Task<IActionResult> GetPointHistory(int id)
+    public async Task<IActionResult> GetPointHistory(int id, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
     {
-        return Ok(await _memberService.GetPointHistoryAsync(id));
+        return Ok(await _memberService.GetPointHistoryAsync(id, page, pageSize));
     }
 
     [HttpPost]

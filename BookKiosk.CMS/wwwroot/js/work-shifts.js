@@ -160,7 +160,7 @@
 
     function listQuery() {
         const status = value('shift-status');
-        return new URLSearchParams(Object.entries({ keyword: value('shift-search'), fromDate: value('shift-filter-from'), toDate: value('shift-filter-to'), status: statuses.indexOf(status) + 1 || '', employeeId: value('shift-employee-filter'), kioskId: value('shift-kiosk-filter'), page, pageSize: 20 }).filter(([, item]) => item !== ''));
+        return new URLSearchParams(Object.entries({ keyword: value('shift-search'), fromDate: value('shift-filter-from'), toDate: value('shift-filter-to'), status: statuses.indexOf(status) + 1 || '', employeeId: value('shift-employee-filter'), kioskId: value('shift-kiosk-filter'), page, pageSize: 10 }).filter(([, item]) => item !== ''));
     }
 
     async function loadList() {

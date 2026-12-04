@@ -22,7 +22,7 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
     public async Task<PaginatedResultDto<EmployeeDto>> GetAsync(EmployeeFilterDto filter)
     {
         if (filter.EmploymentType.HasValue && !Enum.IsDefined(filter.EmploymentType.Value)) throw new ArgumentException("Loại nhân viên không hợp lệ.");
-        var (page, size) = PaginationGuard.Normalize(filter.Page, filter.PageSize);
+        var (page, size) = PaginationGuard.Normalize(filter.Page, filter.PageSize, 10, 10);
         var (items, count) = await repository.GetPagedAsync(page, size, filter.Keyword, filter.EmploymentType, filter.IsActive);
         return new() { Items = items.Select(Map).ToList(), TotalCount = count, Page = page, PageSize = size };
     }
