@@ -10,7 +10,7 @@ public sealed class EmployeeRepository(ApplicationDbContext context) : IEmployee
 {
     public async Task<(IReadOnlyList<Employee> Items, int TotalCount)> GetPagedAsync(int page, int pageSize, string? keyword, EmploymentType? type, bool? isActive)
     {
-        var query = context.Employees.AsNoTracking().AsQueryable();
+        var query = context.Employees.AsNoTracking().Include(e => e.User).AsQueryable();
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var value = keyword.Trim().ToLower();
@@ -24,14 +24,40 @@ public sealed class EmployeeRepository(ApplicationDbContext context) : IEmployee
     }
 
     public Task<Employee?> GetByIdAsync(int id, bool tracking = true) => tracking
-        ? context.Employees.FirstOrDefaultAsync(e => e.EmployeeId == id)
-        : context.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == id);
+        ? context.Employees.Include(e => e.User).FirstOrDefaultAsync(e => e.EmployeeId == id)
+        : context.Employees.AsNoTracking().Include(e => e.User).FirstOrDefaultAsync(e => e.EmployeeId == id);
     public async Task AddAsync(Employee employee) => await context.Employees.AddAsync(employee);
     public Task<bool> EmployeeCodeExistsAsync(string normalizedCode, int? excludeId = null) => context.Employees.AnyAsync(e => e.EmployeeCode == normalizedCode && (!excludeId.HasValue || e.EmployeeId != excludeId));
     public Task<bool> UserExistsAsync(int userId) => context.Users.AnyAsync(u => u.UserId == userId);
+    public Task<bool> UserExistsAndActiveAsync(int userId) => context.Users.AnyAsync(u => u.UserId == userId && u.IsActive);
     public Task<bool> UserAlreadyLinkedAsync(int userId, int? excludeEmployeeId = null) => context.Employees.AnyAsync(e => e.UserId == userId && (!excludeEmployeeId.HasValue || e.EmployeeId != excludeEmployeeId));
+    public async Task<(IReadOnlyList<EmployeeAccountCandidate> Items, int TotalCount)> GetAccountCandidatesAsync(
+        int page, int pageSize, string? keyword, int? currentEmployeeId)
+    {
+        var query = context.Users.AsNoTracking().Select(user => new
+        {
+            User = user,
+            LinkedEmployeeId = context.Employees.Where(employee => employee.UserId == user.UserId)
+                .Select(employee => (int?)employee.EmployeeId).FirstOrDefault()
+        });
+        query = query.Where(item =>
+            (item.User.IsActive && item.LinkedEmployeeId == null) ||
+            (currentEmployeeId.HasValue && item.LinkedEmployeeId == currentEmployeeId));
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim().ToLower();
+            var numericId = int.TryParse(value, out var parsedId) ? parsedId : -1;
+            query = query.Where(item => item.User.UserId == numericId ||
+                item.User.Username.ToLower().Contains(value) || item.User.FullName.ToLower().Contains(value));
+        }
+        var totalCount = await query.CountAsync();
+        var rows = await query.OrderBy(item => item.User.FullName).ThenBy(item => item.User.Username)
+            .Skip(BookKiosk.Application.DTOs.Common.PaginationGuard.Offset(page, pageSize)).Take(pageSize).ToListAsync();
+        return (rows.Select(item => new EmployeeAccountCandidate(item.User, item.LinkedEmployeeId)).ToList(), totalCount);
+    }
     public Task<bool> HasActiveAssignmentsAsync(int employeeId) => context.EmployeeShiftAssignments.AnyAsync(a => a.EmployeeId == employeeId && a.IsActive && a.WorkShift.Status == WorkShiftStatus.Open);
     public Task<bool> HasDraftSalaryPaymentAsync(int employeeId) => context.SalaryPayments.AnyAsync(s => s.EmployeeId == employeeId && s.Status == SalaryPaymentStatus.Draft);
+    public Task<bool> HasPaidSalaryPaymentAsync(int employeeId) => context.SalaryPayments.AnyAsync(s => s.EmployeeId == employeeId && s.Status == SalaryPaymentStatus.Paid);
 }
 
 public sealed class WorkShiftRepository(ApplicationDbContext context) : IWorkShiftRepository

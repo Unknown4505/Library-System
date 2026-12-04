@@ -147,20 +147,20 @@ namespace BookKiosk.CMS.Controllers
         // ==========================================
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> ActiveShifts([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
+        public async Task<IActionResult> ActiveShifts([FromServices] HumanResourcesApi api, System.Threading.CancellationToken cancellationToken)
         {
             if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
-            var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/active-shifts", null, cancellationToken);
-            return StatusCode(status, new { data, message = error });
+            var result = await api.GetOperationalDataAsync("/api/pos/active-shifts", cancellationToken);
+            return StatusCode(result.Status, new { data = result.Data, message = result.Error });
         }
 
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> AssignmentPolicy([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
+        public async Task<IActionResult> AssignmentPolicy([FromServices] HumanResourcesApi api, System.Threading.CancellationToken cancellationToken)
         {
             if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
-            var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/assignment-policy", null, cancellationToken);
-            return StatusCode(status, new { data, message = error });
+            var result = await api.GetOperationalDataAsync("/api/pos/assignment-policy", cancellationToken);
+            return StatusCode(result.Status, new { data = result.Data, message = result.Error });
         }
 
         [HttpPost]

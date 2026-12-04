@@ -53,6 +53,32 @@ public sealed class PaginationContractTests
     }
 
     [Fact]
+    public void Own_salary_second_page_requires_two_items_for_twelve_records()
+    {
+        const string invalid = """{"items":[11],"page":2,"pageSize":10,"totalCount":12,"totalPages":2,"hasNextPage":false,"hasPreviousPage":true}""";
+        const string valid = """{"items":[11,12],"page":2,"pageSize":10,"totalCount":12,"totalPages":2,"hasNextPage":false,"hasPreviousPage":true}""";
+        Action deserialize = () => JsonSerializer.Deserialize<PaginatedResult<int>>(invalid, Web);
+        deserialize.Should().Throw<JsonException>();
+        JsonSerializer.Deserialize<PaginatedResult<int>>(valid, Web)!.Items.Should().Equal(11, 12);
+    }
+
+    [Fact]
+    public async Task Out_of_range_page_with_remaining_data_reloads_last_page_once()
+    {
+        var calls = new List<int>();
+        Task<ApiResult<PaginatedResult<int>>> Load(int page)
+        {
+            calls.Add(page);
+            return Task.FromResult(ApiResult<PaginatedResult<int>>.Ok(page == 4
+                ? new PaginatedResult<int> { Items = [], Page = 4, PageSize = 10, TotalCount = 15, TotalPages = 2, HasNextPage = false, HasPreviousPage = true }
+                : new PaginatedResult<int> { Items = [11, 12, 13, 14, 15], Page = 2, PageSize = 10, TotalCount = 15, TotalPages = 2, HasNextPage = false, HasPreviousPage = true }));
+        }
+        var result = await IPagination.LoadAsync(4, Load);
+        result.Data!.Items.Should().HaveCount(5);
+        calls.Should().Equal(4, 2);
+    }
+
+    [Fact]
     public void Member_point_history_uses_shared_mvc_pagination()
     {
         var view = ReadCms("Views", "Members", "Details.cshtml");

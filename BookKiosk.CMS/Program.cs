@@ -22,7 +22,7 @@ if (!builder.Environment.IsDevelopment() && useMockApi)
 
 var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7111";
 
-builder.Services.AddHttpClient<MiniHrApi>(client =>
+builder.Services.AddHttpClient<HumanResourcesApi>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(30);

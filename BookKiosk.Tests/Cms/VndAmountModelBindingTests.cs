@@ -142,16 +142,24 @@ public sealed class VndAmountModelBindingTests : IDisposable
     [Fact]
     public async Task InvalidDynamicPromotionDiscount_RejectsBeforeMutation()
     {
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["ProductDiscounts[0].BookId"] = "10",
-            ["ProductDiscounts[0].DiscountAmount"] = "1000.50"
-        });
+        using var form = PromotionForm("1000.50");
 
         var response = await _client.PostAsync("/__tests/vnd-binding/promotion", form);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         _probe.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ValidDynamicPromotionDiscount_UsesSameCompletePayloadAndMutatesOnce()
+    {
+        using var form = PromotionForm("150000");
+
+        var response = await _client.PostAsync("/__tests/vnd-binding/promotion", form);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _probe.Calls.Should().Be(1);
+        _probe.LastAmount.Should().Be(150000m);
     }
 
     [Fact]
@@ -234,6 +242,18 @@ public sealed class VndAmountModelBindingTests : IDisposable
         ["StockQuantity"] = "0",
         ["CategoryId"] = "1",
         ["IsActive"] = "true"
+    });
+
+    private static FormUrlEncodedContent PromotionForm(string discountAmount) => new(new Dictionary<string, string>
+    {
+        ["Name"] = "QA Promotion Money",
+        ["PromotionType"] = "2",
+        ["StartDate"] = "2026-12-01",
+        ["EndDate"] = "2026-12-31",
+        ["IsActive"] = "true",
+        ["ProductDiscounts[0].BookId"] = "10",
+        ["ProductDiscounts[0].BookTitle"] = "QA Book",
+        ["ProductDiscounts[0].DiscountAmount"] = discountAmount
     });
 
     public void Dispose()

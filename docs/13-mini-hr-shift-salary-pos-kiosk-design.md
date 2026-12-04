@@ -1,6 +1,10 @@
-# Mini HR, ca làm, lương và nhân viên trên hóa đơn — LEADER-HR-01
+# Nhân sự, ca làm, lương và nhân viên trên hóa đơn — LEADER-HR-01
 
 **Implementation baseline:** `origin/main@b5da888a572b735bd34d02b3540227e9b3df9a72`. **Trạng thái consolidated integration 2026-12-01:** Backend PR #118 của Leader và Frontend PR #119 của Khang đã được hợp nhất sạch vào `feat/leader-mini-hr-final`; Leader remediation các contract cross-layer. Targeted 36/36, SQL disposable 11/11 và CMS regression subset 21/21 PASS. Chưa MERGED và không phải bằng chứng full E2E/production PASS.
+
+**Kiến trúc chuẩn trên `c8` từ 2026-12-04:** tên feature tạm `MiniHr` không còn dùng trong production controller/service/view/asset. Thành phần dùng chung dùng `HR`/`HumanResources`; module nghiệp vụ dùng `Employees`, `WorkShifts`, `SalaryPayments`. Tên migration, commit, nhánh tích hợp và QA record cũ được giữ nguyên như bằng chứng lịch sử. CMS giữ nguyên sidebar và public URL.
+
+**Employee–User onboarding:** CMS không còn bắt Admin nhập `UserId` thủ công. Endpoint SQL-paged `GET /api/employees/account-candidates` chỉ trả tài khoản active, chưa liên kết; riêng tài khoản hiện tại vẫn được trả để hiển thị an toàn kể cả đã inactive. Tạo User đi qua API Users hiện hữu, không lưu password trong draft Employee. Link mới yêu cầu User active và unique. Khi Employee đã có SalaryPayment Paid, mọi unlink/relink bị từ chối fail-closed cho tới khi có chính sách chuyển quyền lịch sử được duyệt; giữ nguyên link hiện tại vẫn hợp lệ.
 
 ## 1. Quyết định và ranh giới ứng dụng
 
@@ -50,6 +54,7 @@ Tất cả dùng `ApiResponseDto<T>` hiện hữu; 400 input sai, 401 thiếu au
 | Method | Route | Role | Request / Response và validation chính |
 |---|---|---|---|
 | GET/POST | `/api/employees` | Admin | Filter/paging hoặc tạo hồ sơ; code/UserId unique, type/rate hợp lệ |
+| GET | `/api/employees/account-candidates` | Admin | Lookup tài khoản eligible theo keyword/currentEmployeeId, phân trang tại SQL; không trả password hash |
 | GET/PUT/PATCH | `/api/employees/{id}` / `{id}/status` | Admin | Chi tiết, cập nhật, vô hiệu hóa; không hard delete |
 | GET/POST | `/api/work-shifts` | Admin | Lọc ngày/status hoặc tạo ca |
 | PUT | `/api/work-shifts/{id}` | Admin | Sửa ca Open chưa khóa lịch sử |
