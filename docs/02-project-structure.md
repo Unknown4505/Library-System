@@ -14,6 +14,8 @@ Nếu bạn là AI agent đọc file này:
 
 > **Đọc sau `01-overview.md`. Thuộc naming convention ở mục 3 trước khi tạo file đầu tiên.**
 
+> **Chuẩn kiến trúc Nhân sự hiện hành (2026-12-04):** `MiniHr` chỉ là tên feature tạm trong lịch sử migration/QA và không còn là convention của production code. Thành phần dùng chung đặt dưới nhóm `HR` hoặc `HumanResources`; từng resource dùng tên `Employees`, `WorkShifts`, `SalaryPayments`. CMS giữ nguyên public URL và sidebar hiện hữu nhưng dùng controller, view và JavaScript riêng theo resource. Không tạo project Nhân sự riêng.
+
 ---
 
 ## 1. Cấu trúc Solution tổng thể
@@ -52,6 +54,35 @@ BookKiosk.Kiosk ─────────────────────�
 
 > ⚠️ **Quy tắc bất biến:** `BookKiosk.Domain` không được `using` bất kỳ project nào khác.
 > `BookKiosk.Application` không được `using` Infrastructure trực tiếp — chỉ qua Interface.
+
+### Cấu trúc module Nhân sự trong solution hiện hữu
+
+```text
+BookKiosk.Application/
+├── DTOs/HR/                         # contract dùng chung có chủ đích
+└── Services/
+    ├── EmployeeService.cs
+    ├── WorkShiftService.cs
+    └── SalaryPaymentService.cs
+
+BookKiosk.API/Controllers/
+├── EmployeesController.cs
+├── WorkShiftsController.cs
+└── SalaryPaymentsController.cs
+
+BookKiosk.CMS/
+├── Controllers/                     # controller MVC riêng từng resource
+│   ├── EmployeesController.cs
+│   ├── WorkShiftsController.cs
+│   └── SalaryPaymentsController.cs
+├── Services/HumanResourcesApi.cs    # adapter HTTP dùng chung, không nhân đôi API client
+├── Views/{Employees,WorkShifts,SalaryPayments}/Index.cshtml
+└── wwwroot/
+    ├── css/hr.css
+    └── js/{hr-common,employees,work-shifts,salary-payments}.js
+```
+
+Không thêm controller tổng hợp hoặc route production mang tên feature tạm. Public URL phải giữ `/Employees`, `/WorkShifts`, `/SalaryPayments`. Sidebar vẫn có nhóm **NHÂN SỰ** với ba mục **Nhân viên**, **Ca làm**, **Lương**; **Tài khoản người dùng** vẫn thuộc **HỆ THỐNG**.
 
 ---
 

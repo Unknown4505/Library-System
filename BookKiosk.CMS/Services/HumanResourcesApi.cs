@@ -4,22 +4,32 @@ using System.Text.Json.Nodes;
 
 namespace BookKiosk.CMS.Services;
 
-public sealed class MiniHrApi(HttpClient client)
+public sealed record HumanResourcesApiResult(int Status, JsonNode? Data, string? Error, JsonObject? FieldErrors = null);
+
+public sealed class HumanResourcesApi(HttpClient client)
 {
-    public async Task<(int Status, JsonNode? Data, string? Error)> SendAsync(
+    public Task<HumanResourcesApiResult> GetEmployeesAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
+    public Task<HumanResourcesApiResult> WriteEmployeeAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
+    public Task<HumanResourcesApiResult> GetWorkShiftsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
+    public Task<HumanResourcesApiResult> WriteWorkShiftAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
+    public Task<HumanResourcesApiResult> GetSalaryPaymentsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
+    public Task<HumanResourcesApiResult> WriteSalaryPaymentAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
+    public Task<HumanResourcesApiResult> GetOperationalDataAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
+
+    private async Task<HumanResourcesApiResult> SendAsync(
         HttpMethod method, string route, JsonElement? payload, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(method, route);
         if (payload is { } body)
         {
-            if (body.ValueKind != JsonValueKind.Object) return (400, null, ErrorFor(400));
+            if (body.ValueKind != JsonValueKind.Object) return new(400, null, ErrorFor(400));
             var parsed = JsonSerializer.Deserialize<JsonObject>(body)!;
             foreach (var key in new[] { "currentBaseSalary", "hourlyRate", "allowanceAmount", "deductionAmount" })
             {
                 if (parsed[key] is not JsonValue value || !value.TryGetValue<string>(out var raw)) continue;
                 if (!decimal.TryParse(raw, System.Globalization.NumberStyles.None,
                         System.Globalization.CultureInfo.InvariantCulture, out var amount) || amount > 999999999999999999m)
-                    return (400, null, ErrorFor(400));
+                    return new(400, null, ErrorFor(400));
                 parsed[key] = amount;
             }
             request.Content = JsonContent.Create(parsed);
@@ -30,7 +40,7 @@ public sealed class MiniHrApi(HttpClient client)
             using var response = await client.SendAsync(request, cancellationToken);
             var status = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode && status is not (400 or 403 or 404 or 409))
-                return (status, null, ErrorFor(status));
+                return new(status, null, ErrorFor(status));
             var wrapper = await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
             if (response.IsSuccessStatusCode && wrapper?["success"] is JsonValue success &&
                 success.TryGetValue<bool>(out var accepted) && accepted &&
@@ -39,20 +49,21 @@ public sealed class MiniHrApi(HttpClient client)
             {
                 var data = wrapper["data"]!;
                 PreserveMoneyPrecision(data);
-                return (status, data, null);
+                return new(status, data, null);
             }
 
             var message = status is 400 or 403 or 404 or 409 &&
                 wrapper?["success"] is JsonValue failure && failure.TryGetValue<bool>(out var rejected) && !rejected &&
                 wrapper["message"] is JsonValue value && value.TryGetValue<string>(out var safe) &&
                 !string.IsNullOrWhiteSpace(safe) ? safe : null;
-            return (response.IsSuccessStatusCode ? 502 : status, null, message ?? ErrorFor(status));
+            var fieldErrors = wrapper?["fieldErrors"] as JsonObject ?? wrapper?["errors"] as JsonObject;
+            return new(response.IsSuccessStatusCode ? 502 : status, null, message ?? ErrorFor(status), fieldErrors);
         }
-        catch (JsonException) { return (502, null, "API nhân sự trả phản hồi không đúng định dạng."); }
-        catch (HttpRequestException) { return (503, null, ErrorFor(503)); }
+        catch (JsonException) { return new(502, null, "API nhân sự trả phản hồi không đúng định dạng."); }
+        catch (HttpRequestException) { return new(503, null, ErrorFor(503)); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (504, null, "API nhân sự phản hồi quá lâu. Tải lại dữ liệu trước khi thử lại thao tác ghi.");
+            return new(504, null, "API nhân sự phản hồi quá lâu. Tải lại dữ liệu trước khi thử lại thao tác ghi.");
         }
     }
 

@@ -10,10 +10,16 @@ public interface IEmployeeRepository
     Task AddAsync(Employee employee);
     Task<bool> EmployeeCodeExistsAsync(string normalizedCode, int? excludeId = null);
     Task<bool> UserExistsAsync(int userId);
+    Task<bool> UserExistsAndActiveAsync(int userId);
     Task<bool> UserAlreadyLinkedAsync(int userId, int? excludeEmployeeId = null);
+    Task<(IReadOnlyList<EmployeeAccountCandidate> Items, int TotalCount)> GetAccountCandidatesAsync(
+        int page, int pageSize, string? keyword, int? currentEmployeeId);
     Task<bool> HasActiveAssignmentsAsync(int employeeId);
     Task<bool> HasDraftSalaryPaymentAsync(int employeeId);
+    Task<bool> HasPaidSalaryPaymentAsync(int employeeId);
 }
+
+public sealed record EmployeeAccountCandidate(User User, int? LinkedEmployeeId);
 
 public interface IWorkShiftRepository
 {

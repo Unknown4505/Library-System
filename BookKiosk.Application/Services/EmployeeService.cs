@@ -14,6 +14,7 @@ public interface IEmployeeService
     Task<EmployeeDto> CreateAsync(CreateEmployeeDto dto);
     Task<EmployeeDto> UpdateAsync(int id, UpdateEmployeeDto dto);
     Task<EmployeeDto> UpdateStatusAsync(int id, bool isActive);
+    Task<PaginatedResultDto<EmployeeAccountLookupDto>> GetAccountCandidatesAsync(EmployeeAccountLookupFilterDto filter);
 }
 
 public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork unitOfWork) : IEmployeeService
@@ -28,6 +29,30 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
 
     public async Task<EmployeeDto?> GetByIdAsync(int id) => (await repository.GetByIdAsync(id, false)) is { } employee ? Map(employee) : null;
 
+    public async Task<PaginatedResultDto<EmployeeAccountLookupDto>> GetAccountCandidatesAsync(EmployeeAccountLookupFilterDto filter)
+    {
+        if (filter.CurrentEmployeeId is <= 0) throw new ArgumentException("Mã nhân viên hiện tại không hợp lệ.");
+        var (page, size) = PaginationGuard.Normalize(filter.Page, filter.PageSize);
+        var (items, count) = await repository.GetAccountCandidatesAsync(page, size, filter.Keyword, filter.CurrentEmployeeId);
+        return new()
+        {
+            Items = items.Select(item => new EmployeeAccountLookupDto
+            {
+                UserId = item.User.UserId,
+                Username = item.User.Username,
+                FullName = item.User.FullName,
+                Role = item.User.Role,
+                IsActive = item.User.IsActive,
+                LinkedEmployeeId = item.LinkedEmployeeId,
+                IsEligible = item.LinkedEmployeeId == filter.CurrentEmployeeId ||
+                    (item.User.IsActive && item.LinkedEmployeeId == null)
+            }).ToList(),
+            TotalCount = count,
+            Page = page,
+            PageSize = size
+        };
+    }
+
     public async Task<EmployeeDto> CreateAsync(CreateEmployeeDto dto)
     {
         NormalizeAndValidate(dto);
@@ -37,19 +62,29 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
         await repository.AddAsync(employee);
         try { await unitOfWork.SaveChangesAsync(); }
         catch (Exception ex) when (UserService.IsUniqueConstraintViolation(ex)) { throw new ConflictException("Mã nhân viên hoặc tài khoản liên kết đã tồn tại."); }
-        return Map(employee);
+        return Map(await repository.GetByIdAsync(employee.EmployeeId, false) ?? employee);
     }
 
     public async Task<EmployeeDto> UpdateAsync(int id, UpdateEmployeeDto dto)
     {
         NormalizeAndValidate(dto);
-        var employee = await repository.GetByIdAsync(id) ?? throw new KeyNotFoundException("Không tìm thấy nhân viên.");
-        if (await repository.EmployeeCodeExistsAsync(dto.EmployeeCode, id)) throw new ConflictException("Mã nhân viên đã tồn tại.");
-        await ValidateUserLink(dto.UserId, id);
-        Apply(employee, dto); employee.UpdatedAt = DateTime.UtcNow;
-        try { await unitOfWork.SaveChangesAsync(); }
-        catch (Exception ex) when (UserService.IsUniqueConstraintViolation(ex)) { throw new ConflictException("Mã nhân viên hoặc tài khoản liên kết đã tồn tại."); }
-        return Map(employee);
+        await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var employee = await repository.GetByIdAsync(id) ?? throw new KeyNotFoundException("Không tìm thấy nhân viên.");
+            if (await repository.EmployeeCodeExistsAsync(dto.EmployeeCode, id)) throw new ConflictException("Mã nhân viên đã tồn tại.");
+            await ValidateUserLink(dto.UserId, employee);
+            Apply(employee, dto); employee.UpdatedAt = DateTime.UtcNow;
+            try { await unitOfWork.SaveChangesAsync(); }
+            catch (Exception ex) when (UserService.IsUniqueConstraintViolation(ex)) { throw new ConflictException("Mã nhân viên hoặc tài khoản liên kết đã tồn tại."); }
+            await unitOfWork.CommitAsync();
+            return Map(await repository.GetByIdAsync(id, false) ?? employee);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<EmployeeDto> UpdateStatusAsync(int id, bool isActive)
@@ -77,11 +112,15 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
         }
     }
 
-    private async Task ValidateUserLink(int? userId, int? employeeId)
+    private async Task ValidateUserLink(int? userId, Employee? employee)
     {
+        if (employee?.UserId == userId) return;
+        if (employee != null && await repository.HasPaidSalaryPaymentAsync(employee.EmployeeId))
+            throw new ConflictException("Không thể thay đổi tài khoản liên kết vì nhân viên đã có lịch sử lương Paid. Cần chính sách chuyển quyền truy cập lương được phê duyệt trước.");
         if (!userId.HasValue) return;
         if (!await repository.UserExistsAsync(userId.Value)) throw new ArgumentException("Tài khoản liên kết không tồn tại.");
-        if (await repository.UserAlreadyLinkedAsync(userId.Value, employeeId)) throw new ConflictException("Tài khoản đã liên kết với nhân viên khác.");
+        if (!await repository.UserExistsAndActiveAsync(userId.Value)) throw new ConflictException("Chỉ tài khoản đang hoạt động mới được liên kết mới.");
+        if (await repository.UserAlreadyLinkedAsync(userId.Value, employee?.EmployeeId)) throw new ConflictException("Tài khoản đã liên kết với nhân viên khác.");
     }
 
     private static void NormalizeAndValidate(CreateEmployeeDto dto)
@@ -105,5 +144,6 @@ public sealed class EmployeeService(IEmployeeRepository repository, IUnitOfWork 
     }
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static void Apply(Employee e, CreateEmployeeDto d) { e.EmployeeCode=d.EmployeeCode;e.UserId=d.UserId;e.FullName=d.FullName;e.PhoneNumber=d.PhoneNumber;e.Email=d.Email;e.Position=d.Position;e.HireDate=d.HireDate;e.CurrentBaseSalary=d.CurrentBaseSalary;e.EmploymentType=d.EmploymentType;e.HourlyRate=d.HourlyRate; }
-    private static EmployeeDto Map(Employee e) => new() { EmployeeId=e.EmployeeId,EmployeeCode=e.EmployeeCode,UserId=e.UserId,FullName=e.FullName,PhoneNumber=e.PhoneNumber,Email=e.Email,Position=e.Position,HireDate=e.HireDate,CurrentBaseSalary=e.CurrentBaseSalary,EmploymentType=e.EmploymentType,HourlyRate=e.HourlyRate,IsActive=e.IsActive };
+    private static EmployeeDto Map(Employee e) => new() { EmployeeId=e.EmployeeId,EmployeeCode=e.EmployeeCode,UserId=e.UserId,FullName=e.FullName,PhoneNumber=e.PhoneNumber,Email=e.Email,Position=e.Position,HireDate=e.HireDate,CurrentBaseSalary=e.CurrentBaseSalary,EmploymentType=e.EmploymentType,HourlyRate=e.HourlyRate,IsActive=e.IsActive,
+        Account=e.User is null?null:new EmployeeAccountDto{UserId=e.User.UserId,Username=e.User.Username,FullName=e.User.FullName,Role=e.User.Role,IsActive=e.User.IsActive} };
 }
