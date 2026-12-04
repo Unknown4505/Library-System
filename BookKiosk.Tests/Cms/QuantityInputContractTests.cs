@@ -31,6 +31,9 @@ public sealed class QuantityInputContractTests
         js.Should().Contain("targetQty > item.availableStock && !isRecoveryDecrease");
         js.Should().Contain("checkoutBtn.disabled = hasOverstockedLine");
         js.Should().Contain("function commitPendingQuantityEdits()");
+        js.Should().Contain("function hasValidCheckoutState()");
+        js.Should().Contain("cartItems.length > 0 && cartItems.every(item =>");
+        js.Should().Contain("item.quantity <= item.availableStock");
         js.Should().Contain("if (!PosApp.CartModule.commitPendingQuantityEdits())");
         js.IndexOf("commitPendingQuantityEdits()", StringComparison.Ordinal)
             .Should().BeLessThan(js.IndexOf("const items = PosApp.CartModule.getItems()", StringComparison.Ordinal));

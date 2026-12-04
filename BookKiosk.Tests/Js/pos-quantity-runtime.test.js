@@ -39,6 +39,8 @@ class FakeElement {
     }
     addEventListener(type, callback) { this.listeners[type] = callback; }
     setAttribute(name, value) { this[name] = String(value); }
+    click() { return this.listeners.click?.({ target: this, currentTarget: this }); }
+    matches() { return false; }
     focus() {}
     select() {}
     blur() {}
@@ -68,7 +70,8 @@ function createDocument() {
     const elements = new Map();
     const ids = [
         'posCartTableBody', 'cartEmptyRow', 'cartItemCountBadge', 'posSubTotalPrice',
-        'btnCheckoutOrder', 'posDiscountPreview', 'posDiscountAmount', 'posFinalPricePreview'
+        'btnCheckoutOrder', 'btnCheckoutText', 'btnRetryEndpoint', 'endpointUnavailableBox',
+        'posDiscountPreview', 'posDiscountAmount', 'posFinalPricePreview'
     ];
     ids.forEach(id => elements.set(id, new FakeElement()));
 
@@ -92,7 +95,8 @@ function createDocument() {
 
 function loadProductionPos() {
     const document = createDocument();
-    const window = { addEventListener() {} };
+    const window = { addEventListener() {}, print() {} };
+    const requests = [];
     const context = {
         window,
         document,
@@ -113,20 +117,30 @@ function loadProductionPos() {
         showToast() {},
         showLoading() {},
         hideLoading() {},
-        fetch: async () => { throw new Error('Unexpected fetch in cart runtime test.'); }
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: false, status: 503, json: async () => ({}) };
+        }
     };
     context.globalThis = context;
 
     const scriptPath = path.resolve(__dirname, '../../BookKiosk.CMS/wwwroot/js/pos.js');
     vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), context, { filename: scriptPath });
     window.PosApp.PromoModule.suggestBestPromo = () => {};
-    return { PosApp: window.PosApp, document };
+    return { PosApp: window.PosApp, document, requests };
 }
 
 function findQuantityInput(document) {
     const inputs = document.querySelectorAll('#posCartTableBody .cart-item-row .qty-input');
     assert.equal(inputs.length, 1, 'Cart must render exactly one quantity input for one book.');
     return inputs[0];
+}
+
+function findQuantityInputFor(document, bookId) {
+    const input = document.querySelectorAll('#posCartTableBody .cart-item-row .qty-input')
+        .find(candidate => Number(candidate.closest('.cart-item-row')?.dataset.bookId) === bookId);
+    assert.ok(input, `Cart must render a quantity input for book ${bookId}.`);
+    return input;
 }
 
 function findQuantityButton(document, label) {
@@ -140,9 +154,10 @@ function snapshotCart(cart) {
     return JSON.parse(JSON.stringify(cart.getItems()));
 }
 
-function run() {
-    const { PosApp, document } = loadProductionPos();
+async function run() {
+    const { PosApp, document, requests } = loadProductionPos();
     const cart = PosApp.CartModule;
+    PosApp.CheckoutModule.init();
     const baseBook = {
         bookId: 17,
         barcode: '9780000000017',
@@ -196,18 +211,31 @@ function run() {
     assert.deepEqual(snapshotCart(cart), [{ bookId: 17, quantity: 5 }]);
     assert.equal(document.getElementById('btnCheckoutOrder').disabled, true);
 
-    findQuantityButton(document, '-').listeners.click();
+    input = findQuantityInput(document);
+    input.value = '4';
+    assert.equal(
+        cart.commitPendingQuantityEdits(),
+        false,
+        'A recovery edit may be committed, but checkout must remain blocked while quantity 4 exceeds stock 3.'
+    );
     assert.deepEqual(
         snapshotCart(cart),
         [{ bookId: 17, quantity: 4 }],
-        'Minus must move an overstocked line one step toward the latest stock.'
+        'The recovery edit must not be silently clamped.'
     );
-    assert.equal(cart.commitPendingQuantityEdits(), false, 'Checkout validation must reject quantity 4 while stock is 3.');
+    document.getElementById('btnRetryEndpoint').click();
+    await Promise.resolve();
+    assert.equal(requests.length, 0, 'Retry must not POST while any cart line exceeds latest stock.');
 
     findQuantityButton(document, '-').listeners.click();
     assert.deepEqual(snapshotCart(cart), [{ bookId: 17, quantity: 3 }]);
     assert.equal(cart.commitPendingQuantityEdits(), true);
     assert.equal(document.getElementById('btnCheckoutOrder').disabled, false);
+
+    await document.getElementById('btnCheckoutOrder').click();
+    assert.equal(requests.length, 1, 'A valid cart must issue exactly one checkout request.');
+    assert.equal(requests[0].url, '/Pos/Checkout');
+    assert.deepEqual(JSON.parse(requests[0].options.body).items, [{ bookId: 17, quantity: 3 }]);
 
     findQuantityButton(document, '+').listeners.click();
     assert.deepEqual(
@@ -222,7 +250,30 @@ function run() {
     findQuantityButton(document, '-').listeners.click();
     assert.deepEqual(snapshotCart(cart), [], 'Stock zero must still allow recovery by removing the line.');
 
-    console.log('PASS pos-quantity-runtime: stock refresh, recovery decrease, checkout guard, removal');
+    const multi = loadProductionPos();
+    multi.PosApp.CheckoutModule.init();
+    const secondBook = { ...baseBook, bookId: 18, barcode: '9780000000018', title: 'Second row' };
+    multi.PosApp.CartModule.addItemFromApi({ ...baseBook, availableStock: 5 });
+    multi.PosApp.CartModule.addItemFromApi({ ...secondBook, availableStock: 5 });
+    findQuantityInputFor(multi.document, 18).value = '4';
+    assert.equal(multi.PosApp.CartModule.commitPendingQuantityEdits(), true);
+    multi.PosApp.CartModule.addItemFromApi({ ...secondBook, availableStock: 2 });
+    findQuantityInputFor(multi.document, 18).value = '3';
+    multi.document.getElementById('btnRetryEndpoint').click();
+    await Promise.resolve();
+    assert.equal(multi.requests.length, 0, 'Retry must scan every row and block when one recovered row is still overstocked.');
+    findQuantityInputFor(multi.document, 18).value = '2';
+    await multi.document.getElementById('btnCheckoutOrder').click();
+    assert.equal(multi.requests.length, 1);
+    assert.deepEqual(JSON.parse(multi.requests[0].options.body).items, [
+        { bookId: 17, quantity: 1 },
+        { bookId: 18, quantity: 2 }
+    ]);
+
+    console.log('PASS pos-quantity-runtime: stock refresh, recovery decrease, actual checkout guard, removal');
 }
 
-run();
+run().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

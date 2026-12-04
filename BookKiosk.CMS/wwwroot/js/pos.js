@@ -613,6 +613,15 @@
             return cartItems.map(i => ({ bookId: i.bookId, quantity: i.quantity }));
         }
 
+        function hasValidCheckoutState() {
+            return cartItems.length > 0 && cartItems.every(item =>
+                Number.isSafeInteger(item.quantity) &&
+                item.quantity >= 1 &&
+                Number.isSafeInteger(item.availableStock) &&
+                item.availableStock >= 0 &&
+                item.quantity <= item.availableStock);
+        }
+
         function commitPendingQuantityEdits() {
             const pendingInputs = Array.from(document.querySelectorAll('#posCartTableBody .cart-item-row .qty-input'));
             for (const input of pendingInputs) {
@@ -621,6 +630,16 @@
                 if (!Number.isInteger(bookId) || !setQuantity(bookId, input.value)) {
                     return false;
                 }
+            }
+
+            // A refreshed stock can require several recovery decreases (for
+            // example 5 -> 4 -> 3). Keep that workflow, but never let a
+            // partially recovered cart cross the checkout boundary.
+            if (cartItems.length > 0 && !hasValidCheckoutState()) {
+                if (typeof showToast === 'function') {
+                    showToast('Giỏ hàng còn sách vượt tồn kho. Vui lòng giảm số lượng trước khi tạo đơn.', 'warning');
+                }
+                return false;
             }
 
             return true;
