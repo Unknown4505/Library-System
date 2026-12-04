@@ -41,6 +41,15 @@ public sealed class HumanResourcesMoneyPrecisionTests
         "1000"
     };
 
+    public static TheoryData<string> InvalidMoneyPropertyPayloads => new()
+    {
+        "{\"AllowanceAmount\":\"-1\"}",
+        "{\"aLlowanceAmount\":\"1.5\"}",
+        "{\"allowanceAmount\":\"1000\",\"AllowanceAmount\":\"9999\"}",
+        "{\"AllowanceAmount\":\"9999\",\"allowanceAmount\":\"1000\"}",
+        "{\"allowanceAmount\":\"1000\",\"allowanceAmount\":\"9999\"}"
+    };
+
     [Fact]
     public async Task Read_path_converts_every_supported_amount_to_an_exact_json_string()
     {
@@ -93,6 +102,37 @@ public sealed class HumanResourcesMoneyPrecisionTests
             HttpMethod.Post, "/api/salary-payments", document.RootElement.Clone(), CancellationToken.None);
 
         result.Status.Should().Be(400);
+        handler.CallCount.Should().Be(0);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidMoneyPropertyPayloads))]
+    public async Task Write_path_rejects_noncanonical_casing_and_duplicate_money_aliases(string payload)
+    {
+        using var handler = new StubHandler(_ => Task.FromException<HttpResponseMessage>(
+            new InvalidOperationException("Invalid request reached Backend.")));
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://hr.test") };
+        using var document = JsonDocument.Parse(payload);
+
+        var result = await new HumanResourcesApi(client).WriteSalaryPaymentAsync(
+            HttpMethod.Post, "/api/salary-payments", document.RootElement.Clone(), CancellationToken.None);
+
+        result.Status.Should().Be(400);
+        handler.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Required_employee_and_salary_writes_reject_missing_payload_without_backend_call()
+    {
+        using var handler = new StubHandler(_ => Task.FromException<HttpResponseMessage>(
+            new InvalidOperationException("Missing request reached Backend.")));
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://hr.test") };
+        var api = new HumanResourcesApi(client);
+
+        (await api.WriteEmployeeAsync(HttpMethod.Post, "/api/employees", null, CancellationToken.None))
+            .Status.Should().Be(400);
+        (await api.WriteSalaryPaymentAsync(HttpMethod.Post, "/api/salary-payments", null, CancellationToken.None))
+            .Status.Should().Be(400);
         handler.CallCount.Should().Be(0);
     }
 

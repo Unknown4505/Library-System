@@ -14,12 +14,18 @@ public sealed class HumanResourcesApi(HttpClient client)
         ["currentBaseSalary", "hourlyRate", "allowanceAmount", "deductionAmount"];
 
     public Task<HumanResourcesApiResult> GetEmployeesAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
-    public Task<HumanResourcesApiResult> WriteEmployeeAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
+    public Task<HumanResourcesApiResult> WriteEmployeeAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendRequiredPayloadAsync(method, route, body, token);
     public Task<HumanResourcesApiResult> GetWorkShiftsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
     public Task<HumanResourcesApiResult> WriteWorkShiftAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
     public Task<HumanResourcesApiResult> GetSalaryPaymentsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
-    public Task<HumanResourcesApiResult> WriteSalaryPaymentAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
+    public Task<HumanResourcesApiResult> WriteSalaryPaymentAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendRequiredPayloadAsync(method, route, body, token);
     public Task<HumanResourcesApiResult> GetOperationalDataAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
+
+    private Task<HumanResourcesApiResult> SendRequiredPayloadAsync(
+        HttpMethod method, string route, JsonElement? payload, CancellationToken cancellationToken) =>
+        payload is null
+            ? Task.FromResult(new HumanResourcesApiResult(400, null, ErrorFor(400)))
+            : SendAsync(method, route, payload, cancellationToken);
 
     private async Task<HumanResourcesApiResult> SendAsync(
         HttpMethod method, string route, JsonElement? payload, CancellationToken cancellationToken)
@@ -28,15 +34,12 @@ public sealed class HumanResourcesApi(HttpClient client)
         if (payload is { } body)
         {
             if (body.ValueKind != JsonValueKind.Object) return new(400, null, ErrorFor(400));
+            if (!TryReadWritableMoney(body, out var monetaryValues))
+                return new(400, null, ErrorFor(400));
+
             var parsed = JsonSerializer.Deserialize<JsonObject>(body)!;
-            foreach (var key in WritableMoneyFields)
-            {
-                if (!parsed.TryGetPropertyValue(key, out var moneyNode) || moneyNode is null) continue;
-                if (moneyNode is not JsonValue value || !value.TryGetValue<string>(out var raw) ||
-                    !TryParseCanonicalMoney(raw, out var amount))
-                    return new(400, null, ErrorFor(400));
+            foreach (var (key, amount) in monetaryValues)
                 parsed[key] = amount;
-            }
             request.Content = JsonContent.Create(parsed);
         }
 
@@ -90,6 +93,30 @@ public sealed class HumanResourcesApi(HttpClient client)
             if (character is < '0' or > '9') return false;
         return decimal.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out amount) &&
                amount is >= 0 and <= MaxMoney;
+    }
+
+    private static bool TryReadWritableMoney(JsonElement body, out Dictionary<string, decimal> values)
+    {
+        values = new(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in body.EnumerateObject())
+        {
+            var canonical = WritableMoneyFields.FirstOrDefault(field =>
+                string.Equals(field, property.Name, StringComparison.OrdinalIgnoreCase));
+            if (canonical is null) continue;
+
+            // ASP.NET Core binds JSON names case-insensitively. Enforce the public
+            // camelCase contract and reject aliases/duplicates before JsonObject
+            // materialization can collapse them into a last-value-wins payload.
+            if (!string.Equals(property.Name, canonical, StringComparison.Ordinal) || !seen.Add(canonical))
+                return false;
+            if (property.Value.ValueKind == JsonValueKind.Null) continue;
+            if (property.Value.ValueKind != JsonValueKind.String ||
+                !TryParseCanonicalMoney(property.Value.GetString()!, out var amount))
+                return false;
+            values.Add(canonical, amount);
+        }
+        return true;
     }
 
     private static bool IsMoneyField(string key) => key is
