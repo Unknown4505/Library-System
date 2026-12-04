@@ -197,6 +197,9 @@ namespace BookKiosk.CMS.Services
             }
         }
 
+        public Task<ApiResult<bool>> SetCategoryStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/categories/{id}/status", new { isActive });
+
         #endregion
 
         #region Areas (Khu vực / Kệ sách)
@@ -249,6 +252,9 @@ namespace BookKiosk.CMS.Services
                 return ApiResult<bool>.Fail("Không thể kết nối đến máy chủ khi xóa khu vực kệ.");
             }
         }
+
+        public Task<ApiResult<bool>> SetAreaStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/areas/{id}/status", new { isActive });
 
         #endregion
 
@@ -316,6 +322,9 @@ namespace BookKiosk.CMS.Services
         {
             return await DeleteAsync<bool>($"/api/books/{id}");
         }
+
+        public Task<ApiResult<bool>> SetBookStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/books/{id}/status", new { isActive });
 
         public async Task<ApiResult<string>> UploadBookImageAsync(IFormFile file)
         {
@@ -480,6 +489,9 @@ namespace BookKiosk.CMS.Services
                 return ApiResult<bool>.Fail("Không thể kết nối đến máy chủ khi cập nhật nhà cung cấp.");
             }
         }
+
+        public Task<ApiResult<bool>> SetSupplierStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/suppliers/{id}/status", new { isActive });
 
         #endregion
 

@@ -110,25 +110,26 @@ namespace BookKiosk.CMS.Controllers
         }
 
         /// <summary>
-        /// Xóa danh mục (Chỉ dành cho Admin)
+        /// Thay đổi trạng thái danh mục (Chỉ dành cho Admin)
         /// </summary>
-        [HttpPost("Delete/{id:int}")]
+        [HttpPost("Status/{id:int}")]
         [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Status(int id, bool isActive, string? returnUrl = null)
         {
-            var result = await _apiClient.DeleteCategoryAsync(id);
+            var result = await _apiClient.SetCategoryStatusAsync(id, isActive);
             if (result.Success)
             {
-                TempData["Success"] = "Xóa danh mục thành công!";
+                TempData["Success"] = isActive ? "Khôi phục danh mục thành công!" : "Vô hiệu hóa danh mục thành công!";
             }
             else
             {
-                // Message đã được CmsApiClient xử lý thân thiện khi gặp lỗi 409/400 (đang chứa sách)
-                TempData["Error"] = result.Message ?? "Xóa danh mục thất bại.";
+                TempData["Error"] = result.Message ?? (isActive ? "Khôi phục danh mục thất bại." : "Vô hiệu hóa danh mục thất bại.");
             }
 
-            return RedirectToAction(nameof(Index));
+            return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index));
         }
     }
 }

@@ -94,24 +94,26 @@ namespace BookKiosk.CMS.Controllers
         }
 
         /// <summary>
-        /// Vô hiệu hóa nhà cung cấp (Soft delete)
+        /// Thay đổi trạng thái nhà cung cấp
         /// </summary>
-        [HttpPost("Delete/{id:int}")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HttpPost("Status/{id:int}")]
+        [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Status(int id, bool isActive, string? returnUrl = null)
         {
-            var result = await _apiClient.DeleteSupplierAsync(id);
+            var result = await _apiClient.SetSupplierStatusAsync(id, isActive);
             if (result.Success)
             {
-                TempData["Success"] = "Đã vô hiệu hóa nhà cung cấp thành công!";
+                TempData["Success"] = isActive ? "Đã khôi phục nhà cung cấp thành công!" : "Đã vô hiệu hóa nhà cung cấp thành công!";
             }
             else
             {
-                TempData["Error"] = result.Message ?? "Vô hiệu hóa nhà cung cấp thất bại.";
+                TempData["Error"] = result.Message ?? (isActive ? "Khôi phục nhà cung cấp thất bại." : "Vô hiệu hóa nhà cung cấp thất bại.");
             }
 
-            return RedirectToAction(nameof(Index));
+            return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index));
         }
 
         private async Task<SupplierListViewModel> LoadListAsync(SupplierListViewModel model)

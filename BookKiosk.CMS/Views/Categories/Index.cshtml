@@ -3,6 +3,7 @@
     ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Thể loại sách";
     bool isAdmin = User.IsInRole("Admin");
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
 }
 
 <!-- Page Header -->
@@ -41,7 +42,7 @@
                 @Model.Results.TotalCount danh mục
             </span>
         </div>
-        <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2" data-advanced-search><input type="hidden" name="page" value="1" /><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên hoặc mô tả danh mục" style="max-width:280px" /><button class="btn btn-primary">Tìm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a><div class="advanced-search-panel w-100" data-advanced-panel hidden><div class="row g-2"><div class="col-md-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive==true?"selected":"")>Hoạt động</!option><!option value="false" @(Model.IsActive==false?"selected":"")>Đã ẩn</!option></select></div><div class="col-md-3"><label class="form-label">Liên kết sách</label><select name="hasBooks" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.HasBooks==true?"selected":"")>Có sách</!option><!option value="false" @(Model.HasBooks==false?"selected":"")>Trống</!option></select></div><div class="col-md-3"><label class="form-label">Số sách từ</label><input type="number" min="0" name="bookCountMin" value="@Model.BookCountMin" class="form-control" /></div><div class="col-md-3"><label class="form-label">Số sách đến</label><input type="number" min="0" name="bookCountMax" value="@Model.BookCountMax" class="form-control" /></div></div></div></form>
+        <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2" data-advanced-search><input type="hidden" name="page" value="1" /><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên hoặc mô tả danh mục" style="max-width:280px" /><button class="btn btn-primary">Tìm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a><div class="advanced-search-panel w-100" data-advanced-panel hidden><div class="row g-2"><div class="col-md-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive==true?"selected":"")>Hoạt động</!option><!option value="false" @(Model.IsActive==false?"selected":"")>Ngừng hoạt động</!option></select></div><div class="col-md-3"><label class="form-label">Liên kết sách</label><select name="hasBooks" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.HasBooks==true?"selected":"")>Có sách</!option><!option value="false" @(Model.HasBooks==false?"selected":"")>Trống</!option></select></div><div class="col-md-3"><label class="form-label">Số sách từ</label><input type="number" min="0" name="bookCountMin" value="@Model.BookCountMin" class="form-control" /></div><div class="col-md-3"><label class="form-label">Số sách đến</label><input type="number" min="0" name="bookCountMax" value="@Model.BookCountMax" class="form-control" /></div></div></div></form>
     </div>
 
     <!-- Table Body -->
@@ -63,6 +64,7 @@
                             <th class="ps-4" style="width: 80px;">Mã</th>
                             <th style="min-width: 220px;">Tên thể loại</th>
                             <th>Mô tả</th>
+                            <th style="width: 130px;">Trạng thái</th>
                             <th class="text-end pe-4" style="width: 180px;">Thao tác</th>
                         </tr>
                     </thead>
@@ -78,13 +80,18 @@
                                         </div>
                                         <div>
                                             <div class="fw-bold text-dark">@item.Name</div>
-                                            <small class="text-muted">@item.ActiveBookCount active / @item.BookCount tổng</small>
+                                            <small class="text-muted">@item.ActiveBookCount hoạt động / @item.BookCount tổng</small>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
                                     <span class="text-secondary small">
                                         @(string.IsNullOrWhiteSpace(item.Description) ? "—" : item.Description)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge @(item.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
+                                        @(item.IsActive ? "Hoạt động" : "Ngừng hoạt động")
                                     </span>
                                 </td>
                                 <td class="text-end pe-4">
@@ -96,10 +103,13 @@
                                                     onclick="openEditCategoryModal(@item.Id, '@Html.Raw(Html.Encode(item.Name))', '@Html.Raw(Html.Encode(item.Description ?? ""))')">
                                                 <i class="fas fa-edit"></i>
                                             </button>
-                                            <button type="button" class="btn btn-outline-danger" 
-                                                    title="Xóa danh mục"
-                                                    onclick="confirmDeleteCategory(@item.Id, '@Html.Raw(Html.Encode(item.Name))')">
-                                                <i class="fas fa-trash-alt"></i>
+                                            <button type="button" class="btn @(item.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                                    title="@(item.IsActive ? "Vô hiệu hóa danh mục" : "Khôi phục danh mục")"
+                                                    data-confirm-action="@Url.Action("Status", "Categories", new { id = item.Id, isActive = !item.IsActive, returnUrl })"
+                                                    data-confirm-message="@(item.IsActive ? $"Vô hiệu hóa thể loại \"{item.Name}\"? Hệ thống sẽ từ chối nếu còn sách đang hoạt động." : $"Khôi phục thể loại \"{item.Name}\"?")"
+                                                    data-confirm-text="@(item.IsActive ? "Vô hiệu hóa" : "Khôi phục")"
+                                                    data-confirm-class="@(item.IsActive ? "btn-warning" : "btn-success")">
+                                                <i class="fas @(item.IsActive ? "fa-ban" : "fa-undo")"></i>
                                             </button>
                                         </div>
                                     }
@@ -192,9 +202,6 @@
     </div>
 }
 
-<!-- Modal xác nhận xóa tái sử dụng từ Tuần 1 -->
-<partial name="_ConfirmModal" />
-
 @section Scripts {
     <script>
         // Mở Modal Sửa danh mục và gán dữ liệu
@@ -211,14 +218,5 @@
             modal.show();
         }
 
-        // Kích hoạt Modal Xác nhận xóa
-        function confirmDeleteCategory(id, name) {
-            showConfirmModal(
-                '/Categories/Delete/' + id,
-                'Bạn có chắc chắn muốn xóa thể loại "' + name + '" không? Nếu thể loại đang có sách trong kho, hệ thống sẽ từ chối xóa.',
-                'Xác nhận xóa',
-                'btn-danger'
-            );
-        }
     </script>
 }

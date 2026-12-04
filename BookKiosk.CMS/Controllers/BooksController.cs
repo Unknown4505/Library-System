@@ -263,25 +263,26 @@ namespace BookKiosk.CMS.Controllers
         }
 
         /// <summary>
-        /// Ẩn sách (Soft delete IsActive = false)
-        /// Phân quyền: Chỉ ADMIN mới có quyền ẩn sách
+        /// Thay đổi trạng thái sách. Chỉ ADMIN được phép thực hiện.
         /// </summary>
-        [HttpPost]
+        [HttpPost("Status/{id:int}")]
         [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Status(int id, bool isActive, string? returnUrl = null)
         {
-            var result = await _apiClient.DeleteBookAsync(id);
+            var result = await _apiClient.SetBookStatusAsync(id, isActive);
             if (result.Success)
             {
-                TempData["Success"] = "Đã ẩn sách khỏi hệ thống thành công!";
+                TempData["Success"] = isActive ? "Đã khôi phục sách thành công!" : "Đã ẩn sách khỏi hệ thống thành công!";
             }
             else
             {
-                TempData["Error"] = result.Message ?? "Không thể ẩn sách.";
+                TempData["Error"] = result.Message ?? (isActive ? "Không thể khôi phục sách." : "Không thể ẩn sách.");
             }
 
-            return ReturnToList();
+            return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index));
         }
 
         #region Helpers
@@ -308,6 +309,35 @@ namespace BookKiosk.CMS.Controllers
                     Text = a.Name,
                     Selected = a.AreaId == vm.AreaId
                 }).ToList();
+            }
+
+            var missingCategory = vm.CategoryId > 0 && vm.CategoryOptions.All(option => option.Value != vm.CategoryId.ToString());
+            var missingArea = vm.AreaId.HasValue && vm.AreaOptions.All(option => option.Value != vm.AreaId.Value.ToString());
+            if (vm.IsEditMode && vm.BookId > 0 && (missingCategory || missingArea))
+            {
+                var existingResult = await _apiClient.GetBookByIdAsync(vm.BookId);
+                if (existingResult.Success && existingResult.Data is { } existing)
+                {
+                    if (missingCategory && existing.CategoryId == vm.CategoryId)
+                    {
+                        vm.CategoryOptions.Add(new SelectListItem
+                        {
+                            Value = existing.CategoryId.ToString(),
+                            Text = $"{existing.CategoryName} (ngừng hoạt động)",
+                            Selected = true
+                        });
+                    }
+
+                    if (missingArea && existing.AreaId == vm.AreaId)
+                    {
+                        vm.AreaOptions.Add(new SelectListItem
+                        {
+                            Value = existing.AreaId!.Value.ToString(),
+                            Text = $"{existing.AreaName ?? "Khu vực hiện tại"} (ngừng hoạt động)",
+                            Selected = true
+                        });
+                    }
+                }
             }
         }
 
