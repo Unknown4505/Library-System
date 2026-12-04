@@ -1,24 +1,27 @@
+@model BookKiosk.CMS.ViewModels.HR.SalaryPaymentsPageViewModel
 @{
-    var live = ViewData["MiniHrLive"] is true;
-    var isAdmin = User.IsInRole("Admin");
+    var live = Model.IsLive;
+    var isAdmin = Model.IsAdmin;
     ViewData["Title"] = isAdmin ? "Quản lý bảng lương" : "Phiếu lương của tôi";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/mini-hr.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" />
 }
 
-<div class="mini-hr-page" data-mini-hr-page="salary" data-mini-hr-admin="@(isAdmin ? "true" : "false")">
-<header class="mini-hr-page-header">
+<div class="hr-page" data-hr-page="salary" data-hr-admin="@(isAdmin ? "true" : "false")">
+<header class="hr-page-header">
     <div><h1>@ViewData["Title"]</h1><p>@(isAdmin ? "Quản lý phiếu nháp và lịch sử ghi nhận trả lương." : "Xem phiếu đã trả của tài khoản cá nhân được liên kết với hồ sơ nhân viên.")</p></div>
-    @if (live && isAdmin) { <button id="mini-hr-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phiếu nháp</button> }
+    @if (live && isAdmin) { <button id="hr-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phiếu nháp</button> }
 </header>
 
-<partial name="_ApiPending" model='"Phiếu lương sẽ hiển thị khi API lương sẵn sàng."' />
+@if (live) { @Html.AntiForgeryToken() }
+else { <div class="alert alert-info" role="status"><strong>Chưa kết nối API.</strong> Phiếu lương sẽ hiển thị khi API lương sẵn sàng.</div> }
 
-<section class="card mini-hr-card" aria-labelledby="salary-list">
+<section class="card hr-card" aria-labelledby="salary-list">
     <div class="card-body">
-        <div class="mini-hr-section-heading"><div><h2 id="salary-list">@(isAdmin ? "Danh sách phiếu lương" : "Lịch sử phiếu đã trả")</h2><p>Dữ liệu thực nhận do Backend tính và được giữ nguyên độ chính xác VNĐ.</p></div></div>
+        <div class="hr-section-heading"><div><h2 id="salary-list">@(isAdmin ? "Danh sách phiếu lương" : "Lịch sử phiếu đã trả")</h2><p>Dữ liệu thực nhận do Backend tính và được giữ nguyên độ chính xác VNĐ.</p></div></div>
+        @if (live) { <div id="hr-list-status" class="alert mb-3" role="status" aria-live="polite" tabindex="-1">Đang tải danh sách phiếu lương…</div> }
         <fieldset disabled="@(!live)" class="row g-3">
             <div class="col-12 col-md-4"><label class="form-label" for="salary-search">Từ khóa</label><input id="salary-search" class="form-control" maxlength="200" placeholder="Mã phiếu, mã hoặc tên nhân viên" /></div>
             <div class="col-6 col-md-3">
@@ -51,16 +54,16 @@
         </fieldset>
         @if (live)
         {
-            <button id="mini-hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
-            <div id="mini-hr-paging" class="mini-hr-pagination" aria-label="Phân trang" hidden>
-                <button id="mini-hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
-                <span id="mini-hr-page-number" class="align-self-center"></span>
-                <button id="mini-hr-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button>
+            <button id="hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
+            <div id="hr-paging" class="hr-pagination" aria-label="Phân trang" hidden>
+                <button id="hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
+                <span id="hr-page-number" class="align-self-center"></span>
+                <button id="hr-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button>
             </div>
         }
         @if (live)
         {
-            <div id="mini-hr-list" class="mt-3"></div>
+            <div id="hr-list" class="mt-3"></div>
             @if (live && !isAdmin)
             {
                 <div id="salary-detail" class="mt-3" aria-live="polite"></div>
@@ -71,9 +74,10 @@
 
 @if (isAdmin)
 {
-    <section class="card mini-hr-card mini-hr-editor" id="mini-hr-editor" hidden aria-labelledby="salary-editor-title">
+    <section class="card hr-card hr-editor" id="hr-editor" hidden aria-labelledby="salary-editor-title">
         <div class="card-body">
-            <div class="mini-hr-section-heading mini-hr-editor-heading"><div><h2 id="salary-editor-title">Chi tiết phiếu lương</h2><p>Phiếu Draft có thể chỉnh sửa; phiếu Paid chỉ đọc.</p></div><button id="mini-hr-cancel" class="btn btn-sm btn-outline-secondary" type="button">Đóng</button></div>
+            <div class="hr-section-heading hr-editor-heading"><div><h2 id="salary-editor-title">Chi tiết phiếu lương</h2><p>Phiếu Draft có thể chỉnh sửa; phiếu Paid chỉ đọc.</p></div><button id="hr-cancel" class="btn btn-sm btn-outline-secondary" type="button">Đóng</button></div>
+            <div id="hr-form-status" class="alert" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
             <p class="text-muted">Hệ thống tính số tiền thực nhận. Phiếu đã trả chỉ được xem.</p>
             @if (live) { <div id="salary-detail" class="mb-3" aria-live="polite"></div> }
             <fieldset disabled="@(!live)" class="row g-3">
@@ -124,6 +128,7 @@
 @section Scripts {
     @if (live)
     {
-        <script src="~/js/mini-hr-live.js" asp-append-version="true" defer></script>
+        <script src="~/js/hr-common.js" asp-append-version="true" defer></script>
+        <script src="~/js/salary-payments.js" asp-append-version="true" defer></script>
     }
 }

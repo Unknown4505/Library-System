@@ -485,7 +485,7 @@ Query period/filter, typed response, metric keys và giới hạn lịch sử đ
 - `CONTRACT/POLICY APPROVED` và exact-head targeted QA PASS không đồng nghĩa Production merge hoặc full CMS/Kiosk E2E PASS. Không có migration/CHECK mới được phê duyệt trong quyết định này; `docs/init.sql` không phải bằng chứng schema đang deploy.
 - `KioskStatusSummaryDto { online, offline, error, openIncidents }` vẫn tồn tại ở mức contract lịch sử, nhưng CMS Kiosk Monitoring đã **OUT OF SCOPE / NOT REQUIRED**; Issue #65 **CLOSED — NOT PLANNED** và không yêu cầu Backend triển khai endpoint tổng hợp.
 
-### 3.8 Auth/Users đã MERGED; Mini HR Backend IMPLEMENTED IN BRANCH
+### 3.8 Auth/Users và Backend Nhân sự
 
 Trạng thái phải tách riêng giữa authentication hiện hữu và các API quản trị chưa triển khai:
 
@@ -497,7 +497,8 @@ Trạng thái phải tách riêng giữa authentication hiện hữu và các AP
 - Không triển khai hard-delete hoặc đổi `username`. Không cho Admin tự vô hiệu hóa hoặc vô hiệu hóa Admin active cuối cùng. Username unique không phân biệt hoa/thường và phải xử lý cạnh tranh tạo trùng; password tối thiểu 8 ký tự, có chữ hoa/chữ thường/số, được hash bằng cơ chế hiện hữu và không xuất hiện trong response/log.
 - Không thêm `Email`, `CreatedAt`, `MustChangePassword` hoặc bảng audit/migration mới trong BE-02. CMS phải bỏ/ẩn các mock field không có trong entity. PR #85 đã merge nhưng không đồng nghĩa CMS E2E PASS.
 - **CMS dependency [#91](https://github.com/Unknown4505/Library-System/issues/91), owner `@lehuukhang`, P0 — IMPLEMENTED / MERGED VIA PR #100:** baseline `9bfe52d` từng dùng mock/empty-state và mô tả sai rằng `/api/users` chưa tồn tại. PR #100 exact HEAD `22915901264a0fdb0c4b1dfe588621ef530bd3ce` đã merge vào `main` qua `322a9f5eeec2532211b928389b6519d8197acb1b`; targeted QA xác nhận validation mật khẩu/form, role badges, phân biệt empty/unavailable và API binding trong phạm vi thay đổi (**28/28 PASS**). Backend/SQL integration smoke và full CMS E2E chưa chạy, nên không suy rộng targeted QA thành E2E PASS hoặc tự động đóng Issue #91. Backend #66 giữ nguyên **MERGED/CLOSED**.
-- `/api/employees`: Admin-only CRUD/status, filter/paging; không hard-delete và không tự tạo User.
+- `/api/employees`: Admin-only CRUD/status, filter/paging; không hard-delete. CMS có thể tạo User qua API Users hiện hữu trước khi lưu liên kết Employee.
+- `/api/employees/account-candidates`: Admin-only lookup SQL-paged theo `keyword`, `currentEmployeeId`, `page`, `pageSize`; chỉ trả tài khoản active chưa liên kết và tài khoản hiện tại để giữ hiển thị lịch sử. Response không chứa password hash. Link mới bắt buộc User active/unique; Employee đã có Paid salary không được unlink/relink nếu chưa có policy chuyển quyền lịch sử.
 - `/api/work-shifts`: Admin quản lý ca/phân công/finalize. Full replacement giữ nguyên assignment inactive lịch sử ở chế độ read-only; không cho sửa/reactivate khi Employee vẫn inactive.
 - `GET /api/pos/active-shifts`: Admin/Staff lấy assignment hiện hành. `GET /api/pos/assignment-policy` chỉ trả `{ strictAssignmentRequired }`, không lộ secret/cấu hình khác; Backend vẫn là authority khi checkout.
 - `GET /api/hr/kiosks`: Admin-only lookup cho phân công, chỉ trả ID/tên/status/khu vực; không trả device secret hoặc biến thành CMS monitoring.

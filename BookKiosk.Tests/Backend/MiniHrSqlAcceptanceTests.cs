@@ -70,6 +70,39 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
     }
 
     [SqlQaFact]
+    public async Task Account_candidate_endpoint_is_admin_only_sql_paged_and_never_exposes_credentials()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        int adminId, currentEmployeeId, currentUserId, eligibleUserId;
+        await using (var setup = db.Context())
+        {
+            var admin = User("account_admin_" + suffix, UserRole.Admin);
+            var current = User("account_current_" + suffix, UserRole.Staff); current.IsActive = false;
+            var eligible = User("account_eligible_" + suffix, UserRole.Staff);
+            var inactive = User("account_inactive_" + suffix, UserRole.Staff); inactive.IsActive = false;
+            setup.Users.AddRange(admin, current, eligible, inactive);
+            await setup.SaveChangesAsync();
+            var employee = Employee("ACCOUNT-" + suffix, current.UserId);
+            setup.Employees.Add(employee); await setup.SaveChangesAsync();
+            adminId = admin.UserId; currentEmployeeId = employee.EmployeeId;
+            currentUserId = current.UserId; eligibleUserId = eligible.UserId;
+        }
+
+        using var host = await Host();
+        using var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(adminId, "Admin"));
+        using var response = await client.GetAsync($"/api/employees/account-candidates?keyword={suffix}&currentEmployeeId={currentEmployeeId}&page=1&pageSize=10");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("passwordHash", json, StringComparison.OrdinalIgnoreCase);
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        var items = document.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(items, item => item.GetProperty("userId").GetInt32() == currentUserId && !item.GetProperty("isActive").GetBoolean());
+        Assert.Contains(items, item => item.GetProperty("userId").GetInt32() == eligibleUserId && item.GetProperty("isEligible").GetBoolean());
+        Assert.DoesNotContain(items, item => item.GetProperty("username").GetString()!.StartsWith("account_inactive_"));
+    }
+
+    [SqlQaFact]
     public async Task Concurrent_pay_and_finalize_have_exactly_one_winner_on_sql_server()
     {
         int adminId, salaryId, shiftId;

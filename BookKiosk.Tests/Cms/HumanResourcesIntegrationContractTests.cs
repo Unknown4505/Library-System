@@ -1,0 +1,73 @@
+using FluentAssertions;
+
+namespace BookKiosk.Tests.Cms;
+
+public sealed class HumanResourcesIntegrationContractTests
+{
+    [Fact]
+    public void Pos_client_uses_backend_policy_and_preserves_legacy_checkout()
+    {
+        var js=ReadCms("wwwroot","js","pos.js");
+        js.Should().Contain("/Pos/AssignmentPolicy");
+        js.Should().Contain("typeof policy.data?.strictAssignmentRequired !== 'boolean'");
+        js.Should().Contain("if (strictAssignmentRequired === false) return 0;");
+        js.Should().Contain("if (assignmentId > 0) payload.assignmentId = assignmentId;");
+        js.Should().Contain("hệ thống không tự chuyển sang chế độ tương thích");
+    }
+
+    [Fact]
+    public void Shift_client_keeps_inactive_history_read_only_in_full_replacement()
+    {
+        var js=ReadCms("wwwroot","js","work-shifts.js");
+        js.Should().Contain("setAssignmentHistoryLock(!item.isActive)");
+        js.Should().Contain("Phân công lịch sử đã inactive được giữ nguyên và chỉ đọc");
+        js.Should().Contain("item.isActive && item.assignedKioskId != null");
+        js.Should().NotContain("assignments = assignments.filter");
+    }
+
+    [Fact]
+    public void Salary_client_forwards_revision_and_disables_stale_pay()
+    {
+        var js=ReadCms("wwwroot","js","salary-payments.js");
+        var controller=ReadCms("Controllers","WorkShiftsController.cs");
+        js.Should().Contain("confirmationRevision: selected.confirmationRevision");
+        js.Should().Contain("if (error.status === 409)");
+        js.Should().NotContain("Number(selected.netSalary)");
+        controller.Should().Contain("WriteWorkShiftAsync(HttpMethod.Post, $\"/api/work-shifts/{id}/finalize\", null");
+    }
+
+    [Fact]
+    public void Employee_onboarding_uses_safe_account_lookup_and_does_not_keep_password_in_employee_draft()
+    {
+        var js=ReadCms("wwwroot","js","employees.js");
+        var view=ReadCms("Views","Employees","Index.cshtml");
+        js.Should().Contain("/Employees/Accounts?");
+        js.Should().Contain("/Employees/Accounts/Create");
+        js.Should().Contain("userId: selectedAccount?.userId ?? null");
+        js.Should().Contain("get('account-password').value = ''");
+        js.Should().Contain("ảnh hưởng quyền xem phiếu lương cá nhân");
+        view.Should().Contain("employee-account-modal");
+        view.Should().Contain("data-error-for=\"userId\"");
+        view.Should().NotContain("employee-account\" class=\"form-control\" type=\"number\"");
+    }
+
+    [Fact]
+    public void Production_cms_uses_resource_specific_hr_components()
+    {
+        var cmsRoot=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","BookKiosk.CMS"));
+        File.Exists(Path.Combine(cmsRoot,"Controllers","MiniHrController.cs")).Should().BeFalse();
+        File.Exists(Path.Combine(cmsRoot,"wwwroot","js","mini-hr-live.js")).Should().BeFalse();
+        File.Exists(Path.Combine(cmsRoot,"wwwroot","css","mini-hr.css")).Should().BeFalse();
+        foreach (var resource in new[] { "Employees", "WorkShifts", "SalaryPayments" })
+        {
+            File.Exists(Path.Combine(cmsRoot,"Controllers",resource+"Controller.cs")).Should().BeTrue();
+            File.Exists(Path.Combine(cmsRoot,"Views",resource,"Index.cshtml")).Should().BeTrue();
+        }
+    }
+
+    private static string ReadCms(params string[] parts)
+    {
+        var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","BookKiosk.CMS"));
+        return File.ReadAllText(Path.Combine([root,..parts]));
+    }
+}
