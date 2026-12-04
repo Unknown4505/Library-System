@@ -63,7 +63,7 @@ public sealed class HumanResourcesIntegrationContractTests
         employees.Should().Contain("CmsPagination.create");
         shifts.Should().Contain("CmsPagination.create");
         salary.Should().Contain("CmsPagination.create");
-        common.Should().Contain("async function lookupAll").And.Contain("const pageSize = 100");
+        common.Should().Contain("async function lookupAll").And.Contain("const pageSize = 10");
         shifts.Should().Contain("lookupAll('/Employees/Lookup'");
         salary.Should().Contain("lookupAll('/Employees/Lookup'");
         employees.Should().Contain("accountPage, pageSize: 10");

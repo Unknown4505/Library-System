@@ -93,7 +93,7 @@
     }
 
     async function lookupAll(url, query = {}, options = {}) {
-        const pageSize = 100;
+        const pageSize = 10;
         const records = [];
         const seen = new Set();
         let page = 1;

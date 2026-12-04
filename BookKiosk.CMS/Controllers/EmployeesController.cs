@@ -35,7 +35,7 @@ public sealed class EmployeesController(
     public async Task<IActionResult> Lookup(CancellationToken cancellationToken)
     {
         if (IsMock) return NotFound();
-        return Forward(await api.GetEmployeesAsync(PagedRoute("/api/employees", 100, "keyword", "isActive"), cancellationToken));
+        return Forward(await api.GetEmployeesAsync(PagedRoute("/api/employees", 10, "keyword", "isActive"), cancellationToken));
     }
 
     [HttpGet("/Employees/Accounts")]
