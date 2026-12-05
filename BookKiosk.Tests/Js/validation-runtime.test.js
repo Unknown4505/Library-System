@@ -18,6 +18,7 @@ function loadScripts() {
         Array,
         Object,
         String,
+        TextEncoder,
         WeakMap,
         WeakSet,
         clearTimeout,
@@ -43,10 +44,21 @@ function loadScripts() {
 }
 
 function field(value = '') {
+    const classes = new Set();
+    const attributes = new Map();
     return {
         value,
         dataset: {},
         validationMessage: '',
+        classList: {
+            toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+            contains(name) { return classes.has(name); }
+        },
+        setAttribute(name, value) { attributes.set(name, value); },
+        removeAttribute(name) { attributes.delete(name); },
+        getAttribute(name) { return attributes.get(name); },
+        focus() { this.focused = true; },
+        reportValidity() { this.reported = true; },
         matches(selector) { return selector === '[data-money-input]' && this.dataset.moneyInput === 'true'; },
         setCustomValidity(message) { this.validationMessage = message; }
     };
@@ -125,4 +137,35 @@ test('advanced exact money range reads the display fields instead of stale canon
     max.value = '9007199254740994';
     assert.equal(BookKioskAdvancedSearch.validateRanges(search), true);
     assert.equal(max.validationMessage, '');
+});
+
+test('date ranges put validity and focus on the visible Flatpickr alt input', () => {
+    const { BookKioskValidation } = loadScripts();
+    const from = field('2026-12-05');
+    const to = field('2026-12-04');
+    const visibleTo = field('04/12/2026');
+    to._flatpickr = { altInput: visibleTo };
+
+    assert.equal(BookKioskValidation.validateDateRange(from, to, { owner: 'test-range' }), false);
+    assert.notEqual(visibleTo.validationMessage, '');
+    assert.equal(visibleTo.classList.contains('is-invalid'), true);
+    assert.equal(to.validationMessage, '');
+    BookKioskValidation.focusField(to);
+    assert.equal(visibleTo.focused, true);
+
+    to.value = '2026-12-06';
+    assert.equal(BookKioskValidation.validateDateRange(from, to, { owner: 'test-range' }), true);
+    assert.equal(visibleTo.validationMessage, '');
+    assert.equal(visibleTo.classList.contains('is-invalid'), false);
+});
+
+test('password and member phone helpers keep shared policies consistent', () => {
+    const { BookKioskValidation } = loadScripts();
+    assert.equal(BookKioskValidation.validatePassword('Abcdefg1').valid, true);
+    assert.equal(BookKioskValidation.validatePassword('Abcdefg1\n', { disallowControl: true }).valid, false);
+    assert.equal(BookKioskValidation.validatePassword(`${'A'.repeat(70)}a1`, { maxUtf8Bytes: 72 }).valid, true);
+    assert.equal(BookKioskValidation.validatePassword(`${'A'.repeat(70)}ấ1`, { maxUtf8Bytes: 72 }).valid, false);
+    assert.equal(BookKioskValidation.normalizeMemberPhone('09 12 345 678'), '0912345678');
+    assert.equal(BookKioskValidation.isMemberPhone('09 12 345 678'), true);
+    assert.equal(BookKioskValidation.isMemberPhone('0212345678'), false);
 });

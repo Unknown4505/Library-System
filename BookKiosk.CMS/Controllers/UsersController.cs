@@ -148,6 +148,7 @@ public class UsersController : Controller
         vm.FormRole = role;
         vm.ListReturnUrl = "/Users" + Request.Query["listQuery"].ToString();
         ViewData["PaginationPath"] = "/Users";
+        ViewData["PaginationQueryString"] = Request.Query["listQuery"].ToString();
         return View("Index", vm);
     }
 

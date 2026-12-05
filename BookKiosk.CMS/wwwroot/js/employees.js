@@ -173,8 +173,9 @@
         clearErrors(modalElement);
         const rawValue = window.BookKioskValidation?.rawValue ?? (id => get(id)?.value ?? '');
         const payload = { username: value('account-username'), fullName: value('account-full-name'), role: value('account-role'), password: rawValue('account-password'), confirmPassword: rawValue('account-confirm-password') };
-        if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(payload.password))
-            throw new FieldError('password', 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.');
+        const passwordResult = window.BookKioskValidation?.validatePassword(payload.password)
+            ?? { valid: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(payload.password), message: 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.' };
+        if (!passwordResult.valid) throw new FieldError('password', passwordResult.message);
         if (payload.password !== payload.confirmPassword) throw new FieldError('confirmPassword', 'Mật khẩu xác nhận không khớp.');
         const account = await request('/Employees/Accounts/Create', { payload });
         selectedAccount = account;

@@ -9,9 +9,9 @@
         function validate() {
             const raw = window.BookKioskValidation?.rawValue(password) ?? password.value;
             const confirmed = window.BookKioskValidation?.rawValue(confirmation) ?? confirmation.value;
-            const policyMessage = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(raw)
-                ? ''
-                : 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.';
+            const policy = window.BookKioskValidation?.validatePassword(raw)
+                ?? { valid: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(raw), message: 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.' };
+            const policyMessage = policy.valid ? '' : policy.message;
             const confirmationMessage = confirmed === raw ? '' : 'Mật khẩu xác nhận không khớp.';
             window.BookKioskValidation?.setOwnedValidity(password, 'user-password', policyMessage);
             window.BookKioskValidation?.setOwnedValidity(confirmation, 'user-password', confirmationMessage);

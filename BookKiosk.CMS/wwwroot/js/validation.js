@@ -55,6 +55,62 @@
         }
     }
 
+    function visibleField(field) {
+        return field?._flatpickr?.altInput ?? field;
+    }
+
+    function setOwnedFieldValidity(field, owner, message) {
+        const target = visibleField(field);
+        if (!target) return;
+        setOwnedValidity(target, owner, message);
+        const invalid = Boolean(target.validationMessage);
+        target.classList?.toggle?.("is-invalid", invalid);
+        if (invalid) target.setAttribute?.("aria-invalid", "true");
+        else target.removeAttribute?.("aria-invalid");
+    }
+
+    function focusField(field) {
+        const target = visibleField(field);
+        target?.reportValidity?.();
+        target?.focus?.();
+        return target ?? null;
+    }
+
+    function validateDateRange(from, to, options = {}) {
+        if (!from || !to) return true;
+        const invalid = Boolean(from.value && to.value && from.value > to.value);
+        setOwnedFieldValidity(
+            to,
+            options.owner ?? "date-range",
+            invalid ? options.message ?? "Ngày đến phải sau hoặc cùng ngày bắt đầu." : ""
+        );
+        return !invalid;
+    }
+
+    function validatePassword(rawValue, options = {}) {
+        const raw = String(rawValue ?? "");
+        const maxUtf8Bytes = options.maxUtf8Bytes ?? null;
+        const valid = raw.length >= 8
+            && /[A-Z]/.test(raw)
+            && /[a-z]/.test(raw)
+            && /\d/.test(raw)
+            && (!options.disallowControl || !/[\u0000-\u001F\u007F]/.test(raw))
+            && (maxUtf8Bytes == null || new TextEncoder().encode(raw).length <= maxUtf8Bytes);
+        return {
+            valid,
+            message: valid ? "" : options.message
+                ?? "Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số."
+        };
+    }
+
+    function normalizeMemberPhone(value) {
+        return String(value ?? "").replace(/\s+/g, "");
+    }
+
+    function isMemberPhone(value) {
+        return /^(03|05|07|08|09)\d{8}$/.test(normalizeMemberPhone(value));
+    }
+
     function focusFirstInvalid(container) {
         const invalid = Array.from(container?.querySelectorAll?.("input, select, textarea") ?? [])
             .find(field => !field.disabled && !field.hidden && field.willValidate !== false && !field.checkValidity());
@@ -69,6 +125,13 @@
         normalizeInteger,
         compareCanonicalIntegers,
         setOwnedValidity,
+        visibleField,
+        setOwnedFieldValidity,
+        focusField,
+        validateDateRange,
+        validatePassword,
+        normalizeMemberPhone,
+        isMemberPhone,
         focusFirstInvalid
     });
 })();

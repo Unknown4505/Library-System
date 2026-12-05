@@ -149,7 +149,14 @@ namespace BookKiosk.CMS.Controllers
             vm.FormDescription = description;
             vm.ListReturnUrl = IsListReturnUrl(returnUrl) ? returnUrl : "/Categories";
             ViewData["PaginationPath"] = "/Categories";
+            ViewData["PaginationQueryString"] = QueryStringFromReturnUrl(vm.ListReturnUrl);
             return View("Index", await LoadListAsync(vm));
+        }
+
+        private static string QueryStringFromReturnUrl(string? returnUrl)
+        {
+            var marker = returnUrl?.IndexOf('?') ?? -1;
+            return marker >= 0 ? returnUrl![marker..] : string.Empty;
         }
 
         private CatalogSearchViewModel SearchFromReturnUrl(string? returnUrl)

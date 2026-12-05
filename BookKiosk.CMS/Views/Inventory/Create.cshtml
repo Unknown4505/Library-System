@@ -193,13 +193,13 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/inventory-draft-state.js" asp-append-version="true"></script>
     <script>
         // Mảng lưu trữ các ấn phẩm tạm thời trong phiếu nhập
         let draftItems = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
             Model.DraftItems,
             new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
-        const invalidQuantityBookIds = new Set();
-        const invalidPriceBookIds = new Set();
+        const draftInputState = window.BookKioskInventoryDraftState.create();
 
         const scannerInput = document.getElementById('barcodeScannerInput');
         const draftTableBody = document.getElementById('receiptDraftTableBody');
@@ -398,6 +398,8 @@
                 const imgUrl = escapeHtml(item.imageUrl || 'https://placehold.co/40x54/f8f9fa/6c757d?text=No+Img');
                 const title = escapeHtml(item.title);
                 const barcode = escapeHtml(item.barcode);
+                const quantityValue = escapeHtml(draftInputState.value('quantity', item.bookId, item.quantity));
+                const priceValue = escapeHtml(draftInputState.value('price', item.bookId, item.importPrice));
 
                 html += `
                     <tr id="draftRow_${item.bookId}" style="transition: background-color 0.4s ease;">
@@ -418,7 +420,7 @@
                                    class="form-control form-control-sm text-center fw-bold"
                                    aria-label="Số lượng nhập"
                                    data-draft-quantity="${item.bookId}"
-                                   value="${item.quantity}"
+                                   value="${quantityValue}"
                                    onchange="setDraftItemQuantity(${item.bookId}, this.value)"
                                    onkeydown="return handleQuantityKeyDown(event)" />
                             <div class="text-danger small draft-input-error" role="alert" hidden></div>
@@ -426,7 +428,7 @@
                         <td class="text-end">
                             <input type="text" data-money-input class="form-control form-control-sm text-end font-monospace"
                                    data-draft-price="${item.bookId}" aria-label="Giá nhập của ${title}"
-                                   value="${item.importPrice}" onchange="updateImportPrice(${item.bookId}, this.value, this)" />
+                                   value="${priceValue}" onchange="updateImportPrice(${item.bookId}, this.value, this)" />
                         </td>
                         <td class="text-end fw-bold text-success fs-6">
                             ${window.BookKioskMoneyInput.formatVnd(lineTotal)}
@@ -441,8 +443,25 @@
             });
 
             draftTableBody.innerHTML = html;
+            restoreDraftInputErrors();
             updateSummary();
             updateSubmitState();
+        }
+
+        function restoreDraftInputErrors() {
+            for (const item of draftItems) {
+                const quantityMessage = draftInputState.error('quantity', item.bookId);
+                if (quantityMessage) {
+                    const quantityInput = document.querySelector(`[data-draft-quantity="${item.bookId}"]`);
+                    setDraftInputError(quantityInput, 'inventory-quantity', quantityMessage);
+                }
+
+                const priceMessage = draftInputState.error('price', item.bookId);
+                if (priceMessage) {
+                    const priceInput = document.querySelector(`[data-draft-price="${item.bookId}"]`);
+                    window.BookKioskMoneyInput?.setError(priceInput, priceMessage);
+                }
+            }
         }
 
         // Một đường cập nhật duy nhất cho quét mã và nhập trực tiếp.
@@ -475,7 +494,7 @@
                 const message = 'Số lượng nhập phải là số nguyên từ 1 đến 99.999.';
                 setScannerStatus(false, message);
                 if (input) {
-                    invalidQuantityBookIds.add(bookId);
+                    draftInputState.reject('quantity', bookId, requestedQuantity, message);
                     setDraftInputError(input, 'inventory-quantity', message);
                     updateSubmitState();
                 }
@@ -483,7 +502,7 @@
             }
 
             item.quantity = quantity;
-            invalidQuantityBookIds.delete(bookId);
+            draftInputState.accept('quantity', bookId);
             setDraftInputError(input, 'inventory-quantity', '');
             renderTable();
             return true;
@@ -511,14 +530,15 @@
             if (!item) return false;
 
             if (!parsed?.valid) {
-                invalidPriceBookIds.add(bookId);
-                if (input) window.BookKioskMoneyInput?.setError(input, parsed?.message || 'Giá nhập không hợp lệ.');
+                const message = parsed?.message || 'Giá nhập không hợp lệ.';
+                draftInputState.reject('price', bookId, value, message);
+                if (input) window.BookKioskMoneyInput?.setError(input, message);
                 updateSubmitState();
                 return false;
             }
 
             item.importPrice = parsed.value;
-            invalidPriceBookIds.delete(bookId);
+            draftInputState.accept('price', bookId);
             if (input) window.BookKioskMoneyInput?.setError(input, '');
             renderTable();
             return true;
@@ -527,8 +547,7 @@
         // Xóa một đầu sách khỏi phiếu nhập
         function removeItem(bookId) {
             draftItems = draftItems.filter(x => x.bookId !== bookId);
-            invalidQuantityBookIds.delete(bookId);
-            invalidPriceBookIds.delete(bookId);
+            draftInputState.remove(bookId);
             renderTable();
             scannerInput.focus();
         }
@@ -537,8 +556,7 @@
         function clearAllItems() {
             if (confirm('Bạn có chắc chắn muốn xóa toàn bộ danh sách ấn phẩm vừa quét không?')) {
                 draftItems = [];
-                invalidQuantityBookIds.clear();
-                invalidPriceBookIds.clear();
+                draftInputState.clear();
                 renderTable();
                 scannerInput.focus();
             }
@@ -561,8 +579,7 @@
 
         function updateSubmitState() {
             btnSubmit.disabled = draftItems.length === 0
-                || invalidQuantityBookIds.size > 0
-                || invalidPriceBookIds.size > 0;
+                || draftInputState.hasErrors();
         }
 
         function validateDraftInputs() {
@@ -576,23 +593,24 @@
                     && quantity >= 1
                     && quantity <= 99999;
                 if (!quantityValid) {
-                    invalidQuantityBookIds.add(item.bookId);
-                    setDraftInputError(quantityInput, 'inventory-quantity', 'Số lượng nhập phải là số nguyên từ 1 đến 99.999.');
+                    const message = 'Số lượng nhập phải là số nguyên từ 1 đến 99.999.';
+                    draftInputState.reject('quantity', item.bookId, quantityText, message);
+                    setDraftInputError(quantityInput, 'inventory-quantity', message);
                     firstInvalid ??= quantityInput;
                 } else {
                     item.quantity = quantity;
-                    invalidQuantityBookIds.delete(item.bookId);
+                    draftInputState.accept('quantity', item.bookId);
                     setDraftInputError(quantityInput, 'inventory-quantity', '');
                 }
 
                 const priceInput = document.querySelector(`[data-draft-price="${item.bookId}"]`);
                 const parsedPrice = window.BookKioskMoneyInput?.getValue(priceInput, { nullable: false });
                 if (!parsedPrice?.valid) {
-                    invalidPriceBookIds.add(item.bookId);
+                    draftInputState.reject('price', item.bookId, priceInput?.value ?? '', parsedPrice?.message || 'Giá nhập không hợp lệ.');
                     firstInvalid ??= priceInput;
                 } else {
                     item.importPrice = parsedPrice.value;
-                    invalidPriceBookIds.delete(item.bookId);
+                    draftInputState.accept('price', item.bookId);
                 }
             }
 

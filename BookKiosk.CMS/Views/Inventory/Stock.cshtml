@@ -290,7 +290,7 @@
 <div class="modal fade" id="adjustStockModal" tabindex="-1" aria-labelledby="adjustStockModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content shadow-lg border-0" style="border-radius: var(--bk-radius);">
-            <form asp-controller="Inventory" asp-action="Adjust" method="post">
+            <form asp-controller="Inventory" asp-action="Adjust" method="post" id="adjustStockForm" novalidate>
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="adjustBookId" name="BookId" />
 
@@ -322,7 +322,8 @@
                         <label class="form-label fw-semibold text-secondary">
                             Số lượng tồn thực tế đếm được <span class="text-danger">*</span>
                         </label>
-                        <input type="number" id="adjustActualQuantity" name="ActualQuantity" min="0" class="form-control form-control-lg text-center fw-bold" required />
+                        <input type="number" id="adjustActualQuantity" name="ActualQuantity" min="0" step="1" inputmode="numeric" class="form-control form-control-lg text-center fw-bold" required />
+                        <div id="adjustActualQuantityError" class="invalid-feedback"></div>
                         <div id="adjustDifferenceNotice" class="small mt-1 text-center fw-semibold"></div>
                     </div>
 
@@ -330,9 +331,10 @@
                         <label class="form-label fw-semibold text-secondary">
                             Lý do điều chỉnh (Bắt buộc) <span class="text-danger">*</span>
                         </label>
-                        <textarea name="Reason" class="form-control" rows="3" 
+                        <textarea id="adjustReason" name="Reason" class="form-control" rows="3"
                                   placeholder="Ví dụ: Kiểm kê định kỳ tháng 10, Sách rách/hỏng thanh lý, Thất thoát do quét sót..." 
                                   required maxlength="500"></textarea>
+                        <div id="adjustReasonError" class="invalid-feedback"></div>
                     </div>
 
                     <div class="alert alert-warning py-2 px-3 small mb-0 border-0 bg-warning-subtle text-warning-emphasis">
@@ -365,6 +367,12 @@
             currentSystemStock = currentStock;
             const actualInput = document.getElementById('adjustActualQuantity');
             actualInput.value = currentStock;
+            BookKioskValidation.setOwnedFieldValidity(actualInput, 'stock-adjustment', '');
+            document.getElementById('adjustActualQuantityError').textContent = '';
+            const reason = document.getElementById('adjustReason');
+            reason.value = '';
+            BookKioskValidation.setOwnedFieldValidity(reason, 'stock-adjustment', '');
+            document.getElementById('adjustReasonError').textContent = '';
 
             updateDifference(currentStock);
 
@@ -372,15 +380,49 @@
             modal.show();
         }
 
-        document.getElementById('adjustActualQuantity')?.addEventListener('input', function (e) {
-            const actualVal = parseInt(e.target.value) || 0;
-            updateDifference(actualVal);
+        const adjustForm = document.getElementById('adjustStockForm');
+        const actualInput = document.getElementById('adjustActualQuantity');
+        const reasonInput = document.getElementById('adjustReason');
+
+        function validateActualQuantity() {
+            const raw = actualInput.value.trim();
+            const normalized = BookKioskValidation.normalizeInteger(raw);
+            const valid = normalized !== null && Number(normalized) <= 2147483647;
+            const message = valid ? '' : 'Số lượng tồn thực tế phải là số nguyên từ 0 đến 2.147.483.647.';
+            BookKioskValidation.setOwnedFieldValidity(actualInput, 'stock-adjustment', message);
+            document.getElementById('adjustActualQuantityError').textContent = message;
+            updateDifference(valid ? Number(normalized) : null);
+            return valid;
+        }
+
+        function validateReason() {
+            const length = reasonInput.value.length;
+            const message = !reasonInput.value.trim()
+                ? 'Vui lòng nhập lý do điều chỉnh.'
+                : length > 500 ? 'Lý do điều chỉnh không được vượt quá 500 ký tự.' : '';
+            BookKioskValidation.setOwnedFieldValidity(reasonInput, 'stock-adjustment', message);
+            document.getElementById('adjustReasonError').textContent = message;
+            return !message;
+        }
+
+        actualInput?.addEventListener('input', validateActualQuantity);
+        reasonInput?.addEventListener('input', validateReason);
+        adjustForm?.addEventListener('submit', event => {
+            const validQuantity = validateActualQuantity();
+            const validReason = validateReason();
+            if (validQuantity && validReason) return;
+            event.preventDefault();
+            BookKioskValidation.focusFirstInvalid(adjustForm);
         });
 
         function updateDifference(actualVal) {
-            const diff = actualVal - currentSystemStock;
             const diffNotice = document.getElementById('adjustDifferenceNotice');
             if (!diffNotice) return;
+            if (!Number.isInteger(actualVal)) {
+                diffNotice.textContent = '';
+                return;
+            }
+            const diff = actualVal - currentSystemStock;
 
             if (diff > 0) {
                 diffNotice.innerHTML = '<span class="text-success"><i class="fas fa-arrow-up me-1"></i>Thừa ' + diff + ' cuốn so với hệ thống</span>';

@@ -15,7 +15,9 @@
     ];
     const datePairs = [
         ["fromDate", "toDate"], ["registrationFrom", "registrationTo"],
-        ["lastImportFrom", "lastImportTo"], ["effectiveFrom", "effectiveTo"]
+        ["lastImportFrom", "lastImportTo"], ["effectiveFrom", "effectiveTo"],
+        ["createdFrom", "createdTo"], ["redeemedFrom", "redeemedTo"],
+        ["releasedFrom", "releasedTo"], ["paidFrom", "paidTo"]
     ];
 
     function hasAdvancedValue(panel) {
@@ -66,22 +68,22 @@
 
             let invalid = false;
             if (isDate) {
-                invalid = Boolean(min.value && max.value && min.value > max.value);
+                invalid = !(validation?.validateDateRange(min, max, {
+                    owner: rangeOwner,
+                    message: "Ngày đến phải sau hoặc cùng ngày bắt đầu."
+                }) ?? !(min.value && max.value && min.value > max.value));
             } else {
                 const result = compareValues(min, max);
                 invalid = result.comparable && !result.valid;
                 valid = valid && result.valid;
             }
 
-            validation?.setOwnedValidity(
-                max,
-                rangeOwner,
-                invalid
-                    ? (isDate
-                        ? "Ngày đến phải sau hoặc cùng ngày bắt đầu."
-                        : "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu.")
-                    : ""
-            );
+            if (!isDate)
+                validation?.setOwnedValidity(
+                    max,
+                    rangeOwner,
+                    invalid ? "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu." : ""
+                );
             valid = valid && !invalid;
         }
         return valid;

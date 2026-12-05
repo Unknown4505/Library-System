@@ -51,13 +51,16 @@ public sealed class UserFormValidationTests
 
         var result = await controller.Create(request, "different password");
 
-        var model = result.Should().BeOfType<ViewResult>().Subject.Model
+        var view = result.Should().BeOfType<ViewResult>().Subject;
+        var model = view.Model
             .Should().BeOfType<UserManagementViewModel>().Subject;
         model.ActiveForm.Should().Be("create");
         model.FormUsername.Should().Be("qa_user");
         model.FormFullName.Should().Be("QA User");
         model.FormRole.Should().Be("Manager");
         model.ListReturnUrl.Should().Be("/Users?search=qa&page=1");
+        view.ViewData["PaginationPath"].Should().Be("/Users");
+        view.ViewData["PaginationQueryString"].Should().Be("?search=qa&page=1");
         typeof(UserManagementViewModel).GetProperties().Select(property => property.Name)
             .Should().NotContain(name => name.Contains("Password", StringComparison.OrdinalIgnoreCase));
         _api.Verify(client => client.CreateUserAsync(It.IsAny<CreateUserDto>()), Times.Never);

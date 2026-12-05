@@ -1,5 +1,6 @@
 @model BookKiosk.CMS.Models.Common.IPagination
 @using Microsoft.AspNetCore.Http.Extensions
+@using Microsoft.AspNetCore.WebUtilities
 @using BookKiosk.CMS.Models.Common
 
 @{
@@ -24,7 +25,11 @@
     string PageUrl(int target)
     {
         var query = new QueryBuilder();
-        foreach (var (key, values) in Context.Request.Query)
+        var restoredQuery = ViewData["PaginationQueryString"] as string;
+        IEnumerable<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> queryValues = restoredQuery != null
+            ? QueryHelpers.ParseQuery(restoredQuery.StartsWith('?') ? restoredQuery : $"?{restoredQuery}")
+            : Context.Request.Query;
+        foreach (var (key, values) in queryValues)
         {
             if (new[] { "page", "pageIndex", "pageSize" }.Contains(key, StringComparer.OrdinalIgnoreCase))
                 continue;

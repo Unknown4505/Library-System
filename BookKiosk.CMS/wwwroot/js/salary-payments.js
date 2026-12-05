@@ -63,8 +63,12 @@
 
     function filters() {
         const month = value('salary-month'), year = value('salary-year');
-        if (month && (Number(month) < 1 || Number(month) > 12)) throw new FieldError('salary-month', 'Tháng phải từ 1 đến 12.');
-        if (year && (Number(year) < 2000 || Number(year) > 2100)) throw new FieldError('salary-year', 'Năm phải từ 2000 đến 2100.');
+        if (month && (!/^\d+$/.test(month) || Number(month) < 1 || Number(month) > 12)) throw new FieldError('salary-month', 'Tháng phải là số nguyên từ 1 đến 12.');
+        if (year && (!/^\d+$/.test(year) || Number(year) < 2000 || Number(year) > 2100)) throw new FieldError('salary-year', 'Năm phải là số nguyên từ 2000 đến 2100.');
+        if (!window.BookKioskValidation?.validateDateRange(get('salary-paid-from'), get('salary-paid-to'), {
+            owner: 'salary-paid-range',
+            message: 'Ngày trả đến phải sau hoặc cùng ngày trả từ.'
+        })) throw new FieldError('salary-paid-to', 'Ngày trả đến phải sau hoặc cùng ngày trả từ.');
         const netSalaryMin = money('salary-net-min');
         const netSalaryMax = money('salary-net-max');
         if (netSalaryMin != null && netSalaryMax != null
@@ -101,6 +105,10 @@
         try { salaryPager.reset(filters()); }
         catch (error) { run(() => Promise.reject(error), { statusId: 'hr-list-status' }); }
     });
+    ['salary-paid-from', 'salary-paid-to'].forEach(id => get(id).addEventListener('change', () =>
+        window.BookKioskValidation?.validateDateRange(get('salary-paid-from'), get('salary-paid-to'), {
+            owner: 'salary-paid-range', message: 'Ngày trả đến phải sau hoặc cùng ngày trả từ.'
+        })));
     if (admin) {
         get('hr-new').addEventListener('click', () => run(() => editSalary()));
         get('hr-cancel').addEventListener('click', () => { get('hr-editor').hidden = true; notice('hr-form-status', ''); });

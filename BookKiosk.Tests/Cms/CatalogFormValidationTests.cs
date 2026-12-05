@@ -52,6 +52,8 @@ public sealed class CatalogFormValidationTests
         model.Keyword.Should().Be("van-hoc");
         model.Page.Should().Be(2);
         model.BookCountMin.Should().Be(1);
+        view.ViewData["PaginationPath"].Should().Be("/Categories");
+        view.ViewData["PaginationQueryString"].Should().Be("?keyword=van-hoc&page=2&bookCountMin=1");
         api.Verify(client => client.CreateCategoryAsync(It.IsAny<CreateCategoryDto>()), Times.Never);
     }
 
@@ -70,13 +72,16 @@ public sealed class CatalogFormValidationTests
 
         var result = await controller.Edit(17, new UpdateAreaDto { Name = "\t" }, "/Areas?hasBooks=true&page=3");
 
-        var model = result.Should().BeOfType<ViewResult>().Subject.Model
+        var view = result.Should().BeOfType<ViewResult>().Subject;
+        var model = view.Model
             .Should().BeOfType<CatalogSearchViewModel>().Subject;
         model.ActiveForm.Should().Be("edit");
         model.EditId.Should().Be(17);
         model.FormName.Should().Be("\t");
         model.HasBooks.Should().BeTrue();
         model.Page.Should().Be(3);
+        view.ViewData["PaginationPath"].Should().Be("/Areas");
+        view.ViewData["PaginationQueryString"].Should().Be("?hasBooks=true&page=3");
         api.Verify(client => client.UpdateAreaAsync(It.IsAny<int>(), It.IsAny<UpdateAreaDto>()), Times.Never);
     }
 

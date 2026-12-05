@@ -100,12 +100,25 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const form = document.querySelector('form[method="post"]');
             const phoneInput = document.getElementById('phoneInput');
-            if (phoneInput) {
-                phoneInput.addEventListener('input', function () {
-                    this.value = this.value.replace(/\s+/g, '');
-                });
+            const feedback = document.querySelector('[data-valmsg-for="PhoneNumber"]');
+            if (!phoneInput || !form) return;
+            function validatePhone() {
+                phoneInput.value = BookKioskValidation.normalizeMemberPhone(phoneInput.value);
+                const message = BookKioskValidation.isMemberPhone(phoneInput.value)
+                    ? ''
+                    : 'Số điện thoại phải có 10 số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.';
+                BookKioskValidation.setOwnedFieldValidity(phoneInput, 'member-phone', message);
+                if (feedback) feedback.textContent = message;
+                return !message;
             }
+            phoneInput.addEventListener('input', validatePhone);
+            form.addEventListener('submit', event => {
+                if (validatePhone()) return;
+                event.preventDefault();
+                BookKioskValidation.focusField(phoneInput);
+            });
         });
     </script>
 }

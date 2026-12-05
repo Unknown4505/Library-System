@@ -144,15 +144,14 @@
         };
         const rejectField = (input, message) => {
             if (!input) return;
-            validation?.setOwnedValidity(input, 'promotion-form', message);
-            input.classList.toggle('is-invalid', Boolean(message));
-            input.setAttribute('aria-invalid', String(Boolean(message)));
+            const visibleInput = validation?.visibleField(input) ?? input;
+            validation?.setOwnedFieldValidity(input, 'promotion-form', message);
             const target = form.querySelector(`[data-valmsg-for="${CSS.escape(input.name)}"]`);
             if (target) {
                 target.textContent = message;
                 target.dataset.clientValidationOwner = message ? 'promotion-form' : '';
             }
-            if (message) invalid ||= input;
+            if (message) invalid ||= visibleInput;
         };
 
         const nameInput = form.querySelector('[name="Name"]');
@@ -221,11 +220,12 @@
     }
 
     form.querySelectorAll('.promotion-type').forEach(input => input.addEventListener('change', toggle));
-    form.addEventListener('input', event => {
+    const clearEditedFieldError = event => {
         const input = event.target.closest('input, textarea, select');
         if (input) {
-            validation?.setOwnedValidity(input, 'promotion-form', '');
-            if (input.validationMessage === '') input.classList.remove('is-invalid');
+            validation?.setOwnedFieldValidity(input, 'promotion-form', '');
+            const visibleInput = validation?.visibleField(input) ?? input;
+            if (visibleInput.validationMessage === '') visibleInput.classList.remove('is-invalid');
             const target = input.name ? form.querySelector(`[data-valmsg-for="${CSS.escape(input.name)}"]`) : null;
             if (target?.dataset.clientValidationOwner === 'promotion-form') {
                 target.textContent = '';
@@ -233,7 +233,9 @@
             }
         }
         preview();
-    });
+    };
+    form.addEventListener('input', clearEditedFieldError);
+    form.addEventListener('change', clearEditedFieldError);
     form.addEventListener('submit', validateBusinessRules);
     rows.addEventListener('click', event => { if (event.target.closest('.remove-book')) { event.target.closest('tr').remove(); reindex(); } });
     document.getElementById('open-book-search').addEventListener('click', () => {
