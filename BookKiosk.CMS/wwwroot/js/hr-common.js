@@ -3,6 +3,7 @@
 
     const root = document.querySelector('[data-hr-page]');
     if (!root) return;
+    const accountModal = document.getElementById('employee-account-modal');
     const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const get = id => document.getElementById(id);
     const noticeTimers = new Map();
@@ -32,7 +33,8 @@
 
     function rawFieldTarget(field, account = false) {
         const attr = account ? 'data-account-error-for' : 'data-error-for';
-        const message = root.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+        const scope = account ? accountModal : root;
+        const message = scope?.querySelector(`[${attr}="${CSS.escape(field)}"]`);
         if (!message) return get(field);
         const wrapper = message.parentElement;
         return wrapper?.querySelector('input, select, textarea') ?? null;
@@ -48,7 +50,8 @@
         for (const [rawField, messages] of Object.entries(errors ?? {})) {
             const field = rawField ? rawField[0].toLowerCase() + rawField.slice(1) : rawField;
             const attr = account ? 'data-account-error-for' : 'data-error-for';
-            const message = root.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+            const scope = account ? accountModal : root;
+            const message = scope?.querySelector(`[${attr}="${CSS.escape(field)}"]`);
             const rawInput = rawFieldTarget(field, account);
             const input = fieldTarget(field, account);
             if (!input) continue;
@@ -180,7 +183,7 @@
         target.append(region);
     }
 
-    root.addEventListener('input', event => {
+    function clearChangedFieldError(event) {
         const changed = event.target.closest('input, select, textarea');
         const state = changed ? activeFieldErrors.get(changed) : null;
         if (!state) return;
@@ -189,7 +192,10 @@
         if (state.display.textContent === state.text) state.display.textContent = '';
         activeFieldErrors.delete(state.input);
         if (state.rawInput) activeFieldErrors.delete(state.rawInput);
-    });
+    }
+
+    root.addEventListener('input', clearChangedFieldError);
+    accountModal?.addEventListener('input', clearChangedFieldError);
 
     window.BookKioskHR = { root, get, set, value, request, lookupAll, run, table, notice, clearErrors, showFieldErrors, FieldError };
 })();
