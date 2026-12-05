@@ -3,9 +3,11 @@
 
     const root = document.querySelector('[data-hr-page]');
     if (!root) return;
+    const accountModal = document.getElementById('employee-account-modal');
     const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const get = id => document.getElementById(id);
     const noticeTimers = new Map();
+    const activeFieldErrors = new WeakMap();
 
     class FieldError extends Error {
         constructor(field, message) { super(message); this.field = field; }
@@ -29,12 +31,18 @@
         container.querySelectorAll('[data-error-for], [data-account-error-for]').forEach(message => { message.textContent = ''; });
     }
 
-    function fieldTarget(field, account = false) {
+    function rawFieldTarget(field, account = false) {
         const attr = account ? 'data-account-error-for' : 'data-error-for';
-        const message = root.ownerDocument.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+        const scope = account ? accountModal : root;
+        const message = scope?.querySelector(`[${attr}="${CSS.escape(field)}"]`);
         if (!message) return get(field);
         const wrapper = message.parentElement;
         return wrapper?.querySelector('input, select, textarea') ?? null;
+    }
+
+    function fieldTarget(field, account = false) {
+        const input = rawFieldTarget(field, account);
+        return window.BookKioskValidation?.visibleField(input) ?? input;
     }
 
     function showFieldErrors(errors, account = false) {
@@ -42,18 +50,26 @@
         for (const [rawField, messages] of Object.entries(errors ?? {})) {
             const field = rawField ? rawField[0].toLowerCase() + rawField.slice(1) : rawField;
             const attr = account ? 'data-account-error-for' : 'data-error-for';
-            const message = root.ownerDocument.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+            const scope = account ? accountModal : root;
+            const message = scope?.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+            const rawInput = rawFieldTarget(field, account);
             const input = fieldTarget(field, account);
             if (!input) continue;
             let display = message;
             if (!display) {
                 display = document.createElement('span');
                 display.className = 'invalid-feedback';
+                if (account) display.dataset.accountErrorFor = field;
+                else display.dataset.errorFor = field;
                 input.insertAdjacentElement('afterend', display);
             }
-            display.textContent = Array.isArray(messages) ? messages[0] : String(messages);
+            const text = Array.isArray(messages) ? messages[0] : String(messages);
+            display.textContent = text;
             input.classList.add('is-invalid');
             input.setAttribute('aria-invalid', 'true');
+            const state = { input, rawInput, display, text };
+            activeFieldErrors.set(input, state);
+            if (rawInput && rawInput !== input) activeFieldErrors.set(rawInput, state);
             first ??= input;
         }
         first?.focus();
@@ -167,12 +183,19 @@
         target.append(region);
     }
 
-    root.addEventListener('input', event => {
-        const input = event.target.closest('.is-invalid');
-        if (!input) return;
-        input.classList.remove('is-invalid');
-        input.removeAttribute('aria-invalid');
-    });
+    function clearChangedFieldError(event) {
+        const changed = event.target.closest('input, select, textarea');
+        const state = changed ? activeFieldErrors.get(changed) : null;
+        if (!state) return;
+        state.input.classList.remove('is-invalid');
+        state.input.removeAttribute('aria-invalid');
+        if (state.display.textContent === state.text) state.display.textContent = '';
+        activeFieldErrors.delete(state.input);
+        if (state.rawInput) activeFieldErrors.delete(state.rawInput);
+    }
+
+    root.addEventListener('input', clearChangedFieldError);
+    accountModal?.addEventListener('input', clearChangedFieldError);
 
     window.BookKioskHR = { root, get, set, value, request, lookupAll, run, table, notice, clearErrors, showFieldErrors, FieldError };
 })();

@@ -25,6 +25,11 @@ public class UsersController : Controller
     [HttpGet("Index")]
     public async Task<IActionResult> Index(string? search = null, string? role = null, bool? isActive = null, int page = 1)
     {
+        return View(await LoadIndexAsync(search, role, isActive, page));
+    }
+
+    private async Task<UserManagementViewModel> LoadIndexAsync(string? search, string? role, bool? isActive, int page)
+    {
         page = Math.Max(page, 1);
         var listTask = IPagination.LoadAsync(page,
             requested => _apiClient.GetUsersAsync(requested, IPagination.ListPageSize, search, role, isActive));
@@ -50,17 +55,27 @@ public class UsersController : Controller
             StatusMessage = list.Success ? string.Empty : list.Message ?? "Không thể tải danh sách tài khoản."
         };
 
-        return View(viewModel);
+        return viewModel;
     }
 
     [HttpPost("Create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(CreateUserDto dto)
+    public async Task<IActionResult> Create(CreateUserDto dto, string confirmPassword)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(dto.Password ?? string.Empty, @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$"))
+            ModelState.AddModelError(nameof(dto.Password), "Mật khẩu phải có tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và chữ số.");
+        if (!string.Equals(dto.Password, confirmPassword, StringComparison.Ordinal))
+            ModelState.AddModelError(nameof(confirmPassword), "Mật khẩu xác nhận không khớp.");
         if (!ModelState.IsValid)
-            return RedirectWithValidationErrors();
+            return await RedisplayAsync("create", null, dto.Username, dto.FullName, dto.Role.ToString());
 
-        SetResultMessage(await _apiClient.CreateUserAsync(dto), "Đã tạo tài khoản.");
+        var result = await _apiClient.CreateUserAsync(dto);
+        if (!result.Success)
+        {
+            AddApiErrors(result, "Không thể tạo tài khoản.");
+            return await RedisplayAsync("create", null, dto.Username, dto.FullName, dto.Role.ToString());
+        }
+        TempData["Success"] = "Đã tạo tài khoản.";
         return ReturnToList();
     }
 
@@ -70,9 +85,15 @@ public class UsersController : Controller
     {
         var dto = new UpdateUserDto { FullName = fullName?.Trim() ?? string.Empty, Role = role };
         if (!TryValidateModel(dto))
-            return RedirectWithValidationErrors();
+            return await RedisplayAsync("edit", id, string.Empty, fullName ?? string.Empty, role.ToString());
 
-        SetResultMessage(await _apiClient.UpdateUserAsync(id, dto), "Đã cập nhật tài khoản.");
+        var result = await _apiClient.UpdateUserAsync(id, dto);
+        if (!result.Success)
+        {
+            AddApiErrors(result, "Không thể cập nhật tài khoản.");
+            return await RedisplayAsync("edit", id, string.Empty, fullName ?? string.Empty, role.ToString());
+        }
+        TempData["Success"] = "Đã cập nhật tài khoản.";
         return ReturnToList();
     }
 
@@ -97,18 +118,45 @@ public class UsersController : Controller
         if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
             ModelState.AddModelError(nameof(confirmPassword), "Mật khẩu xác nhận không khớp.");
         if (!ModelState.IsValid)
-            return RedirectWithValidationErrors();
+            return await RedisplayAsync("password", id, string.Empty, string.Empty, "Staff");
 
-        SetResultMessage(await _apiClient.ResetUserPasswordAsync(id, newPassword), "Đã đặt lại mật khẩu.");
+        var result = await _apiClient.ResetUserPasswordAsync(id, newPassword);
+        if (!result.Success)
+        {
+            AddApiErrors(result, "Không thể đặt lại mật khẩu.");
+            return await RedisplayAsync("password", id, string.Empty, string.Empty, "Staff");
+        }
+        TempData["Success"] = "Đã đặt lại mật khẩu.";
         return ReturnToList();
     }
 
-    private IActionResult RedirectWithValidationErrors()
+    private async Task<IActionResult> RedisplayAsync(string activeForm, int? userId, string username,
+        string fullName, string role)
     {
-        TempData["Error"] = string.Join(" ", ModelState.Values
-            .SelectMany(value => value.Errors)
-            .Select(error => error.ErrorMessage));
-        return ReturnToList();
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Request.Query["listQuery"].ToString());
+        var search = query.TryGetValue("search", out var searchValue) ? searchValue.ToString() : null;
+        var selectedRole = query.TryGetValue("role", out var roleValue) ? roleValue.ToString() : null;
+        bool? isActive = query.TryGetValue("isActive", out var activeValue) && bool.TryParse(activeValue, out var active)
+            ? active : null;
+        var page = query.TryGetValue("page", out var pageValue) && int.TryParse(pageValue, out var requestedPage)
+            ? Math.Max(1, requestedPage) : 1;
+        var vm = await LoadIndexAsync(search, selectedRole, isActive, page);
+        vm.ActiveForm = activeForm;
+        vm.ActiveUserId = userId;
+        vm.FormUsername = username;
+        vm.FormFullName = fullName;
+        vm.FormRole = role;
+        vm.ListReturnUrl = "/Users" + Request.Query["listQuery"].ToString();
+        ViewData["PaginationPath"] = "/Users";
+        ViewData["PaginationQueryString"] = Request.Query["listQuery"].ToString();
+        return View("Index", vm);
+    }
+
+    private void AddApiErrors<T>(ApiResult<T> result, string fallback)
+    {
+        foreach (var field in result.FieldErrors)
+            foreach (var error in field.Value) ModelState.AddModelError(field.Key, error);
+        ModelState.AddModelError(string.Empty, result.Message ?? fallback);
     }
 
     private void SetResultMessage<T>(BookKiosk.CMS.Models.Common.ApiResult<T> result, string successMessage)

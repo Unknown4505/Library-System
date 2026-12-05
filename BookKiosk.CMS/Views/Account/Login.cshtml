@@ -237,6 +237,7 @@
                         </span>
                         <input asp-for="Username"
                                class="form-control border-start-0"
+                               required
                                placeholder="Nhập tên đăng nhập"
                                autocomplete="username"
                                autofocus />
@@ -253,6 +254,7 @@
                         </span>
                         <input asp-for="Password"
                                class="form-control border-start-0"
+                               required
                                placeholder="Nhập mật khẩu"
                                autocomplete="current-password"
                                id="passwordInput" />
@@ -310,8 +312,36 @@
             }
         });
 
-        // Hiển thị loading trên nút khi submit
-        document.getElementById('loginForm')?.addEventListener('submit', function () {
+        const loginForm = document.getElementById('loginForm');
+        const loginFields = [
+            { field: loginForm?.querySelector('[name="Username"]'), message: 'Vui lòng nhập tên đăng nhập.', trim: true },
+            { field: loginForm?.querySelector('[name="Password"]'), message: 'Vui lòng nhập mật khẩu.', trim: false }
+        ];
+
+        function validateLoginField(entry) {
+            if (!entry.field) return true;
+            const value = entry.trim ? entry.field.value.trim() : entry.field.value;
+            const message = value ? '' : entry.message;
+            entry.field.setCustomValidity(message);
+            entry.field.classList.toggle('is-invalid', Boolean(message));
+            entry.field.setAttribute('aria-invalid', message ? 'true' : 'false');
+            const feedback = loginForm?.querySelector(`[data-valmsg-for="${entry.field.name}"]`);
+            if (feedback) feedback.textContent = message;
+            return !message;
+        }
+
+        loginFields.forEach(entry => entry.field?.addEventListener('input', () => validateLoginField(entry)));
+
+        // Chỉ khóa nút sau khi dữ liệu bắt buộc đã hợp lệ.
+        loginForm?.addEventListener('submit', function (event) {
+            const valid = loginFields.map(validateLoginField).every(Boolean);
+            if (!valid) {
+                event.preventDefault();
+                const firstInvalid = loginFields.find(entry => entry.field && !entry.field.checkValidity())?.field;
+                firstInvalid?.focus();
+                firstInvalid?.reportValidity();
+                return;
+            }
             const btn = document.getElementById('loginBtn');
             const btnText = document.getElementById('loginBtnText');
             if (btn && btnText) {

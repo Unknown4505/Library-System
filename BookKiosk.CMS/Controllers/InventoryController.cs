@@ -159,12 +159,7 @@ namespace BookKiosk.CMS.Controllers
                 var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 TempData["Error"] = $"Dữ liệu không hợp lệ: {errors}";
 
-                var vm = new CreateReceiptViewModel
-                {
-                    SupplierId = dto.SupplierId,
-                    Notes = dto.Notes
-                };
-                await PopulateSuppliersDropdownAsync(vm);
+                var vm = await BuildCreateReceiptViewModelAsync(dto);
                 return View(vm);
             }
 
@@ -177,12 +172,7 @@ namespace BookKiosk.CMS.Controllers
             }
 
             TempData["Error"] = result.Message ?? "Không thể lưu phiếu nhập kho.";
-            var retryVm = new CreateReceiptViewModel
-            {
-                SupplierId = dto.SupplierId,
-                Notes = dto.Notes
-            };
-            await PopulateSuppliersDropdownAsync(retryVm);
+            var retryVm = await BuildCreateReceiptViewModelAsync(dto);
             return View(retryVm);
         }
 
@@ -324,6 +314,45 @@ namespace BookKiosk.CMS.Controllers
                         Selected = s.SupplierId == vm.SupplierId
                     }).ToList();
             }
+        }
+
+        private async Task<CreateReceiptViewModel> BuildCreateReceiptViewModelAsync(CreateImportReceiptDto dto)
+        {
+            var vm = new CreateReceiptViewModel
+            {
+                SupplierId = dto.SupplierId,
+                Notes = dto.Notes
+            };
+
+            foreach (var item in dto.Items ?? [])
+            {
+                var draft = new ReceiptDraftItemViewModel
+                {
+                    BookId = item.BookId,
+                    Title = $"Ấn phẩm #{item.BookId}",
+                    Quantity = item.Quantity,
+                    ImportPrice = item.ImportPrice
+                };
+
+                if (item.BookId > 0)
+                {
+                    var bookResult = await _apiClient.GetBookByIdAsync(item.BookId);
+                    if (bookResult.Success && bookResult.Data != null)
+                    {
+                        var book = bookResult.Data;
+                        draft.Barcode = book.Barcode;
+                        draft.Title = book.Title;
+                        draft.Author = book.Author;
+                        draft.ImageUrl = book.ImageUrl;
+                        draft.StockQuantity = book.StockQuantity;
+                    }
+                }
+
+                vm.DraftItems.Add(draft);
+            }
+
+            await PopulateSuppliersDropdownAsync(vm);
+            return vm;
         }
 
         #endregion
