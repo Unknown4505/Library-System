@@ -4,7 +4,7 @@
 }
 
 <!-- Page Header & Actions -->
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 d-print-none">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 d-print-none inventory-print-hidden">
     <div>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-1">
@@ -20,10 +20,16 @@
         <a asp-action="Index" class="btn btn-outline-secondary px-3">
             <i class="fas fa-arrow-left me-1"></i> Quay lại
         </a>
-        <button type="button" class="btn btn-outline-primary px-3" onclick="window.print()">
+        <button type="button" class="btn btn-outline-primary px-3" id="printInventoryReceipt">
             <i class="fas fa-print me-1"></i> In phiếu
         </button>
     </div>
+</div>
+
+<div id="inventoryPrintArea">
+<div class="d-none d-print-block text-center mb-3">
+    <h2 class="fw-bold mb-1">PHIẾU NHẬP KHO</h2>
+    <div class="font-monospace">@Model.ReceiptNumber</div>
 </div>
 
 <!-- Receipt Info Card -->
@@ -110,7 +116,7 @@
                         @foreach (var item in Model.Items)
                         {
                             totalQty += item.Quantity;
-                            <tr>
+                            <tr class="inventory-print-table">
                                 <td class="ps-4 text-muted fw-semibold">@(stt++)</td>
                                 <td>
                                     <div class="rounded overflow-hidden shadow-sm d-flex align-items-center justify-content-center bg-light border" style="width: 40px; height: 54px;">
@@ -121,7 +127,7 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="fw-bold text-dark">@item.Title</div>
+                                    <div class="fw-bold text-dark book-title">@item.Title</div>
                                     @if (!string.IsNullOrWhiteSpace(item.Author))
                                     {
                                         <small class="text-muted"><i class="fas fa-user-edit me-1"></i>@item.Author</small>
@@ -159,7 +165,7 @@
 </div>
 
 <!-- Chữ ký biên bản (Hiển thị khi in phiếu) -->
-<div class="row g-4 mt-4 pt-3 text-center d-none d-print-flex">
+<div class="row g-4 mt-4 pt-3 text-center d-none d-print-flex inventory-signature-block">
     <div class="col-4">
         <div class="fw-bold text-dark mb-1">Người lập phiếu</div>
         <div class="text-muted small fst-italic mb-5">(Ký, họ tên)</div>
@@ -176,3 +182,24 @@
         <div class="fw-semibold">Ban Quản lý Kho</div>
     </div>
 </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const button = document.getElementById('printInventoryReceipt');
+            const clearPrintMode = () => document.body.classList.remove('inventory-document-print');
+
+            button?.addEventListener('click', () => {
+                document.body.classList.add('inventory-document-print');
+                window.print();
+            });
+
+            window.addEventListener('afterprint', clearPrintMode);
+        })();
+    </script>
+}

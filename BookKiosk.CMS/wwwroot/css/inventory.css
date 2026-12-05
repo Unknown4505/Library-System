@@ -1,0 +1,113 @@
+.inventory-create-workspace {
+    align-items: flex-start;
+}
+
+.inventory-items-column {
+    min-width: 0;
+}
+
+.inventory-scanner-card .form-control,
+.inventory-scanner-card .btn,
+.inventory-scanner-card .input-group-text {
+    min-height: 40px;
+}
+
+.inventory-draft-card {
+    min-height: 0;
+}
+
+.inventory-draft-scroll {
+    height: clamp(320px, calc(100vh - 455px), 620px);
+    min-height: 320px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.inventory-draft-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bs-light, #f8f9fa);
+    box-shadow: inset 0 -1px var(--bs-border-color);
+}
+
+.inventory-summary-sticky {
+    position: sticky;
+    top: 1rem;
+}
+
+.inventory-print-table .book-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 991.98px) {
+    .inventory-draft-scroll {
+        height: auto;
+        max-height: 55vh;
+        min-height: 260px;
+    }
+
+    .inventory-summary-sticky {
+        position: static;
+    }
+}
+
+@media print {
+    body.inventory-document-print * {
+        visibility: hidden !important;
+    }
+
+    body.inventory-document-print #inventoryPrintArea,
+    body.inventory-document-print #inventoryPrintArea * {
+        visibility: visible !important;
+    }
+
+    body.inventory-document-print #inventoryPrintArea {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        color: #000;
+        background: #fff;
+    }
+
+    body.inventory-document-print .inventory-print-hidden {
+        display: none !important;
+    }
+
+    body.inventory-document-print #inventoryPrintArea .card {
+        border: 0 !important;
+        box-shadow: none !important;
+        break-inside: auto;
+    }
+
+    body.inventory-document-print #inventoryPrintArea .table-responsive {
+        overflow: visible !important;
+    }
+
+    body.inventory-document-print #inventoryPrintArea table {
+        width: 100% !important;
+        table-layout: auto;
+        font-size: 10pt;
+    }
+
+    body.inventory-document-print #inventoryPrintArea thead {
+        display: table-header-group;
+    }
+
+    body.inventory-document-print #inventoryPrintArea tfoot {
+        display: table-footer-group;
+    }
+
+    body.inventory-document-print #inventoryPrintArea tr,
+    body.inventory-document-print #inventoryPrintArea .inventory-signature-block {
+        break-inside: avoid;
+    }
+
+    body.inventory-document-print #inventoryPrintArea img {
+        max-width: 32px !important;
+        max-height: 42px !important;
+    }
+}

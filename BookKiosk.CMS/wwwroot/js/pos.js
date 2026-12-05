@@ -170,6 +170,8 @@
                     },
                     render(data) {
                         renderSearchResults(data.items, data.totalCount);
+                        document.querySelector('.pos-search-shell')
+                            ?.dispatchEvent(new CustomEvent('bookkiosk:advanced-search-applied'));
                     },
                     loading(active) {
                         const list = document.getElementById('posSearchResultsList');
@@ -210,6 +212,8 @@
                     if (priceMax) priceMax.value = '';
                     if (availableOnly) availableOnly.checked = true;
                     hideSearchResults();
+                    document.querySelector('.pos-search-shell')
+                        ?.dispatchEvent(new CustomEvent('bookkiosk:advanced-search-applied'));
                 });
             }
 

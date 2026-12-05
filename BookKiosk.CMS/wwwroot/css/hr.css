@@ -42,10 +42,26 @@
 #employee-account-results .list-group-item { cursor: pointer; }
 #employee-account-results .list-group-item[aria-selected="true"] { background: #e8f0ff; border-color: #9dbcf5; }
 
+.employees-search-toolbar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.5fr) minmax(150px, .75fr) minmax(150px, .75fr) auto auto;
+    gap: .65rem;
+    align-items: end;
+    min-width: 0;
+}
+
+.employees-search-toolbar > * { min-width: 0; }
+.employees-search-toolbar .btn { min-height: 38px; white-space: nowrap; }
+.hr-compact-status { min-height: 1.25rem; margin-top: .6rem; font-size: .82rem; }
+.hr-editor { max-width: 1080px; width: 100%; margin-inline: auto; }
+
 @media (max-width: 991.98px) { .hr-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767.98px) {
     .hr-page-header, .hr-section-heading, .hr-editor-footer { align-items: stretch; flex-direction: column; }
     .hr-page-header .btn { width: 100%; }
     .hr-summary { grid-template-columns: 1fr; }
     .hr-pagination { justify-content: space-between; }
+    .employees-search-toolbar { grid-template-columns: 1fr 1fr; }
+    .employees-search-keyword { grid-column: 1 / -1; }
+    .employees-search-toolbar .btn { width: 100%; }
 }

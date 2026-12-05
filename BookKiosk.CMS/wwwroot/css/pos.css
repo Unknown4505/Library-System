@@ -59,7 +59,7 @@
 
 .pos-search-toolbar {
     display: grid;
-    grid-template-columns: minmax(190px, 1.4fr) minmax(160px, 0.9fr) auto;
+    grid-template-columns: minmax(190px, 1.4fr) minmax(150px, 0.8fr) auto;
     gap: 0.5rem;
     align-items: center;
 }
@@ -72,6 +72,15 @@
 
 .pos-search-actions .btn {
     min-width: 4.75rem;
+}
+
+.pos-search-shell {
+    position: relative;
+}
+
+.pos-advanced-search-panel {
+    top: calc(100% + .4rem);
+    width: min(720px, calc(100vw - 2rem));
 }
 
 .pos-search-results {
@@ -336,7 +345,7 @@
         flex: 1 1 50%;
     }
 
-    #posAdvancedSearch .row > div {
+    .pos-advanced-search-panel .row > div {
         width: 50%;
     }
 
@@ -426,7 +435,7 @@
 }
 
 @media (max-width: 479.98px) {
-    #posAdvancedSearch .row > div {
+    .pos-advanced-search-panel .row > div {
         width: 100%;
     }
 

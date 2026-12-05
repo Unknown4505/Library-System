@@ -44,6 +44,7 @@
                     }
 
                     <!-- Khung Tìm kiếm sách thủ công -->
+                    <div class="pos-search-shell" data-advanced-search-container>
                     <div class="pos-search-toolbar">
                         <div class="pos-search-keyword">
                             <div class="input-group input-group-sm">
@@ -63,16 +64,17 @@
                         </div>
                         <div class="pos-search-actions">
                             <button class="btn btn-sm btn-primary fw-semibold" type="button" id="btnSearchBooks">
-                                Tìm sách
+                                Tìm kiếm
+                            </button>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-advanced-search-toggle aria-expanded="false">
+                                Bộ lọc
                             </button>
                             <button class="btn btn-sm btn-outline-secondary" type="button" id="btnClearSearch" title="Đặt lại tìm kiếm">
                                 Đặt lại
                             </button>
                         </div>
                     </div>
-                    <div class="mt-1">
-                        <button class="btn btn-sm btn-link px-0" type="button" data-bs-toggle="collapse" data-bs-target="#posAdvancedSearch" aria-expanded="false">Tìm kiếm nâng cao</button>
-                        <div class="collapse" id="posAdvancedSearch"><div class="row g-2 pt-2">
+                        <div class="advanced-search-panel pos-advanced-search-panel" id="posAdvancedSearch" data-advanced-search-panel hidden><div class="row g-2">
                             <div class="col-md-3"><select id="posSearchArea" class="form-select form-select-sm"><option value="">-- Tất cả khu vực --</option>@foreach(var area in Model.Areas){<option value="@area.AreaId">@area.Name</option>}</select></div>
                             <div class="col-md-3"><input id="posPriceMin" class="form-control form-control-sm" data-money-input inputmode="numeric" placeholder="Giá bán từ" /></div>
                             <div class="col-md-3"><input id="posPriceMax" class="form-control form-control-sm" data-money-input inputmode="numeric" placeholder="Giá bán đến" /></div>
