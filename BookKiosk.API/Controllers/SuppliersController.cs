@@ -54,6 +54,9 @@ public class SuppliersController : ControllerBase
     {
         try
         {
+            // Managers may maintain supplier contacts, but status remains an Admin-only policy.
+            if (User.IsInRole("Manager"))
+                dto.IsActive = true;
             var result = await _supplierService.CreateSupplierAsync(dto);
             return Ok(ApiResponseDto<SupplierDto>.Ok(result, "Tạo mới nhà cung cấp thành công."));
         }
@@ -69,7 +72,7 @@ public class SuppliersController : ControllerBase
     {
         try
         {
-            var result = await _supplierService.UpdateSupplierAsync(id, dto);
+            var result = await _supplierService.UpdateSupplierAsync(id, dto, preserveStatus: User.IsInRole("Manager"));
             return Ok(ApiResponseDto<SupplierDto>.Ok(result, "Cập nhật nhà cung cấp thành công."));
         }
         catch (KeyNotFoundException ex)
@@ -83,7 +86,7 @@ public class SuppliersController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteSupplier(int id)
     {
         try

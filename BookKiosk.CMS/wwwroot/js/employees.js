@@ -8,11 +8,8 @@
     const roleNames = { 1: 'Quản trị viên', 2: 'Nhân viên', 3: 'Quản lý', Admin: 'Quản trị viên', Staff: 'Nhân viên', Manager: 'Quản lý' };
     let selectedEmployee = null;
     let selectedAccount = null;
-    let employeePage = 1;
     let accountPage = 1;
-    let employeeRequest;
     let accountRequest;
-    let loadVersion = 0;
     let accountVersion = 0;
     const modal = window.bootstrap?.Modal.getOrCreateInstance(get('employee-account-modal'));
 
@@ -34,31 +31,29 @@
         return {
             keyword: value('employee-search'),
             employmentType: type === employmentTypes[0] ? 1 : type === employmentTypes[1] ? 2 : '',
-            isActive: status === 'Đang hoạt động' ? true : status === 'Đã vô hiệu hóa' ? false : '',
-            page: employeePage,
-            pageSize: 10
+            isActive: status === 'Đang hoạt động' ? true : status === 'Đã vô hiệu hóa' ? false : ''
         };
     }
 
-    async function loadEmployees() {
-        employeeRequest?.abort();
-        employeeRequest = new AbortController();
-        const version = ++loadVersion;
-        const query = new URLSearchParams(Object.entries(filters()).filter(([, item]) => item !== '')).toString();
-        notice('hr-list-status', 'Đang tải danh sách nhân viên…', false, 0);
-        const data = await request(`/Employees/Data?${query}`, { signal: employeeRequest.signal });
-        if (version !== loadVersion) return;
-        if (!Array.isArray(data.items)) throw new Error('API nhân viên không trả danh sách hợp lệ.');
+    async function loadEmployeePage(query, signal) {
+        const params = new URLSearchParams(Object.entries(query).filter(([, item]) => item !== ''));
+        return request(`/Employees/Data?${params}`, { signal });
+    }
+
+    function renderEmployees(data) {
         get('employee-result-count').textContent = `${data.totalCount} nhân viên`;
         table(get('hr-list'), ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Tài khoản', 'Trạng thái'], data.items,
             item => [item.employeeCode, item.fullName, item.position, typeName(item.employmentType), accountLabel(item.account), item.isActive ? 'Đang hoạt động' : 'Đã vô hiệu hóa'],
             (item, button) => run(() => editEmployee(item, button), { button }));
-        get('hr-paging').hidden = false;
-        get('hr-page-number').textContent = `Trang ${data.page} · ${data.totalCount} mục`;
-        get('hr-prev').disabled = data.page <= 1;
-        get('hr-next').disabled = !data.hasNextPage;
         notice('hr-list-status', `Đã tải ${data.items.length} nhân viên.`, false);
     }
+
+    const employeePager = window.CmsPagination.create(get('hr-paging'), {
+        loadPage: loadEmployeePage,
+        render: renderEmployees,
+        loading: active => { if (active) notice('hr-list-status', 'Đang tải danh sách nhân viên…', false, 0); },
+        message: error => notice('hr-list-status', error.message || 'Không tải được danh sách nhân viên.', true, 0)
+    });
 
     function toggleRate() {
         const type = value('employee-form-type');
@@ -169,8 +164,7 @@
         const url = selectedEmployee ? `/Employees/Edit/${selectedEmployee.employeeId}` : '/Employees/Create';
         const saved = await request(url, { payload });
         await editEmployee(saved);
-        employeePage = 1;
-        await loadEmployees();
+        await employeePager.reset(filters());
         notice('hr-form-status', 'Đã lưu hồ sơ nhân viên.');
     }
 
@@ -193,10 +187,8 @@
     get('employee-form-type').addEventListener('change', toggleRate);
     get('hr-new').addEventListener('click', () => run(() => editEmployee()));
     get('hr-cancel').addEventListener('click', () => { get('hr-editor').hidden = true; notice('hr-form-status', ''); });
-    get('hr-load').addEventListener('click', () => run(async () => { employeePage = 1; await loadEmployees(); }, { statusId: 'hr-list-status' }));
-    get('employee-filter-reset').addEventListener('click', () => { set('employee-search', ''); set('employee-type', 'Tất cả'); set('employee-status', 'Tất cả'); employeePage = 1; run(loadEmployees, { statusId: 'hr-list-status' }); });
-    get('hr-prev').addEventListener('click', () => { employeePage--; run(loadEmployees, { statusId: 'hr-list-status' }); });
-    get('hr-next').addEventListener('click', () => { employeePage++; run(loadEmployees, { statusId: 'hr-list-status' }); });
+    get('hr-load').addEventListener('click', () => employeePager.reset(filters()));
+    get('employee-filter-reset').addEventListener('click', () => { set('employee-search', ''); set('employee-type', 'Tất cả'); set('employee-status', 'Tất cả'); employeePager.reset(filters()); });
     get('employee-save').addEventListener('click', event => run(saveEmployee, { button: event.currentTarget }));
     get('employee-disable').addEventListener('click', event => run(async () => {
         if (!selectedEmployee) return;
@@ -204,7 +196,7 @@
         if (!window.confirm(`${isActive ? 'Kích hoạt lại' : 'Vô hiệu hóa'} ${selectedEmployee.fullName}?`)) return;
         const saved = await request(`/Employees/Status/${selectedEmployee.employeeId}`, { payload: { isActive } });
         await editEmployee(saved);
-        await loadEmployees();
+        await employeePager.go();
         notice('hr-form-status', 'Đã cập nhật trạng thái nhân viên.');
     }, { button: event.currentTarget }));
     document.querySelectorAll('[name="employee-account-mode"]').forEach(radio => radio.addEventListener('change', () => setAccountMode(radio.value)));
@@ -218,5 +210,5 @@
     });
 
     toggleRate();
-    run(loadEmployees, { statusId: 'hr-list-status' });
+    employeePager.reset(filters());
 })();

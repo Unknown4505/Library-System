@@ -55,11 +55,7 @@ else { <div class="alert alert-info" role="status"><strong>Chưa kết nối API
         @if (live)
         {
             <button id="hr-load" class="btn btn-outline-primary mt-3" type="button">Áp dụng bộ lọc</button>
-            <div id="hr-paging" class="hr-pagination" aria-label="Phân trang" hidden>
-                <button id="hr-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button>
-                <span id="hr-page-number" class="align-self-center"></span>
-                <button id="hr-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button>
-            </div>
+            <div id="hr-paging" class="hr-pagination"></div>
         }
         @if (live)
         {

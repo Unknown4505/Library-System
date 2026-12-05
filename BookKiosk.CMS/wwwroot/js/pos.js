@@ -20,8 +20,7 @@
 
     // Helper định dạng tiền VNĐ chuẩn hiển thị
     function formatMoneyVnd(amount) {
-        if (typeof amount !== 'number') amount = Number(amount) || 0;
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+        return window.BookKioskMoneyInput.formatVnd(amount ?? 0);
     }
 
     // Helper định dạng ngày giờ VN
@@ -133,6 +132,7 @@
     // ====================================================================
     PosApp.CartModule = (function () {
         let cartItems = [];
+        let searchPagination;
 
         function init() {
             const btnClear = document.getElementById('btnClearCart');
@@ -155,7 +155,40 @@
             const btnCloseSearchResults = document.getElementById('btnCloseSearchResults');
 
             if (btnSearch && searchKeyword) {
+                searchPagination = window.CmsPagination.create(document.getElementById('posSearchPagination'), {
+                    async loadPage(query, signal) {
+                        const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== ''));
+                        const response = await fetch('/Pos/SearchBooks?' + params, {
+                            signal, headers: { Accept: 'application/json' }
+                        });
+                        if (response.redirected || response.status === 401 || response.status === 403)
+                            throw new Error('Phiên đăng nhập đã hết hạn hoặc bạn không có quyền tìm sách.');
+                        if (!response.ok) throw new Error('Không tải được kết quả tìm kiếm sách.');
+                        const result = await response.json();
+                        if (!result.success) throw new Error(result.message || 'Không tải được kết quả tìm kiếm sách.');
+                        return result.data;
+                    },
+                    render(data) {
+                        renderSearchResults(data.items, data.totalCount);
+                    },
+                    loading(active) {
+                        const list = document.getElementById('posSearchResultsList');
+                        list.setAttribute('aria-busy', String(active));
+                        if (active) {
+                            list.replaceChildren();
+                            document.getElementById('searchResultCount').textContent = '…';
+                        }
+                    },
+                    message() {
+                        document.getElementById('posSearchResultsList').replaceChildren();
+                        document.getElementById('searchResultCount').textContent = '—';
+                    }
+                });
                 btnSearch.addEventListener('click', performBookSearch);
+                searchCategory.addEventListener('change', () => {
+                    if (searchCategory.value || searchKeyword.value.trim()) performBookSearch();
+                    else hideSearchResults();
+                });
                 searchKeyword.addEventListener('keydown', function (e) {
                     if (e.key === 'Enter') {
                         e.preventDefault();
@@ -168,6 +201,14 @@
                 btnClearSearch.addEventListener('click', function () {
                     searchKeyword.value = '';
                     searchCategory.value = '';
+                    const area = document.getElementById('posSearchArea');
+                    const priceMin = document.getElementById('posPriceMin');
+                    const priceMax = document.getElementById('posPriceMax');
+                    const availableOnly = document.getElementById('posAvailableOnly');
+                    if (area) area.value = '';
+                    if (priceMin) priceMin.value = '';
+                    if (priceMax) priceMax.value = '';
+                    if (availableOnly) availableOnly.checked = true;
                     hideSearchResults();
                 });
             }
@@ -477,9 +518,6 @@
             PosApp.PromoModule.suggestBestPromo(subTotal);
         }
 
-        let bookSearchController;
-        let bookSearchVersion = 0;
-
         async function performBookSearch() {
             const keyword = document.getElementById('posSearchKeyword').value.trim();
             const categoryId = document.getElementById('posSearchCategory').value;
@@ -504,43 +542,20 @@
                 return;
             }
 
-            bookSearchController?.abort();
-            bookSearchController = new AbortController();
-            const requestVersion = ++bookSearchVersion;
-            if (typeof showLoading === 'function') showLoading('Đang tìm kiếm sách...');
-
-            try {
-                let url = `/Pos/SearchBooks?keyword=${encodeURIComponent(keyword)}&page=1&pageSize=12`;
-                if (categoryId) url += `&categoryId=${encodeURIComponent(categoryId)}`;
-                const availableOnly = document.getElementById('posAvailableOnly')?.checked !== false;
-                if (areaId) url += `&areaId=${encodeURIComponent(areaId)}`;
-                if (priceMin != null) url += `&sellingPriceMin=${encodeURIComponent(priceMin)}`;
-                if (priceMax != null) url += `&sellingPriceMax=${encodeURIComponent(priceMax)}`;
-                url += `&availableOnly=${availableOnly}`;
-
-                const response = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: bookSearchController.signal });
-                const result = await response.json();
-                if (requestVersion !== bookSearchVersion) return;
-
-                if (result.success && result.data && result.data.items) {
-                    renderSearchResults(result.data.items);
-                } else {
-                    if (typeof showToast === 'function') {
-                        showToast(result.message || 'Không tìm thấy sách phù hợp.', 'info');
-                    }
-                }
-            } catch (err) {
-                if (err?.name === 'AbortError') return;
-                console.error('Lỗi tìm kiếm sách:', err);
-                if (typeof showToast === 'function') {
-                    showToast('Lỗi kết nối khi tìm kiếm sách.', 'danger');
-                }
-            } finally {
-                if (requestVersion === bookSearchVersion && typeof hideLoading === 'function') hideLoading();
-            }
+            document.getElementById('posSearchResultsContainer').classList.remove('d-none');
+            document.getElementById('posSearchResultsList').replaceChildren();
+            document.getElementById('searchResultCount').textContent = '…';
+            await searchPagination.reset({
+                keyword,
+                categoryId,
+                areaId,
+                sellingPriceMin: priceMin ?? '',
+                sellingPriceMax: priceMax ?? '',
+                availableOnly: document.getElementById('posAvailableOnly')?.checked !== false
+            });
         }
 
-        function renderSearchResults(books) {
+        function renderSearchResults(books, totalCount) {
             const container = document.getElementById('posSearchResultsContainer');
             const list = document.getElementById('posSearchResultsList');
             const countSpan = document.getElementById('searchResultCount');
@@ -548,7 +563,7 @@
             if (!container || !list) return;
 
             list.innerHTML = '';
-            if (countSpan) countSpan.textContent = books.length.toString();
+            if (countSpan) countSpan.textContent = totalCount.toString();
 
             if (books.length === 0) {
                 list.innerHTML = '<div class="col-12 text-center py-3 text-muted small">Không tìm thấy sách nào phù hợp.</div>';
@@ -605,6 +620,7 @@
         }
 
         function hideSearchResults() {
+            searchPagination?.cancel();
             const container = document.getElementById('posSearchResultsContainer');
             if (container) container.classList.add('d-none');
         }
@@ -1542,7 +1558,7 @@
 
             // 5. Khởi tạo tính tiền thối lại (P2)
             const cashInput = document.getElementById('cashGivenInput');
-            if (cashInput) cashInput.value = '';
+            if (cashInput) window.BookKioskMoneyInput.setValue(cashInput, '');
             calculateCashChange();
 
             // 6. Khởi động Timer đếm ngược (RemainingSeconds từ server, đồng hồ JS dùng performance.now)

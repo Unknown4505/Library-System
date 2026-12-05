@@ -1,5 +1,6 @@
 using BookKiosk.Application.DTOs.Users;
 using BookKiosk.CMS.Services;
+using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.ViewModels.Users;
 using BookKiosk.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -25,7 +26,8 @@ public class UsersController : Controller
     public async Task<IActionResult> Index(string? search = null, string? role = null, bool? isActive = null, int page = 1)
     {
         page = Math.Max(page, 1);
-        var listTask = _apiClient.GetUsersAsync(page, 10, search, role, isActive);
+        var listTask = IPagination.LoadAsync(page,
+            requested => _apiClient.GetUsersAsync(requested, IPagination.ListPageSize, search, role, isActive));
         var totalTask = _apiClient.GetUsersAsync(1, 1);
         var adminTask = _apiClient.GetUsersAsync(1, 1, role: "Admin");
         var managerTask = _apiClient.GetUsersAsync(1, 1, role: "Manager");
@@ -59,7 +61,7 @@ public class UsersController : Controller
             return RedirectWithValidationErrors();
 
         SetResultMessage(await _apiClient.CreateUserAsync(dto), "Đã tạo tài khoản.");
-        return RedirectToAction(nameof(Index));
+        return ReturnToList();
     }
 
     [HttpPost("Edit")]
@@ -71,7 +73,7 @@ public class UsersController : Controller
             return RedirectWithValidationErrors();
 
         SetResultMessage(await _apiClient.UpdateUserAsync(id, dto), "Đã cập nhật tài khoản.");
-        return RedirectToAction(nameof(Index));
+        return ReturnToList();
     }
 
     [HttpPost("Status")]
@@ -80,7 +82,7 @@ public class UsersController : Controller
     {
         SetResultMessage(await _apiClient.UpdateUserStatusAsync(id, isActive),
             isActive ? "Đã kích hoạt tài khoản." : "Đã vô hiệu hóa tài khoản.");
-        return RedirectToAction(nameof(Index));
+        return ReturnToList();
     }
 
     [HttpPost("ResetPassword")]
@@ -98,7 +100,7 @@ public class UsersController : Controller
             return RedirectWithValidationErrors();
 
         SetResultMessage(await _apiClient.ResetUserPasswordAsync(id, newPassword), "Đã đặt lại mật khẩu.");
-        return RedirectToAction(nameof(Index));
+        return ReturnToList();
     }
 
     private IActionResult RedirectWithValidationErrors()
@@ -106,12 +108,22 @@ public class UsersController : Controller
         TempData["Error"] = string.Join(" ", ModelState.Values
             .SelectMany(value => value.Errors)
             .Select(error => error.ErrorMessage));
-        return RedirectToAction(nameof(Index));
+        return ReturnToList();
     }
 
     private void SetResultMessage<T>(BookKiosk.CMS.Models.Common.ApiResult<T> result, string successMessage)
     {
         TempData[result.Success ? "Success" : "Error"] =
             result.Success ? successMessage : result.Message ?? "Thao tác không thành công.";
+    }
+
+    private IActionResult ReturnToList()
+    {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Request.Query["listQuery"].ToString());
+        var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary();
+        foreach (var key in new[] { "page", "search", "role", "isActive" })
+            if (query.TryGetValue(key, out var value))
+                values[key] = value.ToString();
+        return RedirectToAction(nameof(Index), values);
     }
 }

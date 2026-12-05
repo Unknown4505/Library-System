@@ -17,18 +17,19 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/advanced-search.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/cms-layout.css" asp-append-version="true" />
 </head>
-<body class="d-flex">
+<body class="d-flex cms-app-shell">
     <!-- Sidebar Phân quyền theo Role -->
     <partial name="_Sidebar" />
 
     <!-- Main Content Wrapper -->
-    <div class="content-wrapper flex-grow-1 min-vh-100 d-flex flex-column">
+    <div class="content-wrapper flex-grow-1 d-flex flex-column">
         <!-- Topbar Header -->
         <partial name="_Header" />
 
         <!-- Page Content -->
-        <main class="container-fluid px-4 flex-grow-1">
+        <main id="cmsMain" class="container-fluid px-4 cms-main @(ViewData["CmsListPage"] is true ? "cms-list-main" : "")" tabindex="-1">
             <!-- Global Flash Alerts -->
             <partial name="_Alert" />
 
@@ -46,6 +47,7 @@
             </div>
         </footer>
     </div>
+    <button id="cmsSidebarBackdrop" class="cms-sidebar-backdrop d-print-none" type="button" tabindex="-1" aria-label="Đóng menu điều hướng"></button>
 
     <!-- Shared Modals & Global Components -->
     <partial name="_ConfirmModal" />
@@ -65,19 +67,7 @@
 
     <script src="~/js/notifications.js" asp-append-version="true"></script>
 
-    <!-- Sidebar Toggle Script -->
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const toggleBtn = document.getElementById("sidebarToggle");
-            const sidebar = document.getElementById("sidebar");
-            if (toggleBtn && sidebar) {
-                toggleBtn.addEventListener("click", function (e) {
-                    e.preventDefault();
-                    sidebar.classList.toggle("d-none");
-                });
-            }
-        });
-    </script>
+    <script src="~/js/layout-scroll.js" asp-append-version="true" defer></script>
 
     @if (User.Identity?.IsAuthenticated == true)
     {
@@ -105,6 +95,7 @@
         </script>
     }
 
+    <script src="~/js/pagination.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

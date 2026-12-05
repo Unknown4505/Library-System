@@ -6,15 +6,17 @@ namespace BookKiosk.CMS.Helpers
     {
         private static readonly CultureInfo VnCulture = new CultureInfo("vi-VN");
 
+        public static string Number(decimal amount) => amount.ToString("#,0.############################", VnCulture);
+
         public static string FormatVnd(decimal? amount)
         {
             if (!amount.HasValue) return "0 đ";
-            return string.Format(VnCulture, "{0:N0} đ", amount.Value);
+            return Number(amount.Value) + " đ";
         }
 
         public static string FormatVnd(decimal amount)
         {
-            return string.Format(VnCulture, "{0:N0} đ", amount);
+            return Number(amount) + " đ";
         }
     }
 }

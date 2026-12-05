@@ -21,8 +21,8 @@ public sealed class WorkShiftsController(IConfiguration configuration, HumanReso
     {
         if (IsMock) return NotFound();
         if (id is <= 0) return BadRequest();
-        var route = id.HasValue ? $"/api/work-shifts/{id.Value}" : QueryHelpers.AddQueryString("/api/management/search/work-shifts",
-            AllowedQuery("keyword", "fromDate", "toDate", "status", "employeeId", "kioskId", "assignmentActive", "page", "pageSize"));
+        var route = id.HasValue ? $"/api/work-shifts/{id.Value}" : PagedRoute("/api/management/search/work-shifts",
+            "keyword", "fromDate", "toDate", "status", "employeeId", "kioskId", "assignmentActive");
         return Forward(await api.GetWorkShiftsAsync(route, cancellationToken));
     }
 
@@ -52,6 +52,13 @@ public sealed class WorkShiftsController(IConfiguration configuration, HumanReso
 
     private Dictionary<string, string?> AllowedQuery(params string[] keys) => keys
         .Where(Request.Query.ContainsKey).ToDictionary(key => key, key => (string?)Request.Query[key].ToString());
+    private string PagedRoute(string path, params string[] filters)
+    {
+        var query = AllowedQuery(filters);
+        query["page"] = int.TryParse(Request.Query["page"], out var page) ? Math.Max(1, page).ToString() : "1";
+        query["pageSize"] = "10";
+        return QueryHelpers.AddQueryString(path, query);
+    }
     private IActionResult Forward(HumanResourcesApiResult result) =>
         StatusCode(result.Status, new { data = result.Data, message = result.Error, fieldErrors = result.FieldErrors });
 }

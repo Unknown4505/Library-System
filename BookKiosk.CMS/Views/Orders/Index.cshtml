@@ -3,6 +3,7 @@
 @using BookKiosk.CMS.Models.Api.Orders
 
 @{
+    ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Hóa đơn & Đối soát";
     var filter = Model.Filter;
     var activeTab = Model.ActiveTab;
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="~/css/print-receipt.css" asp-append-version="true" />
 }
 
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 cms-list-page">
     <!-- Header Page -->
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
@@ -145,10 +146,10 @@
     </div>
 
     <!-- 3. BẢNG DANH SÁCH HÓA ĐƠN ĐƠN HÀNG -->
-    <div class="card shadow-sm border-0 mb-4">
+    <div class="card cms-list-panel shadow-sm border-0 mb-4">
         <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả hóa đơn</strong><span class="text-muted">@Model.Orders.TotalCount mục</span></div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
+        <div class="card-body cms-list-body p-0">
+            <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
                 <table class="table table-hover orders-table mb-0 align-middle">
                     <thead>
                         <tr>
@@ -316,36 +317,9 @@
                 </table>
             </div>
 
-            <!-- PHÂN TRANG (PAGINATION) -->
-            @if (Model.Orders.TotalPages > 1)
+            @if (!Model.IsEndpointUnavailable && Model.Orders.TotalCount > 0)
             {
-                <div class="p-3 border-top d-flex justify-content-between align-items-center">
-                    <span class="small text-muted">
-                        Hiển thị trang <strong>@Model.Orders.Page</strong> / <strong>@Model.Orders.TotalPages</strong> (Tổng cộng <strong>@Model.Orders.TotalCount</strong> đơn)
-                    </span>
-                    <nav>
-                        <ul class="pagination pagination-sm mb-0">
-                            <li class="page-item @(Model.Orders.HasPreviousPage ? "" : "disabled")">
-                                <a class="page-link" href="/Orders?tab=@activeTab&page=@(Model.Orders.Page - 1)&orderCode=@filter.OrderCode&status=@((int?)filter.Status)&channel=@((int?)filter.Channel)&paymentMethod=@((int?)filter.PaymentMethod)">
-                                    <i class="fas fa-chevron-left"></i>
-                                </a>
-                            </li>
-                            @for (int p = 1; p <= Model.Orders.TotalPages; p++)
-                            {
-                                <li class="page-item @(p == Model.Orders.Page ? "active" : "")">
-                                    <a class="page-link" href="/Orders?tab=@activeTab&page=@p&orderCode=@filter.OrderCode&status=@((int?)filter.Status)&channel=@((int?)filter.Channel)&paymentMethod=@((int?)filter.PaymentMethod)">
-                                        @p
-                                    </a>
-                                </li>
-                            }
-                            <li class="page-item @(Model.Orders.HasNextPage ? "" : "disabled")">
-                                <a class="page-link" href="/Orders?tab=@activeTab&page=@(Model.Orders.Page + 1)&orderCode=@filter.OrderCode&status=@((int?)filter.Status)&channel=@((int?)filter.Channel)&paymentMethod=@((int?)filter.PaymentMethod)">
-                                    <i class="fas fa-chevron-right"></i>
-                                </a>
-                            </li>
-                        </ul>
-                    </nav>
-                </div>
+                <partial name="_Pagination" model="Model.Orders" />
             }
         </div>
     </div>

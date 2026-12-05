@@ -197,6 +197,9 @@ namespace BookKiosk.CMS.Services
             }
         }
 
+        public Task<ApiResult<bool>> SetCategoryStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/categories/{id}/status", new { isActive });
+
         #endregion
 
         #region Areas (Khu vực / Kệ sách)
@@ -250,13 +253,16 @@ namespace BookKiosk.CMS.Services
             }
         }
 
+        public Task<ApiResult<bool>> SetAreaStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/areas/{id}/status", new { isActive });
+
         #endregion
 
         #region Books (Quản lý sách)
 
         public async Task<ApiResult<PaginatedResult<BookDto>>> GetBooksAsync(
             int page = 1,
-            int pageSize = 12,
+            int pageSize = IPagination.ListPageSize,
             string? keyword = null,
             int? categoryId = null,
             int? areaId = null,
@@ -267,7 +273,6 @@ namespace BookKiosk.CMS.Services
             var queryParams = new List<string>
             {
                 $"page={page}",
-                $"pageIndex={page}",
                 $"pageSize={pageSize}"
             };
 
@@ -317,6 +322,9 @@ namespace BookKiosk.CMS.Services
         {
             return await DeleteAsync<bool>($"/api/books/{id}");
         }
+
+        public Task<ApiResult<bool>> SetBookStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/books/{id}/status", new { isActive });
 
         public async Task<ApiResult<string>> UploadBookImageAsync(IFormFile file)
         {
@@ -482,6 +490,9 @@ namespace BookKiosk.CMS.Services
             }
         }
 
+        public Task<ApiResult<bool>> SetSupplierStatusAsync(int id, bool isActive) =>
+            PatchAsync<object, bool>($"/api/suppliers/{id}/status", new { isActive });
+
         #endregion
 
         #region Inventory Stock & Adjustment (Tồn kho & Kiểm kê)
@@ -521,7 +532,6 @@ namespace BookKiosk.CMS.Services
             var queryParams = new List<string>
             {
                 $"page={page}",
-                $"pageIndex={page}",
                 $"pageSize={pageSize}"
             };
 
@@ -585,7 +595,7 @@ namespace BookKiosk.CMS.Services
         }
 
         public Task<ApiResult<PaginatedResult<VoucherRedemptionDto>>> GetVoucherRedemptionsAsync(int id, int page = 1, int pageSize = 10) =>
-            GetAsync<PaginatedResult<VoucherRedemptionDto>>($"/api/promotions/{id}/redemptions?page={Math.Max(1, page)}&pageSize={Math.Clamp(pageSize, 1, 100)}");
+            GetAsync<PaginatedResult<VoucherRedemptionDto>>($"/api/promotions/{id}/redemptions?page={Math.Max(1, page)}&pageSize={IPagination.ListPageSize}");
 
         public async Task<ApiResult<PromotionDto>> CreatePromotionAsync(CreatePromotionDto dto)
         {

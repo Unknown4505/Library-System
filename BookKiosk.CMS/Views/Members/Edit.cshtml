@@ -57,7 +57,7 @@
                                 <span class="input-group-text bg-light text-warning border-end-0">
                                     <i class="fas fa-coins"></i>
                                 </span>
-                                <input type="text" value="@Model.Points.ToString("N0") điểm (@((Model.Points * 1000).ToString("N0")) ₫)" 
+                                <input type="text" value="@Model.Points.ToString("N0") điểm (@(MoneyHelper.Number((Model.Points * 1000))) ₫)"
                                        class="form-control border-start-0 bg-light text-dark fw-bold fs-5" disabled />
                             </div>
                             <div class="form-text small text-muted">Điểm số do hệ thống Backend tự động ghi nhận theo các đơn hàng mua sách.</div>

@@ -63,7 +63,7 @@
             <!-- Tổng tiền thanh toán -->
             <div class="col-md-6 col-lg-3">
                 <div class="text-muted small text-uppercase fw-semibold mb-1">Tổng tiền nhập kho</div>
-                <h3 class="fw-bold text-success mb-0">@Model.TotalAmount.ToString("N0") ₫</h3>
+                <h3 class="fw-bold text-success mb-0">@MoneyHelper.Number(Model.TotalAmount) ₫</h3>
                 <small class="text-muted">Đã hạch toán vào giá vốn</small>
             </div>
         </div>
@@ -136,10 +136,10 @@
                                     @item.Quantity
                                 </td>
                                 <td class="text-end text-secondary">
-                                    @item.ImportPrice.ToString("N0") ₫
+                                    @MoneyHelper.Number(item.ImportPrice) ₫
                                 </td>
                                 <td class="text-end pe-4 fw-bold text-success fs-6">
-                                    @item.LineTotal.ToString("N0") ₫
+                                    @MoneyHelper.Number(item.LineTotal) ₫
                                 </td>
                             </tr>
                         }
@@ -150,7 +150,7 @@
                         <td colspan="4" class="ps-4 fw-bold text-dark text-uppercase small">Tổng cộng</td>
                         <td class="text-center fw-bold fs-6 text-primary">@totalQty cuốn</td>
                         <td></td>
-                        <td class="text-end pe-4 fw-bold fs-5 text-success">@Model.TotalAmount.ToString("N0") ₫</td>
+                        <td class="text-end pe-4 fw-bold fs-5 text-success">@MoneyHelper.Number(Model.TotalAmount) ₫</td>
                     </tr>
                 </tfoot>
             </table>

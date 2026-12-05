@@ -41,7 +41,7 @@ namespace BookKiosk.CMS.Services
 
         public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null,
             int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null,
-            bool availableOnly = true, int page = 1, int pageSize = 12)
+            bool availableOnly = true, int page = 1, int pageSize = IPagination.ListPageSize)
         {
             var queryParams = new List<string>
             {

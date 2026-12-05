@@ -94,10 +94,10 @@ namespace BookKiosk.CMS.Controllers
         // ==========================================
         [HttpGet]
         public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int? areaId,
-            decimal? sellingPriceMin, decimal? sellingPriceMax, bool availableOnly = true, int page = 1, int pageSize = 12)
+            decimal? sellingPriceMin, decimal? sellingPriceMax, bool availableOnly = true, int page = 1)
         {
             var result = await _posApi.SearchBooksAsync(keyword, categoryId, areaId, sellingPriceMin,
-                sellingPriceMax, availableOnly, page, pageSize);
+                sellingPriceMax, availableOnly, Math.Max(1, page), BookKiosk.CMS.Models.Common.IPagination.ListPageSize);
             return FormatApiResponse(result);
         }
 

@@ -109,6 +109,8 @@ function loadProductionPos() {
         JSON,
         String,
         RegExp,
+        Node: { ELEMENT_NODE: 1 },
+        MutationObserver: class { observe() {} },
         setInterval() { return 0; },
         clearInterval() {},
         setTimeout(callback) { callback(); return 0; },
@@ -124,6 +126,8 @@ function loadProductionPos() {
     };
     context.globalThis = context;
 
+    const moneyPath = path.resolve(__dirname, '../../BookKiosk.CMS/wwwroot/js/money-input.js');
+    vm.runInNewContext(fs.readFileSync(moneyPath, 'utf8'), context, { filename: moneyPath });
     const scriptPath = path.resolve(__dirname, '../../BookKiosk.CMS/wwwroot/js/pos.js');
     vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), context, { filename: scriptPath });
     window.PosApp.PromoModule.suggestBestPromo = () => {};

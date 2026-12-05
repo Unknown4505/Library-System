@@ -128,6 +128,18 @@
         return result;
     }
 
+    function format(value) {
+        if (value == null || value === '') return '';
+        const numeric = Number(value);
+        return Number.isFinite(numeric) ? formatter.format(numeric) : String(value);
+    }
+
+    function formatVnd(value) {
+        if (value == null || value === '') return '—';
+        const numeric = Number(value);
+        return Number.isFinite(numeric) ? `${formatter.format(numeric)} ₫` : '—';
+    }
+
     function attach(input) {
         if (!input || attached.has(input)) return;
         attached.add(input);
@@ -224,6 +236,7 @@
             const result = parse(value, { nullable: true });
             return result.valid && result.value != null ? formatter.format(result.value) : '';
         },
+        formatVnd,
         formatExact: value => {
             const result = parse(value, { nullable: true, exact: true });
             return result.valid && result.value != null ? groupCanonical(result.canonical) : '';

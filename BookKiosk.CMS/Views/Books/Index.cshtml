@@ -1,7 +1,9 @@
 @model BookListViewModel
 @{
+    ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Sách";
     bool isAdmin = User.IsInRole("Admin");
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
 }
 
 <!-- Page Header -->
@@ -13,12 +15,11 @@
         <p class="text-muted small mb-0">Tra cứu, cập nhật thông tin ấn phẩm, số lượng tồn kho, giá bán và vị trí kệ sách.</p>
     </div>
     <div>
-        <a asp-action="Create" class="btn btn-primary px-3 shadow-sm">
+        <a asp-action="Create" asp-route-listQuery="@Context.Request.QueryString.Value" class="btn btn-primary px-3 shadow-sm">
             <i class="fas fa-plus-circle me-1"></i> Thêm sách mới
         </a>
     </div>
 </div>
-
 <!-- Alert Thông báo -->
 
 <!-- Filter Toolbar Card -->
@@ -55,7 +56,7 @@
                     <div class="col-md-4 col-xl-3"><label class="form-label">Thể loại</label><select name="categoryId" class="form-select"><option value="">Tất cả</option>@foreach (var cat in Model.Categories){<!option value="@cat.CategoryId" @(Model.CategoryId == cat.CategoryId ? "selected" : "")>@cat.Name</!option>}</select></div>
                     <div class="col-md-4 col-xl-3"><label class="form-label">Khu vực / kệ</label><select name="areaId" class="form-select"><option value="">Tất cả</option>@foreach (var area in Model.Areas){<!option value="@area.AreaId" @(Model.AreaId == area.AreaId ? "selected" : "")>@area.Name</!option>}</select></div>
                     <div class="col-md-4 col-xl-3"><label class="form-label">Nhà xuất bản</label><input name="publisher" value="@Model.Publisher" class="form-control" maxlength="255" /></div>
-                    <div class="col-md-4 col-xl-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive == true ? "selected" : "")>Đang kinh doanh</!option><!option value="false" @(Model.IsActive == false ? "selected" : "")>Đã ẩn</!option></select></div>
+                    <div class="col-md-4 col-xl-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive == true ? "selected" : "")>Hoạt động</!option><!option value="false" @(Model.IsActive == false ? "selected" : "")>Ngừng hoạt động</!option></select></div>
                     <div class="col-md-4 col-xl-3"><label class="form-label">Tình trạng kho</label><select name="stockStatus" class="form-select"><option value="">Tất cả</option><!option value="1" @(Model.StockStatus == BookKiosk.Application.DTOs.Search.BookStockStatus.Available ? "selected" : "")>Còn hàng</!option><!option value="2" @(Model.StockStatus == BookKiosk.Application.DTOs.Search.BookStockStatus.LowStock ? "selected" : "")>Sắp hết (≤ 5)</!option><!option value="3" @(Model.StockStatus == BookKiosk.Application.DTOs.Search.BookStockStatus.OutOfStock ? "selected" : "")>Hết hàng</!option></select></div>
                     <div class="col-md-4 col-xl-3"><label class="form-label">Giá bán từ</label><input name="sellingPriceMin" value="@Model.SellingPriceMin" class="form-control" inputmode="numeric" data-money-input /></div>
                     <div class="col-md-4 col-xl-3"><label class="form-label">Giá bán đến</label><input name="sellingPriceMax" value="@Model.SellingPriceMax" class="form-control" inputmode="numeric" data-money-input /></div>
@@ -73,7 +74,7 @@
 </div>
 
 <!-- Books List Card -->
-<div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
+<div class="card cms-list-panel border-0 shadow-sm" style="border-radius: var(--bk-radius);">
     <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center gap-2">
             <h6 class="mb-0 fw-bold text-dark">Danh sách ấn phẩm</h6>
@@ -86,14 +87,20 @@
         </div>
     </div>
 
-    <div class="card-body p-0">
-        @if (Model.Books.Items == null || !Model.Books.Items.Any())
+    <div class="card-body cms-list-body p-0">
+        @if (ViewData["ListLoadFailed"] is true)
+        {
+            <div class="alert alert-danger m-3" role="alert">
+                Không tải được danh sách. <a href="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)">Thử lại</a>
+            </div>
+        }
+        else if (Model.Books.Items == null || !Model.Books.Items.Any())
         {
             <partial name="_EmptyState" model='"Không tìm thấy ấn phẩm nào phù hợp với điều kiện tìm kiếm."' />
         }
         else
         {
-            <div class="table-responsive">
+            <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light text-secondary small text-uppercase fw-semibold">
                         <tr>
@@ -163,8 +170,8 @@
 
                                 <!-- Đơn giá -->
                                 <td>
-                                    <div class="fw-bold text-primary">@book.SellingPrice.ToString("N0") ₫</div>
-                                    <small class="text-muted" title="Giá nhập">Vốn: @book.CostPrice.ToString("N0") ₫</small>
+                                    <div class="fw-bold text-primary">@MoneyHelper.Number(book.SellingPrice) ₫</div>
+                                    <small class="text-muted" title="Giá nhập">Vốn: @MoneyHelper.Number(book.CostPrice) ₫</small>
                                 </td>
 
                                 <!-- Tồn kho -->
@@ -195,7 +202,7 @@
                                     else
                                     {
                                         <span class="badge bg-secondary text-white">
-                                            <i class="fas fa-eye-slash me-1"></i>Đã ẩn
+                                            <i class="fas fa-eye-slash me-1"></i>Ngừng hoạt động
                                         </span>
                                     }
                                 </td>
@@ -208,26 +215,21 @@
                                             <i class="fas fa-chart-column"></i>
                                         </a>
                                         <!-- Nút Sửa: Cả Admin và Staff đều có quyền -->
-                                        <a asp-action="Edit" asp-route-id="@book.BookId" class="btn btn-outline-primary" title="Chỉnh sửa sách">
+                                        <a asp-action="Edit" asp-route-id="@book.BookId" asp-route-listQuery="@Context.Request.QueryString.Value" class="btn btn-outline-primary" title="Chỉnh sửa sách">
                                             <i class="fas fa-edit"></i>
                                         </a>
 
                                         <!-- Nút Ẩn sách: ROLE GATING - CHỈ HIỂN THỊ VỚI ADMIN -->
                                         @if (isAdmin)
                                         {
-                                            @if (book.IsActive)
-                                            {
-                                                <button type="button" class="btn btn-outline-danger" title="Ẩn sách khỏi hệ thống"
-                                                        onclick="confirmHideBook(@book.BookId, '@Html.Raw(Html.Encode(book.Title))')">
-                                                    <i class="fas fa-eye-slash"></i>
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                <button type="button" class="btn btn-outline-secondary" disabled title="Sách đã được ẩn">
-                                                    <i class="fas fa-ban"></i>
-                                                </button>
-                                            }
+                                            <button type="button" class="btn @(book.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                                    title="@(book.IsActive ? "Ẩn sách khỏi hệ thống" : "Khôi phục sách")"
+                                                    data-confirm-action="@Url.Action("Status", "Books", new { id = book.BookId, isActive = !book.IsActive, returnUrl })"
+                                                    data-confirm-message="@(book.IsActive ? $"Ẩn cuốn sách \"{book.Title}\"? Sách sẽ không hiển thị trên Kiosk và POS." : $"Khôi phục cuốn sách \"{book.Title}\"?")"
+                                                    data-confirm-text="@(book.IsActive ? "Xác nhận ẩn" : "Khôi phục")"
+                                                    data-confirm-class="@(book.IsActive ? "btn-warning" : "btn-success")">
+                                                <i class="fas @(book.IsActive ? "fa-eye-slash" : "fa-undo")"></i>
+                                            </button>
                                         }
                                     </div>
                                 </td>
@@ -237,27 +239,12 @@
                 </table>
             </div>
 
-            <!-- Phân trang kế thừa từ Tuần 1 -->
+        }
+        @if (ViewData["ListLoadFailed"] is not true && Model.Books.TotalCount > 0)
+        {
             <div class="p-3 border-top">
                 <partial name="_Pagination" model="Model.Books" />
             </div>
         }
     </div>
 </div>
-
-<!-- Modal xác nhận thao tác kế thừa từ Tuần 1 -->
-<partial name="_ConfirmModal" />
-
-@section Scripts {
-    <script>
-        // Kích hoạt Modal Xác nhận Ẩn sách (Soft Delete)
-        function confirmHideBook(id, title) {
-            showConfirmModal(
-                '/Books/Delete/' + id,
-                'Bạn có chắc chắn muốn ẩn cuốn sách "' + title + '" khỏi hệ thống không? Sách bị ẩn sẽ không hiển thị trên Kiosk tra cứu và màn hình Bán hàng (POS).',
-                'Xác nhận ẩn',
-                'btn-danger'
-            );
-        }
-    </script>
-}

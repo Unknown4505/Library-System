@@ -112,19 +112,29 @@ namespace BookKiosk.CMS.Controllers
             };
             if (!IsAdmin)
             {
-                var active = await _apiClient.GetActivePromotionsAsync();
-                var items = active.Data?.Select(p => new PromotionSearchItemDto
-                {
-                    PromotionId = p.PromotionId, Name = p.Name, Description = p.Description,
-                    PromotionType = (PromotionType)p.PromotionType, StartDate = p.StartDate, EndDate = p.EndDate,
-                    IsActive = p.IsActive, VoucherCode = p.VoucherDiscount?.Code,
-                    MemberOnly = p.VoucherDiscount?.MemberOnly, UsageLimit = p.VoucherDiscount?.UsageLimit,
-                    ReservedCount = p.VoucherDiscount?.ReservedCount ?? 0, RedeemedCount = p.VoucherDiscount?.RedeemedCount ?? 0,
-                    ProductCount = p.ProductDiscounts.Count, TierCount = p.OrderDiscountTiers.Count
-                }).ToList() ?? new();
-                vm.Results = new PaginatedResult<PromotionSearchItemDto> { Items = items, TotalCount = items.Count, Page = 1, PageSize = Math.Max(1, items.Count) };
-                vm.TotalCount = vm.ActiveCount = items.Count;
                 vm.CurrentStatus = "active";
+                var filter = new PromotionSearchFilter
+                {
+                    Keyword = vm.Keyword, PromotionType = vm.PromotionType,
+                    EffectiveFrom = vm.EffectiveFrom, EffectiveTo = vm.EffectiveTo,
+                    VoucherQuota = vm.VoucherQuota, MemberOnly = vm.MemberOnly,
+                    Page = vm.Page, PageSize = IPagination.ListPageSize
+                };
+                var result = await IPagination.LoadAsync(vm.Page, requested =>
+                {
+                    filter.Page = requested;
+                    return _apiClient.GetAsync<PaginatedResult<PromotionSearchItemDto>>(
+                        $"/api/management/search/promotions/active?{SearchQueryString.Build(filter)}");
+                });
+                if (result.Success && result.Data != null)
+                {
+                    vm.Results = result.Data;
+                    vm.TotalCount = vm.ActiveCount = result.Data.TotalCount;
+                }
+                else
+                {
+                    vm.LoadError = "Không thể tải danh sách khuyến mãi đang hiệu lực. Vui lòng thử lại.";
+                }
                 return View(vm);
             }
 
@@ -139,21 +149,37 @@ namespace BookKiosk.CMS.Controllers
                 EffectiveTo = vm.EffectiveTo, VoucherQuota = vm.VoucherQuota, MemberOnly = vm.MemberOnly,
                 Status = runtimeStatus, Page = targetPage, PageSize = size
             };
-            async Task<PaginatedResult<PromotionSearchItemDto>> Search(PromotionRuntimeStatus? runtimeStatus, int targetPage, int size)
+            Task<ApiResult<PaginatedResult<PromotionSearchItemDto>>> Search(PromotionRuntimeStatus? runtimeStatus, int targetPage, int size)
             {
-                var result = await _apiClient.GetAsync<PaginatedResult<PromotionSearchItemDto>>(
+                return _apiClient.GetAsync<PaginatedResult<PromotionSearchItemDto>>(
                     $"/api/management/search/promotions?{SearchQueryString.Build(Filter(runtimeStatus, targetPage, size))}");
-                return result.Success && result.Data != null ? result.Data : new();
             }
             var pageTask = Search(selectedStatus, vm.Page, 10);
             var countTasks = new[] { Search(null, 1, 1), Search(PromotionRuntimeStatus.Effective, 1, 1),
                 Search(PromotionRuntimeStatus.Upcoming, 1, 1), Search(PromotionRuntimeStatus.Expired, 1, 1),
                 Search(PromotionRuntimeStatus.Inactive, 1, 1) };
             await Task.WhenAll(countTasks.Append(pageTask));
-            vm.Results = pageTask.Result;
-            vm.TotalCount = countTasks[0].Result.TotalCount; vm.ActiveCount = countTasks[1].Result.TotalCount;
-            vm.UpcomingCount = countTasks[2].Result.TotalCount; vm.ExpiredCount = countTasks[3].Result.TotalCount;
-            vm.InactiveCount = countTasks[4].Result.TotalCount;
+            if (!pageTask.Result.Success || pageTask.Result.Data == null ||
+                countTasks.Any(task => !task.Result.Success || task.Result.Data == null))
+            {
+                vm.LoadError = "Không thể tải danh sách khuyến mãi. Vui lòng thử lại.";
+                return View(vm);
+            }
+            vm.Results = pageTask.Result.Data;
+            if (vm.Results.PageIndex > Math.Max(1, vm.Results.TotalPages))
+            {
+                var fallback = await Search(selectedStatus, Math.Max(1, vm.Results.TotalPages), IPagination.ListPageSize);
+                if (!fallback.Success || fallback.Data == null)
+                {
+                    vm.LoadError = "Không thể tải trang khuyến mãi phù hợp. Vui lòng thử lại.";
+                    vm.Results = new();
+                    return View(vm);
+                }
+                vm.Results = fallback.Data;
+            }
+            vm.TotalCount = countTasks[0].Result.Data!.TotalCount; vm.ActiveCount = countTasks[1].Result.Data!.TotalCount;
+            vm.UpcomingCount = countTasks[2].Result.Data!.TotalCount; vm.ExpiredCount = countTasks[3].Result.Data!.TotalCount;
+            vm.InactiveCount = countTasks[4].Result.Data!.TotalCount;
             return View(vm);
         }
 
@@ -461,7 +487,7 @@ namespace BookKiosk.CMS.Controllers
         /// Tìm kiếm sách theo từ khóa có phân trang phục vụ cấu hình khuyến mãi (AJAX - Admin)
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> SearchBooks(string? keyword, int page = 1, int pageSize = 8,
+        public async Task<IActionResult> SearchBooks(string? keyword, int page = 1, int pageSize = BookKiosk.CMS.Models.Common.IPagination.ListPageSize,
             int? categoryId = null, int? areaId = null, decimal? sellingPriceMin = null,
             decimal? sellingPriceMax = null, bool? availableOnly = null)
         {
@@ -472,7 +498,7 @@ namespace BookKiosk.CMS.Controllers
 
             try
             {
-                var result = await _apiClient.GetBooksAsync(page: Math.Max(1, page), pageSize: Math.Clamp(pageSize, 1, 50),
+                var result = await _apiClient.GetBooksAsync(page: Math.Max(1, page), pageSize: BookKiosk.CMS.Models.Common.IPagination.ListPageSize,
                     keyword: keyword?.Trim(), categoryId: categoryId, areaId: areaId,
                     sellingPriceMin: sellingPriceMin, sellingPriceMax: sellingPriceMax, availableOnly: availableOnly);
                 if (result.Success && result.Data != null)
@@ -492,7 +518,9 @@ namespace BookKiosk.CMS.Controllers
                         totalCount = result.Data.TotalCount,
                         page = result.Data.Page,
                         pageSize = result.Data.PageSize,
-                        totalPages = result.Data.TotalPages
+                        totalPages = result.Data.TotalPages,
+                        hasNextPage = result.Data.HasNextPage,
+                        hasPreviousPage = result.Data.HasPreviousPage
                     });
                 }
                 return Json(new { success = false, message = result.Message ?? "Không tìm thấy ấn phẩm sách." });

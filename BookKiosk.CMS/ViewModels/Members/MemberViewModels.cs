@@ -54,6 +54,16 @@ namespace BookKiosk.CMS.ViewModels.Members
     {
         public MemberDto Member { get; set; } = new();
         public PointHistorySearchResultDto PointHistory { get; set; } = new();
+        public PaginatedResult<PointHistorySearchItemDto> PointHistoryPage => new()
+        {
+            Items = PointHistory.Items,
+            Page = PointHistory.Page,
+            PageSize = PointHistory.PageSize,
+            TotalCount = PointHistory.TotalCount,
+            TotalPages = PointHistory.TotalPages,
+            HasNextPage = PointHistory.HasNextPage,
+            HasPreviousPage = PointHistory.HasPreviousPage
+        };
         public string? Keyword { get; set; }
         public PointTransactionType? TransactionType { get; set; }
         public DateOnly? FromDate { get; set; }

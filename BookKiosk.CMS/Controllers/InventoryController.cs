@@ -56,27 +56,32 @@ namespace BookKiosk.CMS.Controllers
                 TotalQuantityMin = totalQuantityMin,
                 TotalQuantityMax = totalQuantityMax,
                 Page = Math.Max(1, page),
-                PageSize = pageSize > 0 ? pageSize : 10
+                PageSize = IPagination.ListPageSize
             };
 
             // 1. Tải danh sách phiếu nhập kho từ API
-            var receiptQuery = SearchQueryString.Build(new ReceiptSearchFilter
+            var receiptsResult = await IPagination.LoadAsync(vm.Page, requested =>
             {
-                Page = vm.Page, PageSize = vm.PageSize, Keyword = vm.Keyword,
-                SupplierId = vm.SupplierId, CreatedByUserId = vm.CreatedByUserId,
-                FromDate = vm.FromDate.HasValue ? DateOnly.FromDateTime(vm.FromDate.Value) : null,
-                ToDate = vm.ToDate.HasValue ? DateOnly.FromDateTime(vm.ToDate.Value) : null,
-                TotalAmountMin = vm.TotalAmountMin, TotalAmountMax = vm.TotalAmountMax,
-                TotalQuantityMin = vm.TotalQuantityMin, TotalQuantityMax = vm.TotalQuantityMax
+                var receiptQuery = SearchQueryString.Build(new ReceiptSearchFilter
+                {
+                    Page = requested, PageSize = vm.PageSize, Keyword = vm.Keyword,
+                    SupplierId = vm.SupplierId, CreatedByUserId = vm.CreatedByUserId,
+                    FromDate = vm.FromDate.HasValue ? DateOnly.FromDateTime(vm.FromDate.Value) : null,
+                    ToDate = vm.ToDate.HasValue ? DateOnly.FromDateTime(vm.ToDate.Value) : null,
+                    TotalAmountMin = vm.TotalAmountMin, TotalAmountMax = vm.TotalAmountMax,
+                    TotalQuantityMin = vm.TotalQuantityMin, TotalQuantityMax = vm.TotalQuantityMax
+                });
+                return _apiClient.GetAsync<PaginatedResult<ImportReceiptDto>>($"/api/management/search/receipts?{receiptQuery}");
             });
-            var receiptsResult = await _apiClient.GetAsync<PaginatedResult<ImportReceiptDto>>($"/api/management/search/receipts?{receiptQuery}");
             if (receiptsResult.Success && receiptsResult.Data != null)
             {
                 vm.Receipts = receiptsResult.Data;
+                vm.Page = vm.Receipts.PageIndex;
             }
             else
             {
                 vm.Receipts = new PaginatedResult<ImportReceiptDto>();
+                ViewData["ListLoadFailed"] = true;
             }
 
             // 2. Tải danh sách nhà cung cấp để nạp vào bộ lọc
@@ -99,7 +104,7 @@ namespace BookKiosk.CMS.Controllers
             if (!result.Success || result.Data == null)
             {
                 TempData["Error"] = result.Message ?? "Không tìm thấy thông tin phiếu nhập kho yêu cầu.";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             return View(result.Data);
@@ -120,7 +125,7 @@ namespace BookKiosk.CMS.Controllers
         public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId = null, int? areaId = null,
             int page = 1, int pageSize = 10)
         {
-            var result = await _apiClient.GetBooksAsync(Math.Max(1, page), Math.Clamp(pageSize, 1, 50),
+            var result = await _apiClient.GetBooksAsync(Math.Max(1, page), IPagination.ListPageSize,
                 keyword?.Trim(), categoryId, areaId);
             if (!result.Success || result.Data == null)
                 return Json(new { success = false, message = result.Message ?? "Không thể tải danh sách sách." });
@@ -168,7 +173,7 @@ namespace BookKiosk.CMS.Controllers
             if (result.Success)
             {
                 TempData["Success"] = $"Lập phiếu nhập kho thành công! Mã phiếu #{result.Data}.";
-                return RedirectToAction(nameof(Index));
+                return ReturnToList();
             }
 
             TempData["Error"] = result.Message ?? "Không thể lưu phiếu nhập kho.";
@@ -202,21 +207,24 @@ namespace BookKiosk.CMS.Controllers
                 StockStatus = stockStatus, PhysicalStockMin = physicalStockMin, PhysicalStockMax = physicalStockMax,
                 ReservedStockMin = reservedStockMin, ReservedStockMax = reservedStockMax,
                 AvailableStockMin = availableStockMin, AvailableStockMax = availableStockMax,
-                Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100)
+                Page = Math.Max(1, page), PageSize = IPagination.ListPageSize
             };
 
             // 1. Gọi API lấy dữ liệu tồn kho (nguồn thẩm quyền duy nhất)
             try
             {
-                var stockQuery = SearchQueryString.Build(new StockSearchFilter
+                var stockResult = await IPagination.LoadAsync(vm.Page, requested =>
                 {
-                    Page = vm.Page, PageSize = vm.PageSize, Keyword = vm.Keyword, LowOnly = vm.LowOnly,
-                    CategoryId = vm.CategoryId, AreaId = vm.AreaId, IsActive = vm.IsActive,
-                    StockStatus = vm.StockStatus, PhysicalStockMin = vm.PhysicalStockMin, PhysicalStockMax = vm.PhysicalStockMax,
-                    ReservedStockMin = vm.ReservedStockMin, ReservedStockMax = vm.ReservedStockMax,
-                    AvailableStockMin = vm.AvailableStockMin, AvailableStockMax = vm.AvailableStockMax
+                    var stockQuery = SearchQueryString.Build(new StockSearchFilter
+                    {
+                        Page = requested, PageSize = IPagination.ListPageSize, Keyword = vm.Keyword, LowOnly = vm.LowOnly,
+                        CategoryId = vm.CategoryId, AreaId = vm.AreaId, IsActive = vm.IsActive,
+                        StockStatus = vm.StockStatus, PhysicalStockMin = vm.PhysicalStockMin, PhysicalStockMax = vm.PhysicalStockMax,
+                        ReservedStockMin = vm.ReservedStockMin, ReservedStockMax = vm.ReservedStockMax,
+                        AvailableStockMin = vm.AvailableStockMin, AvailableStockMax = vm.AvailableStockMax
+                    });
+                    return _apiClient.GetAsync<PaginatedResult<StockItemDto>>($"/api/management/search/stock?{stockQuery}");
                 });
-                var stockResult = await _apiClient.GetAsync<PaginatedResult<StockItemDto>>($"/api/management/search/stock?{stockQuery}");
                 if (stockResult.Success && stockResult.Data != null)
                 {
                     vm.Stock = stockResult.Data;
@@ -319,5 +327,15 @@ namespace BookKiosk.CMS.Controllers
         }
 
         #endregion
+        private IActionResult ReturnToList()
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Request.Query["listQuery"].ToString());
+            var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary();
+            foreach (var key in new[] { "page", "supplierId", "fromDate", "toDate" })
+                if (query.TryGetValue(key, out var value))
+                    values[key] = value.ToString();
+            return RedirectToAction(nameof(Index), values);
+        }
+
     }
 }

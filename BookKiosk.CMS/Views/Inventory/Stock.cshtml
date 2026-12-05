@@ -1,5 +1,6 @@
 @model StockListViewModel
 @{
+    ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Giám sát Tồn kho & Kiểm kê";
 }
 
@@ -134,7 +135,7 @@
 </div>
 
 <!-- Stock Table Card -->
-<div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
+<div class="card cms-list-panel border-0 shadow-sm" style="border-radius: var(--bk-radius);">
     <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center gap-2">
             <h6 class="mb-0 fw-bold text-dark">Dữ liệu kiểm kê kho</h6>
@@ -153,7 +154,7 @@
         </div>
     </div>
 
-    <div class="card-body p-0">
+    <div class="card-body cms-list-body p-0">
         @if (Model.IsUnavailable)
         {
             <div class="py-4 text-center m-4">
@@ -167,7 +168,7 @@
         }
         else
         {
-            <div class="table-responsive">
+            <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light text-secondary small text-uppercase fw-semibold">
                         <tr>

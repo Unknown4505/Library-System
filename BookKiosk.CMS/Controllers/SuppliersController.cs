@@ -9,7 +9,7 @@ using BookKiosk.Application.DTOs.Search;
 
 namespace BookKiosk.CMS.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Admin,Manager")]
     [Route("[controller]")]
     [Route("Supplier")]
     public class SuppliersController : Controller
@@ -35,7 +35,7 @@ namespace BookKiosk.CMS.Controllers
             return View(await LoadListAsync(new SupplierListViewModel { SearchKeyword = keyword?.Trim(), IsActive = isActive,
                 HasImportReceipts = hasImportReceipts, LastImportFrom = lastImportFrom, LastImportTo = lastImportTo,
                 ReceiptCountMin = receiptCountMin, ReceiptCountMax = receiptCountMax,
-                Page = Math.Max(1, page), PageSize = Math.Clamp(pageSize, 1, 100) }));
+                Page = Math.Max(1, page), PageSize = IPagination.ListPageSize }));
         }
 
         /// <summary>
@@ -94,32 +94,39 @@ namespace BookKiosk.CMS.Controllers
         }
 
         /// <summary>
-        /// Vô hiệu hóa nhà cung cấp (Soft delete)
+        /// Thay đổi trạng thái nhà cung cấp
         /// </summary>
-        [HttpPost("Delete/{id:int}")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HttpPost("Status/{id:int}")]
+        [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Status(int id, bool isActive, string? returnUrl = null)
         {
-            var result = await _apiClient.DeleteSupplierAsync(id);
+            var result = await _apiClient.SetSupplierStatusAsync(id, isActive);
             if (result.Success)
             {
-                TempData["Success"] = "Đã vô hiệu hóa nhà cung cấp thành công!";
+                TempData["Success"] = isActive ? "Đã khôi phục nhà cung cấp thành công!" : "Đã vô hiệu hóa nhà cung cấp thành công!";
             }
             else
             {
-                TempData["Error"] = result.Message ?? "Vô hiệu hóa nhà cung cấp thất bại.";
+                TempData["Error"] = result.Message ?? (isActive ? "Khôi phục nhà cung cấp thất bại." : "Vô hiệu hóa nhà cung cấp thất bại.");
             }
 
-            return RedirectToAction(nameof(Index));
+            return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index));
         }
 
         private async Task<SupplierListViewModel> LoadListAsync(SupplierListViewModel model)
         {
-            var query = SearchQueryString.Build(new SupplierSearchFilter { Keyword = model.SearchKeyword, IsActive = model.IsActive,
-                HasImportReceipts = model.HasImportReceipts, LastImportFrom = model.LastImportFrom, LastImportTo = model.LastImportTo,
-                ReceiptCountMin = model.ReceiptCountMin, ReceiptCountMax = model.ReceiptCountMax, Page = model.Page, PageSize = model.PageSize });
-            var result = await _apiClient.GetAsync<PaginatedResult<SupplierSearchItemDto>>($"/api/management/search/suppliers?{query}");
+            model.PageSize = IPagination.ListPageSize;
+            var result = await IPagination.LoadAsync(model.Page, requested =>
+            {
+                var query = SearchQueryString.Build(new SupplierSearchFilter { Keyword = model.SearchKeyword, IsActive = model.IsActive,
+                    HasImportReceipts = model.HasImportReceipts, LastImportFrom = model.LastImportFrom, LastImportTo = model.LastImportTo,
+                    ReceiptCountMin = model.ReceiptCountMin, ReceiptCountMax = model.ReceiptCountMax,
+                    Page = requested, PageSize = IPagination.ListPageSize });
+                return _apiClient.GetAsync<PaginatedResult<SupplierSearchItemDto>>($"/api/management/search/suppliers?{query}");
+            });
             if (result.Success && result.Data != null) model.Results = result.Data;
             else model.LoadError = "Không thể tải danh sách nhà cung cấp. Dữ liệu bạn đang nhập vẫn được giữ lại.";
             return model;

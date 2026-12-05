@@ -24,20 +24,23 @@ namespace BookKiosk.CMS.Services
         Task<ApiResult<CategoryDto>> CreateCategoryAsync(CreateCategoryDto dto);
         Task<ApiResult<CategoryDto>> UpdateCategoryAsync(int id, UpdateCategoryDto dto);
         Task<ApiResult<bool>> DeleteCategoryAsync(int id);
+        Task<ApiResult<bool>> SetCategoryStatusAsync(int id, bool isActive);
 
         // --- Areas (Khu vực / Kệ sách) ---
         Task<ApiResult<IEnumerable<AreaDto>>> GetAreasAsync();
         Task<ApiResult<AreaDto>> CreateAreaAsync(CreateAreaDto dto);
         Task<ApiResult<AreaDto>> UpdateAreaAsync(int id, UpdateAreaDto dto);
         Task<ApiResult<bool>> DeleteAreaAsync(int id);
+        Task<ApiResult<bool>> SetAreaStatusAsync(int id, bool isActive);
 
         // --- Books (Quản lý sách Catalog & Barcode Scanner) ---
-        Task<ApiResult<PaginatedResult<BookDto>>> GetBooksAsync(int page = 1, int pageSize = 12, string? keyword = null, int? categoryId = null, int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool? availableOnly = null);
+        Task<ApiResult<PaginatedResult<BookDto>>> GetBooksAsync(int page = 1, int pageSize = IPagination.ListPageSize, string? keyword = null, int? categoryId = null, int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool? availableOnly = null);
         Task<ApiResult<BookDto>> GetBookByIdAsync(int id);
         Task<ApiResult<BookDto>> GetBookByBarcodeAsync(string barcode);
         Task<ApiResult<int>> CreateBookAsync(CreateBookDto dto);
         Task<ApiResult<bool>> UpdateBookAsync(int id, UpdateBookDto dto);
         Task<ApiResult<bool>> DeleteBookAsync(int id);
+        Task<ApiResult<bool>> SetBookStatusAsync(int id, bool isActive);
         Task<ApiResult<string>> UploadBookImageAsync(IFormFile file);
 
         // --- Suppliers (Nhà cung cấp - Phân hệ F) ---
@@ -45,6 +48,7 @@ namespace BookKiosk.CMS.Services
         Task<ApiResult<SupplierDto>> CreateSupplierAsync(CreateSupplierDto dto);
         Task<ApiResult<SupplierDto>> UpdateSupplierAsync(int id, UpdateSupplierDto dto);
         Task<ApiResult<bool>> DeleteSupplierAsync(int id);
+        Task<ApiResult<bool>> SetSupplierStatusAsync(int id, bool isActive);
 
         // --- Inventory Stock & Adjustment (Tồn kho & Kiểm kê) ---
         Task<ApiResult<IEnumerable<StockItemDto>>> GetStockAsync(bool lowOnly = false, string? keyword = null);

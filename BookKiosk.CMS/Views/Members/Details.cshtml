@@ -56,7 +56,7 @@
                     </div>
                     <div class="text-end">
                         <small class="text-uppercase opacity-75 d-block">Quy đổi</small>
-                        <span class="fs-5 fw-bold text-success-light">@Model.Member.PointMoneyValue.ToString("N0") ₫</span>
+                        <span class="fs-5 fw-bold text-success-light">@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫</span>
                     </div>
                 </div>
             </div>
@@ -72,7 +72,7 @@
                             <h3 class="fw-bold mb-0 text-dark mt-2">@Model.Member.Points.ToString("N0")</h3>
                         </div>
                         <div class="small text-success fw-semibold mt-2">
-                            <i class="fas fa-coins me-1"></i> ~@Model.Member.PointMoneyValue.ToString("N0") ₫
+                            <i class="fas fa-coins me-1"></i> ~@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫
                         </div>
                     </div>
                 </div>
@@ -189,14 +189,9 @@
                 </div>
             }
         </div>
-        @if (Model.PointHistory.TotalPages > 1)
+        @if (Model.PointHistory.TotalCount > 0)
         {
-            <div class="card-footer bg-white"><nav><ul class="pagination justify-content-end mb-0">
-                @for (var p = 1; p <= Model.PointHistory.TotalPages; p++)
-                {
-                    <li class="page-item @(p == Model.PointHistory.Page ? "active" : "")"><a class="page-link" asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" asp-route-page="@p" asp-route-keyword="@Model.Keyword" asp-route-transactionType="@Model.TransactionType" asp-route-fromDate="@Model.FromDate" asp-route-toDate="@Model.ToDate" asp-route-minPoints="@Model.MinPoints" asp-route-maxPoints="@Model.MaxPoints">@p</a></li>
-                }
-            </ul></nav></div>
+            <div class="card-footer bg-white"><partial name="_Pagination" model="Model.PointHistoryPage" /></div>
         }
     </div>
 </div>

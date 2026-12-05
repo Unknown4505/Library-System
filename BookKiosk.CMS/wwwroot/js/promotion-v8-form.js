@@ -5,7 +5,8 @@
     const rows = document.getElementById('product-discount-rows');
     const modalElement = document.getElementById('book-search-modal');
     const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
-    let page = 1, totalPages = 1, controller, searchVersion = 0;
+    const searchResults = document.getElementById('book-search-results');
+    const searchPaging = document.getElementById('book-search-paging');
     const type = () => Number(form.querySelector('[name="PromotionType"]:checked')?.value || 1);
     const money = input => window.BookKioskMoneyInput?.getValue(input)?.value ?? 0;
     const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
@@ -33,43 +34,73 @@
         rows.append(row); window.BookKioskMoneyInput?.enhance(row); reindex();
     }
 
-    async function search(targetPage = 1) {
-        controller?.abort(); controller = new AbortController();
-        const requestVersion = ++searchVersion;
-        const keyword = document.getElementById('book-search-keyword').value.trim();
-        const params = new URLSearchParams({ keyword, page: String(targetPage), pageSize: '10' });
-        const category = document.getElementById('book-search-category').value;
-        const area = document.getElementById('book-search-area').value;
-        const priceMin = window.BookKioskMoneyInput?.getValue(document.getElementById('book-search-price-min'));
-        const priceMax = window.BookKioskMoneyInput?.getValue(document.getElementById('book-search-price-max'));
-        if (category) params.set('categoryId', category);
-        if (area) params.set('areaId', area);
-        if (priceMin?.value != null) params.set('sellingPriceMin', String(priceMin.value));
-        if (priceMax?.value != null) params.set('sellingPriceMax', String(priceMax.value));
-        params.set('availableOnly', String(document.getElementById('book-search-available').checked));
-        let response, result;
-        try {
-            response = await fetch(`/Promotions/SearchBooks?${params}`, { signal: controller.signal });
-            result = await response.json();
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-            throw error;
+    const bookPagination = window.CmsPagination.create(searchPaging, {
+        async loadPage(query, signal) {
+            const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== ''));
+            const response = await fetch('/Promotions/SearchBooks?' + params, {
+                signal,
+                headers: { Accept: 'application/json' }
+            });
+            if (response.redirected || response.status === 401 || response.status === 403)
+                throw new Error('Phiên đăng nhập đã hết hạn hoặc bạn không có quyền tìm sách.');
+            const result = await response.json();
+            if (!response.ok || !result.success)
+                throw new Error(result.message || 'Không tải được danh sách sách.');
+            return result;
+        },
+        render(data) {
+            searchResults.replaceChildren();
+            if (!data.items.length) {
+                searchResults.className = 'text-muted py-3';
+                searchResults.textContent = 'Không tìm thấy sách phù hợp.';
+                return;
+            }
+            searchResults.className = 'list-group';
+            for (const book of data.items) {
+                const selected = rows.querySelector(`[data-book-id="${book.bookId}"]`) != null;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'list-group-item list-group-item-action d-flex justify-content-between';
+                button.disabled = selected;
+                button.append(document.createTextNode(
+                    `${book.title} — ${Number(book.sellingPrice).toLocaleString('vi-VN')} đ${selected ? ' — Đã chọn' : ''}`));
+                button.addEventListener('click', () => {
+                    addBook(book);
+                    button.disabled = true;
+                    button.textContent += ' — Đã chọn';
+                });
+                searchResults.append(button);
+            }
+        },
+        loading(active) {
+            searchResults.setAttribute('aria-busy', String(active));
+            if (active) {
+                searchResults.className = 'text-muted py-3';
+                searchResults.textContent = 'Đang tải danh sách sách…';
+            }
+        },
+        message(error) {
+            searchResults.className = 'text-danger py-3';
+            searchResults.textContent = error.message || 'Không tải được danh sách sách.';
         }
-        if (requestVersion !== searchVersion) return;
-        if (!response.ok || !result.success) throw new Error(result.message || 'Không tải được danh sách sách.');
-        page = result.page; totalPages = result.totalPages || 1;
-        const region = document.getElementById('book-search-results'); region.replaceChildren();
-        for (const book of result.items || []) {
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'list-group-item list-group-item-action d-flex justify-content-between';
-            button.append(document.createTextNode(`${book.title} — ${Number(book.sellingPrice).toLocaleString('vi-VN')} đ`));
-            button.addEventListener('click', () => addBook(book)); region.append(button);
-        }
-        const paging = document.getElementById('book-search-paging'); paging.replaceChildren();
-        for (const [label, target, disabled] of [['Trước', page - 1, page <= 1], [`Trang ${page}/${totalPages}`, page, true], ['Sau', page + 1, page >= totalPages]]) {
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary me-2'; button.textContent = label; button.disabled = disabled;
-            if (!disabled) button.addEventListener('click', () => search(target)); paging.append(button);
-        }
-    }
+    });
+
+    const searchBooks = () => {
+        const priceMinInput = document.getElementById('book-search-price-min');
+        const priceMaxInput = document.getElementById('book-search-price-max');
+        const priceMin = window.BookKioskMoneyInput?.getValue(priceMinInput);
+        const priceMax = window.BookKioskMoneyInput?.getValue(priceMaxInput);
+        if (priceMin && !priceMin.valid) return priceMinInput.reportValidity();
+        if (priceMax && !priceMax.valid) return priceMaxInput.reportValidity();
+        return bookPagination.reset({
+            keyword: document.getElementById('book-search-keyword').value.trim(),
+            categoryId: document.getElementById('book-search-category').value,
+            areaId: document.getElementById('book-search-area').value,
+            sellingPriceMin: priceMin?.value ?? '',
+            sellingPriceMax: priceMax?.value ?? '',
+            availableOnly: document.getElementById('book-search-available').checked
+        });
+    };
 
     function preview() {
         document.getElementById('promotion-preview-name').textContent = form.querySelector('[name="Name"]').value.trim() || 'Tên chương trình';
@@ -130,7 +161,11 @@
     form.addEventListener('input', preview);
     form.addEventListener('submit', validateBusinessRules);
     rows.addEventListener('click', event => { if (event.target.closest('.remove-book')) { event.target.closest('tr').remove(); reindex(); } });
-    document.getElementById('open-book-search').addEventListener('click', () => { modal.show(); search(1).catch(error => document.getElementById('book-search-results').textContent = error.message); });
-    document.getElementById('book-search-run').addEventListener('click', () => search(1).catch(error => document.getElementById('book-search-results').textContent = error.message));
+    document.getElementById('open-book-search').addEventListener('click', () => {
+        modal.show();
+        searchBooks();
+    });
+    document.getElementById('book-search-run').addEventListener('click', searchBooks);
+    modalElement.addEventListener('hide.bs.modal', () => bookPagination.cancel());
     toggle(); reindex();
 })();

@@ -73,11 +73,7 @@
         });
         form.querySelectorAll('[data-field-error]').forEach(el => el.textContent = '');
         form.querySelector('[data-form-error]').classList.add('d-none');
-        form.querySelector('input[type="checkbox"]').checked = button.dataset.active === 'true';
         bootstrap.Modal.getOrCreateInstance(form.closest('.modal')).show();
-    }));
-    document.querySelectorAll('[data-supplier-delete]').forEach(button => button.addEventListener('click', () => {
-        showConfirmModal(button.dataset.url, `Bạn có chắc chắn muốn vô hiệu hóa nhà cung cấp "${button.dataset.name}" không?`, 'Vô hiệu hóa', 'btn-warning');
     }));
     document.getElementById('supplierSearchInput')?.addEventListener('input', event => {
         const query = event.target.value.toLowerCase().trim();

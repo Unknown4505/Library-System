@@ -25,10 +25,11 @@ public sealed class SalaryPaymentsController(IConfiguration configuration, Human
         if (!IsAdmin)
         {
             if (id.HasValue) return Forbid();
-            return Forward(await api.GetSalaryPaymentsAsync("/api/management/search/salary/me" + Request.QueryString, cancellationToken));
+            return Forward(await api.GetSalaryPaymentsAsync(PagedRoute("/api/management/search/salary/me",
+                "keyword", "payMonth", "payYear", "netSalaryMin", "netSalaryMax", "paidFrom", "paidTo"), cancellationToken));
         }
-        var route = id.HasValue ? $"/api/salary-payments/{id.Value}" : QueryHelpers.AddQueryString("/api/management/search/salary",
-            AllowedQuery("keyword", "employeeId", "employmentType", "payMonth", "payYear", "status", "netSalaryMin", "netSalaryMax", "paidFrom", "paidTo", "page", "pageSize"));
+        var route = id.HasValue ? $"/api/salary-payments/{id.Value}" : PagedRoute("/api/management/search/salary",
+            "keyword", "employeeId", "employmentType", "payMonth", "payYear", "status", "netSalaryMin", "netSalaryMax", "paidFrom", "paidTo");
         return Forward(await api.GetSalaryPaymentsAsync(route, cancellationToken));
     }
 
@@ -49,6 +50,13 @@ public sealed class SalaryPaymentsController(IConfiguration configuration, Human
 
     private Dictionary<string, string?> AllowedQuery(params string[] keys) => keys
         .Where(Request.Query.ContainsKey).ToDictionary(key => key, key => (string?)Request.Query[key].ToString());
+    private string PagedRoute(string path, params string[] filters)
+    {
+        var query = AllowedQuery(filters);
+        query["page"] = int.TryParse(Request.Query["page"], out var page) ? Math.Max(1, page).ToString() : "1";
+        query["pageSize"] = "10";
+        return QueryHelpers.AddQueryString(path, query);
+    }
     private IActionResult Forward(HumanResourcesApiResult result) =>
         StatusCode(result.Status, new { data = result.Data, message = result.Error, fieldErrors = result.FieldErrors });
 }

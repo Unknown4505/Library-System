@@ -26,17 +26,23 @@ public sealed class EmployeesController(
     {
         if (IsMock) return NotFound();
         if (id is <= 0) return BadRequest();
-        var route = id.HasValue ? $"/api/employees/{id.Value}" : QueryHelpers.AddQueryString("/api/employees",
-            AllowedQuery("keyword", "employmentType", "isActive", "page", "pageSize"));
+        var route = id.HasValue ? $"/api/employees/{id.Value}" : PagedRoute("/api/employees", 10,
+            "keyword", "employmentType", "isActive");
         return Forward(await api.GetEmployeesAsync(route, cancellationToken));
+    }
+
+    [HttpGet("/Employees/Lookup")]
+    public async Task<IActionResult> Lookup(CancellationToken cancellationToken)
+    {
+        if (IsMock) return NotFound();
+        return Forward(await api.GetEmployeesAsync(PagedRoute("/api/employees", 10, "keyword", "isActive"), cancellationToken));
     }
 
     [HttpGet("/Employees/Accounts")]
     public async Task<IActionResult> Accounts(CancellationToken cancellationToken)
     {
         if (IsMock) return NotFound();
-        var route = QueryHelpers.AddQueryString("/api/employees/account-candidates",
-            AllowedQuery("keyword", "currentEmployeeId", "page", "pageSize"));
+        var route = PagedRoute("/api/employees/account-candidates", 10, "keyword", "currentEmployeeId");
         return Forward(await api.GetEmployeesAsync(route, cancellationToken));
     }
 
@@ -82,6 +88,14 @@ public sealed class EmployeesController(
 
     private Dictionary<string, string?> AllowedQuery(params string[] keys) => keys
         .Where(Request.Query.ContainsKey).ToDictionary(key => key, key => (string?)Request.Query[key].ToString());
+
+    private string PagedRoute(string path, int pageSize, params string[] filters)
+    {
+        var query = AllowedQuery(filters);
+        query["page"] = int.TryParse(Request.Query["page"], out var page) ? Math.Max(1, page).ToString() : "1";
+        query["pageSize"] = pageSize.ToString();
+        return QueryHelpers.AddQueryString(path, query);
+    }
 
     private IActionResult Forward(HumanResourcesApiResult result) =>
         StatusCode(result.Status, new { data = result.Data, message = result.Error, fieldErrors = result.FieldErrors });

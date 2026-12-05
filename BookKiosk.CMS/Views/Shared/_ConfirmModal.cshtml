@@ -42,4 +42,15 @@
         const modal = new bootstrap.Modal(document.getElementById('confirmModal'));
         modal.show();
     }
+
+    document.addEventListener('click', function (event) {
+        const trigger = event.target.closest('[data-confirm-action]');
+        if (!trigger) return;
+        showConfirmModal(
+            trigger.dataset.confirmAction,
+            trigger.dataset.confirmMessage || 'Bạn có chắc chắn muốn thực hiện hành động này?',
+            trigger.dataset.confirmText || 'Đồng ý',
+            trigger.dataset.confirmClass || 'btn-danger'
+        );
+    });
 </script>

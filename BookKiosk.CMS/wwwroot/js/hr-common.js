@@ -92,6 +92,36 @@
         return result.data;
     }
 
+    async function lookupAll(url, query = {}, options = {}) {
+        const pageSize = 10;
+        const records = [];
+        const seen = new Set();
+        let page = 1;
+        let totalPages = 1;
+        do {
+            const params = new URLSearchParams({ ...query, page, pageSize });
+            [...params.entries()].forEach(([key, item]) => {
+                if (item == null || item === '') params.delete(key);
+            });
+            const data = await request(`${url}?${params}`, { signal: options.signal });
+            const expectedPages = Math.ceil(Number(data?.totalCount) / pageSize);
+            if (!Array.isArray(data?.items) || data.page !== page || data.pageSize !== pageSize ||
+                !Number.isSafeInteger(data.totalCount) || data.totalCount < 0 ||
+                !Number.isSafeInteger(data.totalPages) || data.totalPages !== expectedPages ||
+                data.items.length !== Math.max(0, Math.min(pageSize, data.totalCount - (page - 1) * pageSize)))
+                throw new Error('API nhân viên không trả metadata lookup hợp lệ.');
+            for (const record of data.items) {
+                const key = Number(record.employeeId ?? record.userId);
+                if (!Number.isSafeInteger(key) || key <= 0 || seen.has(key)) continue;
+                seen.add(key);
+                records.push(record);
+            }
+            totalPages = data.totalPages;
+            page++;
+        } while (page <= totalPages);
+        return records;
+    }
+
     async function run(action, options = {}) {
         const target = options.button;
         if (target?.disabled) return;
@@ -144,5 +174,5 @@
         input.removeAttribute('aria-invalid');
     });
 
-    window.BookKioskHR = { root, get, set, value, request, run, table, notice, clearErrors, showFieldErrors, FieldError };
+    window.BookKioskHR = { root, get, set, value, request, lookupAll, run, table, notice, clearErrors, showFieldErrors, FieldError };
 })();

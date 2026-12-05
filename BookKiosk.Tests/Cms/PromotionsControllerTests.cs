@@ -10,6 +10,7 @@ using BookKiosk.CMS.Models.Common;
 using BookKiosk.CMS.Models.Promotions;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Promotions;
+using BookKiosk.Application.DTOs.Search;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,57 @@ namespace BookKiosk.Tests.Cms
         };
 
         #region 1. RBAC Tests
+
+        [Fact]
+        public async Task Index_Manager_UsesEffectiveServerPaginationWithoutLoadingAllPromotions()
+        {
+            string? requestedUrl = null;
+            _apiClientMock
+                .Setup(client => client.GetAsync<PaginatedResult<PromotionSearchItemDto>>(It.IsAny<string>()))
+                .Callback<string>(url => requestedUrl = url)
+                .ReturnsAsync(ApiResult<PaginatedResult<PromotionSearchItemDto>>.Ok(new()
+                {
+                    Items = new List<PromotionSearchItemDto>
+                    {
+                        new() { PromotionId = 11, Name = "Khuyến mãi 11", IsActive = true },
+                        new() { PromotionId = 12, Name = "Khuyến mãi 12", IsActive = true }
+                    },
+                    Page = 2,
+                    PageSize = 10,
+                    TotalCount = 12,
+                    TotalPages = 2
+                }));
+            var controller = CreateController("Manager");
+
+            var result = await controller.Index(keyword: "sách", page: 2) as ViewResult;
+
+            result.Should().NotBeNull();
+            var model = result!.Model.Should().BeOfType<PromotionListViewModel>().Subject;
+            model.Results.Page.Should().Be(2);
+            model.Results.TotalCount.Should().Be(12);
+            model.CurrentStatus.Should().Be("active");
+            requestedUrl.Should().StartWith("/api/management/search/promotions/active?");
+            requestedUrl.Should().Contain("keyword=s%C3%A1ch");
+            requestedUrl.Should().Contain("page=2");
+            requestedUrl.Should().Contain("pageSize=10");
+            _apiClientMock.Verify(client => client.GetActivePromotionsAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task Index_Manager_ApiFailure_ShowsUnavailableStateInsteadOfFakeEmptyResult()
+        {
+            _apiClientMock
+                .Setup(client => client.GetAsync<PaginatedResult<PromotionSearchItemDto>>(It.IsAny<string>()))
+                .ReturnsAsync(ApiResult<PaginatedResult<PromotionSearchItemDto>>.Fail("offline", 503));
+            var controller = CreateController("Manager");
+
+            var result = await controller.Index(page: 1) as ViewResult;
+
+            var model = result!.Model.Should().BeOfType<PromotionListViewModel>().Subject;
+            model.LoadError.Should().NotBeNullOrWhiteSpace();
+            model.Results.TotalCount.Should().Be(0);
+            _apiClientMock.Verify(client => client.GetActivePromotionsAsync(), Times.Never);
+        }
 
         [Fact]
         public void Create_StaffRole_RedirectsToIndexWithToastError()
@@ -553,7 +605,7 @@ namespace BookKiosk.Tests.Cms
             var paginated = new PaginatedResult<BookDto>
             {
                 Page = 1,
-                PageSize = 5,
+                PageSize = 10,
                 TotalCount = 1,
                 TotalPages = 1,
                 Items = new List<BookDto>
@@ -571,16 +623,21 @@ namespace BookKiosk.Tests.Cms
             };
 
             _apiClientMock
-                .Setup(a => a.GetBooksAsync(1, 5, "C#", null, null))
+                .Setup(a => a.GetBooksAsync(1, 10, "C#", null, null))
                 .ReturnsAsync(ApiResult<PaginatedResult<BookDto>>.Ok(paginated));
 
-            var result = await controller.SearchBooks("C#", 1, 5) as JsonResult;
+            var result = await controller.SearchBooks("C#", 1, 10) as JsonResult;
 
             result.Should().NotBeNull();
             var json = JsonSerializer.Serialize(result!.Value, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
             json.Should().Contain("\"success\":true");
+            json.Should().Contain("\"page\":1");
+            json.Should().Contain("\"pageSize\":10");
+            json.Should().Contain("\"totalCount\":1");
+            json.Should().Contain("\"totalPages\":1");
             json.Should().Contain("Lập trình C# nâng cao");
             json.Should().Contain("\"bookId\":12");
+            _apiClientMock.Verify(a => a.GetBooksAsync(1, 10, "C#", null, null), Times.Once);
         }
 
         [Theory]
@@ -617,6 +674,29 @@ namespace BookKiosk.Tests.Cms
                 {
                     new() { TierLevel = 1, MinOrderValue = 100000, DiscountAmount = 10000 },
                     new() { TierLevel = 2, MinOrderValue = 90000, DiscountAmount = 20000 }
+                }
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Create_OrderDiscount_DecimalTierMoney_DoesNotCallApi()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Tier decimal invalid",
+                PromotionType = 1,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                OrderDiscountTiers = new()
+                {
+                    new() { TierLevel = 1, MinOrderValue = 100000.5m, DiscountAmount = 10000 },
+                    new() { TierLevel = 2, MinOrderValue = 300000, DiscountAmount = 30000 },
+                    new() { TierLevel = 3, MinOrderValue = 500000, DiscountAmount = 60000 }
                 }
             };
 
@@ -669,6 +749,26 @@ namespace BookKiosk.Tests.Cms
                 VoucherDiscountAmount = 10000,
                 VoucherPerMemberLimit = 1,
                 VoucherMemberOnly = false
+            };
+
+            (await controller.Create(vm)).Should().BeOfType<ViewResult>();
+            controller.ModelState.IsValid.Should().BeFalse();
+            _apiClientMock.Verify(x => x.CreatePromotionAsync(It.IsAny<CreatePromotionDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Create_Voucher_DecimalMoney_DoesNotCallApi()
+        {
+            var controller = CreateController();
+            var vm = new PromotionFormViewModel
+            {
+                Name = "Voucher decimal invalid",
+                PromotionType = 3,
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today.AddDays(7),
+                VoucherCode = "DECIMAL10",
+                VoucherMinOrderValue = 100000.5m,
+                VoucherDiscountAmount = 10000
             };
 
             (await controller.Create(vm)).Should().BeOfType<ViewResult>();

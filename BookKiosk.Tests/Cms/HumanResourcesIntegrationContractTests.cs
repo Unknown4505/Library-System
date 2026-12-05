@@ -63,16 +63,21 @@ public sealed class HumanResourcesIntegrationContractTests
         var employees=ReadCms("wwwroot","js","employees.js");
         var shifts=ReadCms("wwwroot","js","work-shifts.js");
         var salary=ReadCms("wwwroot","js","salary-payments.js");
+        var common=ReadCms("wwwroot","js","hr-common.js");
         var salaryController=ReadCms("Controllers","SalaryPaymentsController.cs");
 
-        employees.Should().Contain("pageSize: 10");
-        shifts.Should().Contain("page, pageSize: 10");
-        salary.Should().Contain("page, pageSize: 10");
+        employees.Should().Contain("CmsPagination.create");
+        shifts.Should().Contain("CmsPagination.create");
+        salary.Should().Contain("CmsPagination.create");
+        common.Should().Contain("async function lookupAll").And.Contain("const pageSize = 10");
+        shifts.Should().Contain("lookupAll('/Employees/Lookup'");
+        salary.Should().Contain("lookupAll('/Employees/Lookup'");
         employees.Should().Contain("accountPage, pageSize: 10");
         employees.Should().Contain("data.hasNextPage");
-        salary.Should().Contain("const items = data.items ??");
+        salary.Should().NotContain("Array.isArray(data)");
         salaryController.Should().Contain("/api/management/search/salary/me");
-        salaryController.Should().Contain("+ Request.QueryString");
+        salaryController.Should().Contain("query[\"pageSize\"] = \"10\"");
+        salaryController.Should().NotContain("+ Request.QueryString");
     }
 
     [Fact]

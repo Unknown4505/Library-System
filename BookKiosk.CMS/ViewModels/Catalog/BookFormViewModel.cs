@@ -37,10 +37,12 @@ namespace BookKiosk.CMS.ViewModels.Catalog
 
         [Range(0, double.MaxValue, ErrorMessage = "Giá nhập phải lớn hơn hoặc bằng 0")]
         [Display(Name = "Giá nhập (VNĐ)")]
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal CostPrice { get; set; }
 
         [Range(0, double.MaxValue, ErrorMessage = "Giá bán phải lớn hơn hoặc bằng 0")]
         [Display(Name = "Giá bán (VNĐ)")]
+        [BookKiosk.CMS.Models.Common.VndAmount]
         public decimal SellingPrice { get; set; }
 
         [Range(0, int.MaxValue, ErrorMessage = "Số lượng tồn kho không hợp lệ")]

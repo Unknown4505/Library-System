@@ -35,7 +35,7 @@ namespace BookKiosk.CMS.Models.Api.Orders
         public string? OrderCode { get; set; }      // CHỈ tìm kiếm theo mã đơn hàng ORD-yyyyMMdd-XXXX
         public bool? NeedsSupportOnly { get; set; } // Lọc riêng cho tab "Cần hỗ trợ"
         public int Page { get; set; } = 1;
-        public int PageSize { get; set; } = 20;     // Tối đa 100
+        public int PageSize { get; set; } = IPagination.ListPageSize;
     }
 
     public class OrderListItemDto
