@@ -256,61 +256,95 @@
                 return;
             }
 
-            if (book.availableStock <= 0) {
+            const latestAvailableStock = Math.max(0, Number(book.availableStock) || 0);
+            const existing = cartItems.find(i => i.bookId === book.bookId);
+            if (existing) {
+                // The scan response is the freshest stock snapshot. Keep the cart row
+                // identity, but never validate a duplicate scan against stale stock.
+                existing.availableStock = latestAvailableStock;
+                if (!setQuantity(existing.bookId, existing.quantity + 1)) return;
+            } else if (latestAvailableStock <= 0) {
                 if (typeof showToast === 'function') {
                     showToast(`Sách "${book.title}" hiện đã hết hàng trong kho.`, 'danger');
                 }
                 return;
-            }
-
-            const existing = cartItems.find(i => i.bookId === book.bookId);
-            if (existing) {
-                if (existing.quantity + 1 > book.availableStock) {
-                    if (typeof showToast === 'function') {
-                        showToast(`Không thể thêm! Tồn kho khả dụng chỉ còn ${book.availableStock} cuốn.`, 'warning');
-                    }
-                    return;
-                }
-                existing.quantity += 1;
             } else {
                 cartItems.push({
                     bookId: book.bookId,
                     barcode: book.barcode,
                     title: book.title,
                     unitPrice: Number(book.sellingPrice) || 0,
-                    availableStock: Number(book.availableStock) || 0,
+                    availableStock: latestAvailableStock,
                     quantity: 1
                 });
+
+                renderCart();
             }
 
-            renderCart();
             if (typeof showToast === 'function') {
                 showToast(`Đã thêm: ${book.title}`, 'success');
             }
         }
 
+        function setQuantity(bookId, requestedQuantity, options = {}) {
+            const item = cartItems.find(i => i.bookId === bookId);
+            if (!item) return false;
+
+            const normalizedQuantity = typeof requestedQuantity === 'string'
+                ? requestedQuantity.trim()
+                : requestedQuantity;
+            const hasValidIntegerFormat = typeof normalizedQuantity === 'number'
+                ? Number.isInteger(normalizedQuantity)
+                : /^\d+$/.test(normalizedQuantity);
+            const targetQty = Number(normalizedQuantity);
+
+            if (!hasValidIntegerFormat || !Number.isSafeInteger(targetQty) || targetQty < 1) {
+                if (options.removeWhenZero && targetQty <= 0) {
+                    if (confirm(`Bạn có muốn xóa cuốn "${item.title}" khỏi giỏ hàng?`)) {
+                        removeItem(bookId);
+                        return true;
+                    }
+                } else if (typeof showToast === 'function') {
+                    showToast('Số lượng phải là số nguyên lớn hơn hoặc bằng 1.', 'warning');
+                }
+
+                renderCart();
+                return false;
+            }
+
+            // A stock refresh can leave an existing cart line temporarily above stock.
+            // Allow only movements toward a valid state; increases and unchanged
+            // overstock values remain invalid, including the checkout revalidation.
+            const isRecoveryDecrease = targetQty < item.quantity;
+            if (targetQty > item.availableStock && !isRecoveryDecrease) {
+                if (typeof showToast === 'function') {
+                    const message = item.quantity > item.availableStock
+                        ? `Tồn kho vừa thay đổi, hiện chỉ còn ${item.availableStock} cuốn. Vui lòng giảm số lượng trước khi tạo đơn.`
+                        : `Không thể vượt quá tồn kho khả dụng (${item.availableStock} cuốn)!`;
+                    showToast(message, 'warning');
+                }
+                renderCart();
+                return false;
+            }
+
+            if (item.quantity !== targetQty) {
+                item.quantity = targetQty;
+                renderCart();
+
+                if (targetQty > item.availableStock && typeof showToast === 'function') {
+                    showToast(
+                        `Đã giảm số lượng. Vui lòng tiếp tục giảm về tối đa ${item.availableStock} cuốn trước khi thanh toán.`,
+                        'warning');
+                }
+            }
+
+            return true;
+        }
+
         function updateQuantity(bookId, delta) {
             const item = cartItems.find(i => i.bookId === bookId);
             if (!item) return;
-
-            const targetQty = item.quantity + delta;
-
-            if (targetQty <= 0) {
-                if (confirm(`Bạn có muốn xóa cuốn "${item.title}" khỏi giỏ hàng?`)) {
-                    removeItem(bookId);
-                }
-                return;
-            }
-
-            if (targetQty > item.availableStock) {
-                if (typeof showToast === 'function') {
-                    showToast(`Không thể vượt quá tồn kho khả dụng (${item.availableStock} cuốn)!`, 'warning');
-                }
-                return;
-            }
-
-            item.quantity = targetQty;
-            renderCart();
+            setQuantity(bookId, item.quantity + delta, { removeWhenZero: true });
         }
 
         function removeItem(bookId) {
@@ -402,9 +436,27 @@
                 btnMinus.textContent = '-';
                 btnMinus.addEventListener('click', () => updateQuantity(item.bookId, -1));
 
-                const qtySpan = document.createElement('span');
-                qtySpan.className = 'qty-input fw-bold';
-                qtySpan.textContent = item.quantity.toString();
+                const qtyInput = document.createElement('input');
+                qtyInput.type = 'number';
+                qtyInput.min = '1';
+                qtyInput.max = item.availableStock.toString();
+                qtyInput.step = '1';
+                qtyInput.inputMode = 'numeric';
+                qtyInput.className = 'form-control form-control-sm qty-input fw-bold text-center';
+                qtyInput.value = item.quantity.toString();
+                qtyInput.setAttribute('aria-label', `Số lượng ${item.title}`);
+                qtyInput.addEventListener('focus', () => qtyInput.select());
+                qtyInput.addEventListener('change', () => setQuantity(item.bookId, qtyInput.value));
+                qtyInput.addEventListener('keydown', e => {
+                    if (['e', 'E', '+', '-', '.', ','].includes(e.key)) {
+                        e.preventDefault();
+                        return;
+                    }
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        qtyInput.blur();
+                    }
+                });
 
                 const btnPlus = document.createElement('button');
                 btnPlus.type = 'button';
@@ -413,7 +465,7 @@
                 btnPlus.addEventListener('click', () => updateQuantity(item.bookId, 1));
 
                 qtyGroup.appendChild(btnMinus);
-                qtyGroup.appendChild(qtySpan);
+                qtyGroup.appendChild(qtyInput);
                 qtyGroup.appendChild(btnPlus);
                 tdQty.appendChild(qtyGroup);
                 tr.appendChild(tdQty);
@@ -455,7 +507,13 @@
             const subTotal = calculateSubTotal();
             if (badgeCount) badgeCount.textContent = totalQty.toString();
             if (subTotalDisplay) subTotalDisplay.textContent = formatMoneyVnd(subTotal);
-            if (checkoutBtn) checkoutBtn.disabled = false;
+            if (checkoutBtn) {
+                const hasOverstockedLine = cartItems.some(item => item.quantity > item.availableStock);
+                checkoutBtn.disabled = hasOverstockedLine;
+                checkoutBtn.title = hasOverstockedLine
+                    ? 'Vui lòng giảm các dòng vượt tồn kho trước khi tạo đơn.'
+                    : '';
+            }
 
             PosApp.PromoModule.suggestBestPromo(subTotal);
         }
@@ -571,12 +629,45 @@
             return cartItems.map(i => ({ bookId: i.bookId, quantity: i.quantity }));
         }
 
+        function hasValidCheckoutState() {
+            return cartItems.length > 0 && cartItems.every(item =>
+                Number.isSafeInteger(item.quantity) &&
+                item.quantity >= 1 &&
+                Number.isSafeInteger(item.availableStock) &&
+                item.availableStock >= 0 &&
+                item.quantity <= item.availableStock);
+        }
+
+        function commitPendingQuantityEdits() {
+            const pendingInputs = Array.from(document.querySelectorAll('#posCartTableBody .cart-item-row .qty-input'));
+            for (const input of pendingInputs) {
+                const row = input.closest('.cart-item-row');
+                const bookId = Number(row?.dataset.bookId);
+                if (!Number.isInteger(bookId) || !setQuantity(bookId, input.value)) {
+                    return false;
+                }
+            }
+
+            // A refreshed stock can require several recovery decreases (for
+            // example 5 -> 4 -> 3). Keep that workflow, but never let a
+            // partially recovered cart cross the checkout boundary.
+            if (cartItems.length > 0 && !hasValidCheckoutState()) {
+                if (typeof showToast === 'function') {
+                    showToast('Giỏ hàng còn sách vượt tồn kho. Vui lòng giảm số lượng trước khi tạo đơn.', 'warning');
+                }
+                return false;
+            }
+
+            return true;
+        }
+
         return {
             init: init,
             addByBarcode: addByBarcode,
             addItemFromApi: addItemFromApi,
             clearCart: clearCart,
             calculateSubTotal: calculateSubTotal,
+            commitPendingQuantityEdits: commitPendingQuantityEdits,
             getItems: getItems
         };
     })();
@@ -1247,6 +1338,13 @@
 
         async function createCounterOrder() {
             if (isSubmitting) return;
+
+            if (!PosApp.CartModule.commitPendingQuantityEdits()) {
+                if (typeof showToast === 'function') {
+                    showToast('Vui lòng sửa số lượng chưa hợp lệ trước khi tạo đơn.', 'warning');
+                }
+                return;
+            }
 
             const items = PosApp.CartModule.getItems();
             if (items.length === 0) {

@@ -29,10 +29,16 @@ public sealed class HumanResourcesIntegrationContractTests
     public void Salary_client_forwards_revision_and_disables_stale_pay()
     {
         var js=ReadCms("wwwroot","js","salary-payments.js");
+        var salaryView=ReadCms("Views","SalaryPayments","Index.cshtml");
+        var employeeView=ReadCms("Views","Employees","Index.cshtml");
         var controller=ReadCms("Controllers","WorkShiftsController.cs");
         js.Should().Contain("confirmationRevision: selected.confirmationRevision");
         js.Should().Contain("if (error.status === 409)");
         js.Should().NotContain("Number(selected.netSalary)");
+        js.Should().Contain("BookKioskMoneyInput?.formatExact(amount)");
+        js.Should().NotContain("format(Number(amount))");
+        salaryView.Should().Contain("data-money-exact=\"true\"");
+        employeeView.Should().Contain("data-money-exact=\"true\"");
         controller.Should().Contain("WriteWorkShiftAsync(HttpMethod.Post, $\"/api/work-shifts/{id}/finalize\", null");
     }
 

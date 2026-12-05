@@ -299,9 +299,11 @@
                             costPrice: book.costPrice ?? book.CostPrice ?? 0
                         };
 
-                        addOrIncrementItem(normalizedBook);
+                        const quantityUpdated = addOrIncrementItem(normalizedBook);
                         scannerInput.value = '';
-                        setScannerStatus(false, 'Đã thêm: ' + normalizedBook.title);
+                        if (quantityUpdated) {
+                            setScannerStatus(false, 'Đã thêm: ' + normalizedBook.title);
+                        }
                     } else {
                         showBarcodeNotFound(barcode);
                     }
@@ -321,9 +323,10 @@
             const existingIndex = draftItems.findIndex(x => x.bookId === book.bookId);
 
             if (existingIndex !== -1) {
-                // CỘNG DỒN SỐ LƯỢNG (+1)
-                draftItems[existingIndex].quantity += 1;
-                renderTable();
+                const existingItem = draftItems[existingIndex];
+                if (!setDraftItemQuantity(book.bookId, existingItem.quantity + 1)) {
+                    return false;
+                }
 
                 // Highlight chớp sáng dòng sách vừa quét
                 const row = document.getElementById('draftRow_' + book.bookId);
@@ -344,7 +347,10 @@
                     importPrice: book.costPrice > 0 ? book.costPrice : 0
                 });
 
-                renderTable();
+                if (!setDraftItemQuantity(book.bookId, 1)) {
+                    draftItems = draftItems.filter(x => x.bookId !== book.bookId);
+                    return false;
+                }
 
                 const row = document.getElementById('draftRow_' + book.bookId);
                 if (row) {
@@ -352,6 +358,8 @@
                     setTimeout(() => row.classList.remove('table-success'), 1200);
                 }
             }
+
+            return true;
         }
 
         // Render lại bảng danh sách sách
@@ -391,8 +399,12 @@
                             ${item.stockQuantity}
                         </td>
                         <td class="text-center">
-                            <input type="number" min="1" max="99999" class="form-control form-control-sm text-center fw-bold" 
-                                   value="${item.quantity}" onchange="updateQuantity(${item.bookId}, this.value)" />
+                            <input type="number" min="1" max="99999" step="1" inputmode="numeric"
+                                   class="form-control form-control-sm text-center fw-bold"
+                                   aria-label="Số lượng nhập"
+                                   value="${item.quantity}"
+                                   onchange="setDraftItemQuantity(${item.bookId}, this.value)"
+                                   onkeydown="return handleQuantityKeyDown(event)" />
                         </td>
                         <td class="text-end">
                             <input type="text" data-money-input class="form-control form-control-sm text-end font-monospace"
@@ -414,14 +426,43 @@
             updateSummary();
         }
 
-        // Cập nhật số lượng
-        function updateQuantity(bookId, value) {
-            const qty = parseInt(value) || 1;
+        // Một đường cập nhật duy nhất cho quét mã và nhập trực tiếp.
+        function setDraftItemQuantity(bookId, requestedQuantity) {
             const item = draftItems.find(x => x.bookId === bookId);
-            if (item) {
-                item.quantity = Math.max(1, qty);
+            if (!item) return false;
+
+            const normalizedQuantity = typeof requestedQuantity === 'string'
+                ? requestedQuantity.trim()
+                : requestedQuantity;
+            const hasValidIntegerFormat = typeof normalizedQuantity === 'number'
+                ? Number.isInteger(normalizedQuantity)
+                : /^\d+$/.test(normalizedQuantity);
+            const quantity = Number(normalizedQuantity);
+
+            if (!hasValidIntegerFormat || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99999) {
+                setScannerStatus(false, 'Số lượng nhập phải là số nguyên từ 1 đến 99.999.');
                 renderTable();
+                return false;
             }
+
+            item.quantity = quantity;
+            renderTable();
+            return true;
+        }
+
+        function handleQuantityKeyDown(event) {
+            if (['e', 'E', '+', '-', '.', ','].includes(event.key)) {
+                event.preventDefault();
+                return false;
+            }
+
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.blur();
+                return false;
+            }
+
+            return true;
         }
 
         // Cập nhật giá nhập

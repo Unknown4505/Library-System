@@ -17,7 +17,7 @@
     const typeName = key => employmentTypes[Number(key) - 1] ?? 'Không xác định';
     const optional = id => value(id) || null;
     const money = id => {
-        const result = window.BookKioskMoneyInput?.getValue(get(id), { nullable: true });
+        const result = window.BookKioskMoneyInput?.getValue(get(id), { nullable: true, exact: true });
         if (!result?.valid) throw new FieldError(id === 'employee-base-rate' ? 'currentBaseSalary' : 'hourlyRate', result?.message || 'Số tiền không hợp lệ.');
         return result.value;
     };

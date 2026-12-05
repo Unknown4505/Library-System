@@ -47,8 +47,8 @@ else { <div class="alert alert-info" role="status"><strong>Chưa kết nối API
                 </div>
                 <div class="col-12 col-md-3"><label class="form-label" for="salary-employment-type">Loại làm việc</label><select id="salary-employment-type" class="form-select"><option>Tất cả</option><option>Toàn thời gian</option><option>Bán thời gian</option></select></div>
             }
-            <div class="col-6 col-md-3"><label class="form-label" for="salary-net-min">Thực nhận từ</label><input id="salary-net-min" class="form-control" data-money-input inputmode="numeric" /></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="salary-net-max">Thực nhận đến</label><input id="salary-net-max" class="form-control" data-money-input inputmode="numeric" /></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="salary-net-min">Thực nhận từ</label><input id="salary-net-min" class="form-control" data-money-input data-money-exact="true" inputmode="numeric" /></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="salary-net-max">Thực nhận đến</label><input id="salary-net-max" class="form-control" data-money-input data-money-exact="true" inputmode="numeric" /></div>
             <div class="col-6 col-md-3"><label class="form-label" for="salary-paid-from">Đã trả từ</label><input id="salary-paid-from" class="form-control" type="date" /></div>
             <div class="col-6 col-md-3"><label class="form-label" for="salary-paid-to">Đã trả đến</label><input id="salary-paid-to" class="form-control" type="date" /></div>
         </fieldset>
@@ -93,14 +93,14 @@ else { <div class="alert alert-info" role="status"><strong>Chưa kết nối API
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="salary-allowance">Phụ cấp (VNĐ)</label>
                     <div class="input-group">
-                        <input id="salary-allowance" class="form-control" inputmode="numeric" data-money-input />
+                        <input id="salary-allowance" class="form-control" inputmode="numeric" data-money-input data-money-exact="true" />
                         <span class="input-group-text">đ</span>
                     </div>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="salary-deduction">Khấu trừ (VNĐ)</label>
                     <div class="input-group">
-                        <input id="salary-deduction" class="form-control" inputmode="numeric" data-money-input />
+                        <input id="salary-deduction" class="form-control" inputmode="numeric" data-money-input data-money-exact="true" />
                         <span class="input-group-text">đ</span>
                     </div>
                 </div>

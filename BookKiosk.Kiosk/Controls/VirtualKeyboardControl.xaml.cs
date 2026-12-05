@@ -5,6 +5,8 @@ namespace BookKiosk.Kiosk.Controls
 {
     public partial class VirtualKeyboardControl : UserControl
     {
+        private bool _replaceOnNextInput;
+
         // Dependency Property for TargetText allowing two-way binding with ViewModels
         public static readonly DependencyProperty TargetTextProperty =
             DependencyProperty.Register(
@@ -17,6 +19,20 @@ namespace BookKiosk.Kiosk.Controls
         {
             get => (string)GetValue(TargetTextProperty);
             set => SetValue(TargetTextProperty, value);
+        }
+
+        public static readonly DependencyProperty MaxLengthProperty =
+            DependencyProperty.Register(
+                nameof(MaxLength),
+                typeof(int),
+                typeof(VirtualKeyboardControl),
+                new PropertyMetadata(0));
+
+        /// <summary>Maximum target length. Zero keeps the keypad unlimited.</summary>
+        public int MaxLength
+        {
+            get => (int)GetValue(MaxLengthProperty);
+            set => SetValue(MaxLengthProperty, value);
         }
 
         // Event for when Enter is clicked
@@ -34,16 +50,38 @@ namespace BookKiosk.Kiosk.Controls
             InitializeComponent();
         }
 
+        public void ReplaceOnNextInput()
+        {
+            _replaceOnNextInput = true;
+        }
+
         private void Number_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Content != null)
             {
-                SetCurrentValue(TargetTextProperty, (TargetText ?? string.Empty) + btn.Content.ToString());
+                var digit = btn.Content.ToString() ?? string.Empty;
+                var nextValue = _replaceOnNextInput ? digit : (TargetText ?? string.Empty) + digit;
+                if (MaxLength > 0 && nextValue.Length > MaxLength)
+                {
+                    return;
+                }
+
+                SetCurrentValue(
+                    TargetTextProperty,
+                    nextValue);
+                _replaceOnNextInput = false;
             }
         }
 
         private void Backspace_Click(object sender, RoutedEventArgs e)
         {
+            if (_replaceOnNextInput)
+            {
+                SetCurrentValue(TargetTextProperty, string.Empty);
+                _replaceOnNextInput = false;
+                return;
+            }
+
             if (!string.IsNullOrEmpty(TargetText))
             {
                 SetCurrentValue(TargetTextProperty, TargetText.Substring(0, TargetText.Length - 1));
