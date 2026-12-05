@@ -33,7 +33,8 @@
         }
         query.Add("page", target.ToString());
         query.Add("pageSize", IPagination.ListPageSize.ToString());
-        return $"{Context.Request.PathBase}{Context.Request.Path}{query.ToQueryString()}";
+        var path = ViewData["PaginationPath"] as string ?? Context.Request.Path.ToString();
+        return $"{Context.Request.PathBase}{path}{query.ToQueryString()}";
     }
 }
 @if (count > 0)

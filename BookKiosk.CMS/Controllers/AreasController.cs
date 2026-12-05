@@ -31,26 +31,12 @@ namespace BookKiosk.CMS.Controllers
         public async Task<IActionResult> Index(string? keyword = null, bool? isActive = null, bool? hasBooks = null,
             int? bookCountMin = null, int? bookCountMax = null, int page = 1, int pageSize = 10)
         {
-            var vm = new CatalogSearchViewModel { Keyword = keyword?.Trim(), IsActive = isActive, HasBooks = hasBooks,
-                BookCountMin = bookCountMin, BookCountMax = bookCountMax, Page = Math.Max(1, page), PageSize = IPagination.ListPageSize };
-            var result = await IPagination.LoadAsync(vm.Page, requested =>
+            return View(await LoadListAsync(new CatalogSearchViewModel
             {
-                var query = SearchQueryString.Build(new CatalogSearchFilter { Keyword = vm.Keyword, IsActive = vm.IsActive,
-                    HasBooks = vm.HasBooks, BookCountMin = vm.BookCountMin, BookCountMax = vm.BookCountMax,
-                    Page = requested, PageSize = vm.PageSize });
-                return _apiClient.GetAsync<PaginatedResult<CatalogSearchItemDto>>($"/api/management/search/areas?{query}");
-            });
-            if (!result.Success)
-            {
-                TempData["Error"] = result.Message ?? "Không thể tải danh sách khu vực / kệ sách.";
-                ViewData["ListLoadFailed"] = true;
-            }
-            else if (result.Data != null)
-            {
-                vm.Results = result.Data;
-                vm.Page = result.Data.PageIndex;
-            }
-            return View(vm);
+                Keyword = keyword?.Trim(), IsActive = isActive, HasBooks = hasBooks,
+                BookCountMin = bookCountMin, BookCountMax = bookCountMax,
+                Page = Math.Max(1, page), PageSize = IPagination.ListPageSize
+            }));
         }
 
         /// <summary>
@@ -59,14 +45,12 @@ namespace BookKiosk.CMS.Controllers
         [HttpPost("Create")]
         [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(CreateAreaDto dto)
+        public async Task<IActionResult> Create(CreateAreaDto dto, string? returnUrl = null)
         {
+            if (string.IsNullOrWhiteSpace(dto.Name))
+                ModelState.AddModelError(nameof(dto.Name), "Tên khu vực không được để trống hoặc chỉ chứa khoảng trắng.");
             if (!ModelState.IsValid)
-            {
-                var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
-                TempData["Error"] = $"Dữ liệu không hợp lệ: {errors}";
-                return RedirectToAction(nameof(Index));
-            }
+                return await RedisplayAsync("create", null, dto.Name, returnUrl);
 
             var result = await _apiClient.CreateAreaAsync(dto);
             if (result.Success)
@@ -75,10 +59,11 @@ namespace BookKiosk.CMS.Controllers
             }
             else
             {
-                TempData["Error"] = result.Message ?? "Thêm khu vực thất bại.";
+                AddApiErrors(result, "Thêm khu vực thất bại.");
+                return await RedisplayAsync("create", null, dto.Name, returnUrl);
             }
 
-            return RedirectToAction(nameof(Index));
+            return LocalReturn(returnUrl);
         }
 
         /// <summary>
@@ -87,14 +72,13 @@ namespace BookKiosk.CMS.Controllers
         [HttpPost("Edit/{id:int}")]
         [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, UpdateAreaDto dto)
+        public async Task<IActionResult> Edit(int id, UpdateAreaDto dto, string? returnUrl = null)
         {
+            if (id <= 0) return NotFound();
+            if (string.IsNullOrWhiteSpace(dto.Name))
+                ModelState.AddModelError(nameof(dto.Name), "Tên khu vực không được để trống hoặc chỉ chứa khoảng trắng.");
             if (!ModelState.IsValid)
-            {
-                var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
-                TempData["Error"] = $"Dữ liệu không hợp lệ: {errors}";
-                return RedirectToAction(nameof(Index));
-            }
+                return await RedisplayAsync("edit", id, dto.Name, returnUrl);
 
             var result = await _apiClient.UpdateAreaAsync(id, dto);
             if (result.Success)
@@ -103,10 +87,11 @@ namespace BookKiosk.CMS.Controllers
             }
             else
             {
-                TempData["Error"] = result.Message ?? "Cập nhật khu vực thất bại.";
+                AddApiErrors(result, "Cập nhật khu vực thất bại.");
+                return await RedisplayAsync("edit", id, dto.Name, returnUrl);
             }
 
-            return RedirectToAction(nameof(Index));
+            return LocalReturn(returnUrl);
         }
 
         /// <summary>
@@ -130,6 +115,77 @@ namespace BookKiosk.CMS.Controllers
             return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
                 ? LocalRedirect(returnUrl)
                 : RedirectToAction(nameof(Index));
+        }
+
+        private async Task<CatalogSearchViewModel> LoadListAsync(CatalogSearchViewModel vm)
+        {
+            vm.PageSize = IPagination.ListPageSize;
+            var result = await IPagination.LoadAsync(vm.Page, requested =>
+            {
+                var query = SearchQueryString.Build(new CatalogSearchFilter
+                {
+                    Keyword = vm.Keyword, IsActive = vm.IsActive, HasBooks = vm.HasBooks,
+                    BookCountMin = vm.BookCountMin, BookCountMax = vm.BookCountMax,
+                    Page = requested, PageSize = vm.PageSize
+                });
+                return _apiClient.GetAsync<PaginatedResult<CatalogSearchItemDto>>($"/api/management/search/areas?{query}");
+            });
+            if (!result.Success) ViewData["ListLoadFailed"] = true;
+            else if (result.Data != null)
+            {
+                vm.Results = result.Data;
+                vm.Page = result.Data.PageIndex;
+            }
+            return vm;
+        }
+
+        private async Task<IActionResult> RedisplayAsync(string activeForm, int? editId, string name, string? returnUrl)
+        {
+            var vm = SearchFromReturnUrl(returnUrl);
+            vm.ActiveForm = activeForm;
+            vm.EditId = editId;
+            vm.FormName = name;
+            vm.ListReturnUrl = IsListReturnUrl(returnUrl) ? returnUrl : "/Areas";
+            ViewData["PaginationPath"] = "/Areas";
+            return View("Index", await LoadListAsync(vm));
+        }
+
+        private CatalogSearchViewModel SearchFromReturnUrl(string? returnUrl)
+        {
+            var vm = new CatalogSearchViewModel();
+            if (!IsListReturnUrl(returnUrl)) return vm;
+            var marker = returnUrl!.IndexOf('?');
+            if (marker < 0) return vm;
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(returnUrl[(marker + 1)..]);
+            vm.Keyword = query.TryGetValue("keyword", out var keyword) ? keyword.ToString().Trim() : null;
+            if (query.TryGetValue("isActive", out var active) && bool.TryParse(active, out var activeValue)) vm.IsActive = activeValue;
+            if (query.TryGetValue("hasBooks", out var books) && bool.TryParse(books, out var booksValue)) vm.HasBooks = booksValue;
+            if (query.TryGetValue("bookCountMin", out var min) && int.TryParse(min, out var minValue)) vm.BookCountMin = minValue;
+            if (query.TryGetValue("bookCountMax", out var max) && int.TryParse(max, out var maxValue)) vm.BookCountMax = maxValue;
+            if (query.TryGetValue("page", out var page) && int.TryParse(page, out var pageValue)) vm.Page = Math.Max(1, pageValue);
+            return vm;
+        }
+
+        private void AddApiErrors(ApiResult<AreaDto> result, string fallback)
+        {
+            foreach (var field in result.FieldErrors)
+                foreach (var error in field.Value) ModelState.AddModelError(field.Key, error);
+            ModelState.AddModelError(string.Empty, result.Message ?? fallback);
+        }
+
+        private IActionResult LocalReturn(string? returnUrl) =>
+            IsListReturnUrl(returnUrl)
+                ? LocalRedirect(returnUrl!)
+                : RedirectToAction(nameof(Index));
+
+        private bool IsListReturnUrl(string? returnUrl)
+        {
+            if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl)) return false;
+            var path = returnUrl.Split('?', 2)[0].TrimEnd('/');
+            return path.Equals("/Areas", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/Areas/Index", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/Area", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/Area/Index", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
