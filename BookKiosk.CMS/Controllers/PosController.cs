@@ -61,6 +61,8 @@ namespace BookKiosk.CMS.Controllers
             {
                 viewModel.Categories = categoriesResult.Data;
             }
+            var areasResult = await _posApi.GetAreasAsync();
+            if (areasResult.Success && areasResult.Data != null) viewModel.Areas = areasResult.Data;
 
             // Khởi tạo danh sách khuyến mãi đang hoạt động
             var promoResult = await _posApi.GetActivePromotionsAsync();
@@ -91,9 +93,11 @@ namespace BookKiosk.CMS.Controllers
         // 3. TÌM KIẾM SÁCH THỦ CÔNG (Khi barcode hỏng)
         // ==========================================
         [HttpGet]
-        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int page = 1)
+        public async Task<IActionResult> SearchBooks(string? keyword, int? categoryId, int? areaId,
+            decimal? sellingPriceMin, decimal? sellingPriceMax, bool availableOnly = true, int page = 1)
         {
-            var result = await _posApi.SearchBooksAsync(keyword, categoryId, Math.Max(1, page), 10);
+            var result = await _posApi.SearchBooksAsync(keyword, categoryId, areaId, sellingPriceMin,
+                sellingPriceMax, availableOnly, Math.Max(1, page), BookKiosk.CMS.Models.Common.IPagination.ListPageSize);
             return FormatApiResponse(result);
         }
 
@@ -143,18 +147,20 @@ namespace BookKiosk.CMS.Controllers
         // ==========================================
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> ActiveShifts([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
+        public async Task<IActionResult> ActiveShifts([FromServices] HumanResourcesApi api, System.Threading.CancellationToken cancellationToken)
         {
-            var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/active-shifts", null, cancellationToken);
-            return StatusCode(status, new { data, message = error });
+            if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
+            var result = await api.GetOperationalDataAsync("/api/pos/active-shifts", cancellationToken);
+            return StatusCode(result.Status, new { data = result.Data, message = result.Error });
         }
 
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> AssignmentPolicy([FromServices] MiniHrApi api, System.Threading.CancellationToken cancellationToken)
+        public async Task<IActionResult> AssignmentPolicy([FromServices] HumanResourcesApi api, System.Threading.CancellationToken cancellationToken)
         {
-            var (status, data, error) = await api.SendAsync(System.Net.Http.HttpMethod.Get, "/api/pos/assignment-policy", null, cancellationToken);
-            return StatusCode(status, new { data, message = error });
+            if (_configuration.GetValue<bool>("Cms:UseMockApi")) return NotFound();
+            var result = await api.GetOperationalDataAsync("/api/pos/assignment-policy", cancellationToken);
+            return StatusCode(result.Status, new { data = result.Data, message = result.Error });
         }
 
         [HttpPost]
@@ -181,6 +187,15 @@ namespace BookKiosk.CMS.Controllers
 
             var result = await _posApi.CheckoutCounterAsync(dto);
             return FormatApiResponse(result);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CheckoutPreview([FromBody] PosCheckoutPreviewRequestDto dto)
+        {
+            if (dto?.Items == null || dto.Items.Count == 0)
+                return Json(new { success = false, message = "Giỏ hàng rỗng." });
+            return FormatApiResponse(await _posApi.PreviewCheckoutAsync(dto));
         }
 
         // ==========================================

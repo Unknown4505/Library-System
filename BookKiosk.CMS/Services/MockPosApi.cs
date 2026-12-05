@@ -238,7 +238,9 @@ namespace BookKiosk.CMS.Services
         // ==============================================================
         // 2. Tìm kiếm sách thủ công (Search Books)
         // ==============================================================
-        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 12)
+        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null,
+            int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null,
+            bool availableOnly = true, int page = 1, int pageSize = 12)
         {
             await Task.Delay(100);
 
@@ -256,6 +258,10 @@ namespace BookKiosk.CMS.Services
             {
                 query = query.Where(b => b.CategoryId == categoryId.Value);
             }
+            if (areaId.HasValue && areaId.Value > 0) query = query.Where(b => b.AreaId == areaId.Value);
+            if (sellingPriceMin.HasValue) query = query.Where(b => b.SellingPrice >= sellingPriceMin.Value);
+            if (sellingPriceMax.HasValue) query = query.Where(b => b.SellingPrice <= sellingPriceMax.Value);
+            if (availableOnly) query = query.Where(b => b.AvailableStock > 0);
 
             var allItems = query.ToList();
             var totalCount = allItems.Count;
@@ -281,6 +287,11 @@ namespace BookKiosk.CMS.Services
             await Task.Delay(50);
             return ApiResult<IEnumerable<PosCategoryDto>>.Ok(_categories);
         }
+
+        public Task<ApiResult<IEnumerable<PosAreaDto>>> GetAreasAsync() =>
+            Task.FromResult(ApiResult<IEnumerable<PosAreaDto>>.Ok(_books.Values.Where(b => b.AreaId.HasValue)
+                .GroupBy(b => new { b.AreaId, b.AreaName })
+                .Select(group => new PosAreaDto { AreaId = group.Key.AreaId!.Value, Name = group.Key.AreaName ?? $"Khu {group.Key.AreaId}" })));
 
         // ==============================================================
         // 4. Khuyến mãi đang hoạt động
@@ -384,12 +395,37 @@ namespace BookKiosk.CMS.Services
             decimal discountAmount = 0;
             PosPromotionDto? appliedPromo = null;
             BookKiosk.Domain.Enums.PromotionType? appliedPromoType = null;
+            string? voucherCodeAtTime = null;
+            int? appliedPromotionId = null;
+            string? appliedPromotionName = null;
+            if (dto.PromotionId.HasValue && !string.IsNullOrWhiteSpace(dto.VoucherCode))
+            {
+                return ApiResult<CounterCheckoutResponseDto>.Fail("Chỉ được chọn khuyến mãi hoặc nhập voucher, không được dùng đồng thời.", 400);
+            }
+
+            if (!string.IsNullOrWhiteSpace(dto.VoucherCode))
+            {
+                var voucherCode = dto.VoucherCode.Trim().ToUpperInvariant();
+                if (voucherCode != "WELCOME30")
+                {
+                    return ApiResult<CounterCheckoutResponseDto>.Fail("Voucher không hợp lệ hoặc đã hết hiệu lực.", 400);
+                }
+
+                appliedPromoType = BookKiosk.Domain.Enums.PromotionType.VoucherDiscount;
+                voucherCodeAtTime = voucherCode;
+                appliedPromotionId = 90001;
+                appliedPromotionName = "Voucher chào mừng";
+                discountAmount = Math.Min(30000m, subTotal);
+            }
+
             if (dto.PromotionId.HasValue && dto.PromotionId.Value > 0)
             {
                 var promo = _promotions.FirstOrDefault(p => p.PromotionId == dto.PromotionId.Value);
                 if (promo != null && promo.IsActive)
                 {
                     appliedPromo = promo;
+                    appliedPromotionId = promo.PromotionId;
+                    appliedPromotionName = promo.Name;
                     if (promo.PromotionId == 9204)
                     {
                         // Kịch bản V7.1 ProductDiscount nhiều sách để thử tay POS
@@ -466,9 +502,10 @@ namespace BookKiosk.CMS.Services
                 TotalAmount = totalAmount,
                 PaymentMethod = dto.PaymentMethod,
                 MemberId = dto.MemberId,
-                PromotionId = appliedPromo?.PromotionId,
-                PromotionName = appliedPromo?.Name,
+                PromotionId = appliedPromotionId,
+                PromotionName = appliedPromotionName,
                 PromotionType = appliedPromoType,
+                VoucherCodeAtTime = voucherCodeAtTime,
                 CreatedAt = now,
                 ExpiresAt = expiresAt,
                 Items = sortedOrderItems,
@@ -483,9 +520,10 @@ namespace BookKiosk.CMS.Services
                 OrderCode = orderCode,
                 OrderStatus = BookKiosk.CMS.Models.Api.Orders.OrderStatus.Pending,
                 SubTotal = subTotal,
-                PromotionId = appliedPromo?.PromotionId,
-                PromotionName = appliedPromo?.Name,
+                PromotionId = appliedPromotionId,
+                PromotionName = appliedPromotionName,
                 PromotionType = appliedPromoType,
+                VoucherCodeAtTime = voucherCodeAtTime,
                 DiscountAmount = discountAmount,
                 PointsUsed = pointsUsed,
                 PointsUsedAmount = pointsUsedAmount,
@@ -498,6 +536,41 @@ namespace BookKiosk.CMS.Services
             };
 
             return ApiResult<CounterCheckoutResponseDto>.Ok(response);
+        }
+
+        public async Task<ApiResult<PosCheckoutPreviewResponseDto>> PreviewCheckoutAsync(PosCheckoutPreviewRequestDto dto)
+        {
+            await Task.Delay(50);
+            if (dto.Items.Count == 0) return ApiResult<PosCheckoutPreviewResponseDto>.Fail("Giỏ hàng rỗng.", 400);
+            if (dto.PromotionId.HasValue && !string.IsNullOrWhiteSpace(dto.VoucherCode))
+                return ApiResult<PosCheckoutPreviewResponseDto>.Fail("Không được gửi đồng thời PromotionId và VoucherCode.", 400);
+            decimal subTotal = 0m;
+            foreach (var item in dto.Items)
+            {
+                if (!_books.TryGetValue(item.BookId, out var book) || item.Quantity <= 0)
+                    return ApiResult<PosCheckoutPreviewResponseDto>.Fail("Sản phẩm hoặc số lượng không hợp lệ.", 400);
+                subTotal += book.SellingPrice * item.Quantity;
+            }
+            var voucher = string.IsNullOrWhiteSpace(dto.VoucherCode) ? null : dto.VoucherCode.Trim().ToUpperInvariant();
+            if (voucher is not null && voucher != "WELCOME30")
+                return ApiResult<PosCheckoutPreviewResponseDto>.Fail("Voucher không hợp lệ hoặc đã hết hiệu lực.", 400);
+            var promotion = dto.PromotionId.HasValue ? _promotions.FirstOrDefault(x => x.PromotionId == dto.PromotionId) : null;
+            var discount = voucher is not null ? Math.Min(30000m, subTotal) :
+                promotion?.PromotionType == BookKiosk.Domain.Enums.PromotionType.OrderDiscount && subTotal >= (promotion.EffectiveMinOrderValue ?? 0)
+                    ? promotion.EffectiveDiscountAmount : 0m;
+            var pointsAmount = dto.PointsToUse * 1000m;
+            var total = subTotal - discount - pointsAmount;
+            if (total <= 0) return ApiResult<PosCheckoutPreviewResponseDto>.Fail("Tổng tiền thanh toán phải lớn hơn 0.", 400);
+
+            return ApiResult<PosCheckoutPreviewResponseDto>.Ok(new PosCheckoutPreviewResponseDto
+            {
+                SubTotal = subTotal,
+                PromotionId = voucher is not null ? 90001 : promotion?.PromotionId,
+                PromotionName = voucher is not null ? "Voucher chào mừng" : promotion?.Name,
+                PromotionType = voucher is not null ? BookKiosk.Domain.Enums.PromotionType.VoucherDiscount : promotion?.PromotionType,
+                DiscountAmount = discount, PointsUsedAmount = pointsAmount, TotalAmount = total,
+                VoucherValid = voucher is null ? null : true
+            });
         }
 
         // ==============================================================
@@ -546,6 +619,10 @@ namespace BookKiosk.CMS.Services
                 PointsEarned = pointsEarned,
                 SubTotal = order.SubTotal,
                 DiscountAmount = order.DiscountAmount,
+                PromotionId = order.PromotionId,
+                PromotionName = order.PromotionName,
+                PromotionType = order.PromotionType,
+                VoucherCodeAtTime = order.VoucherCodeAtTime,
                 PointsUsed = order.PointsUsed,
                 PointsUsedAmount = order.PointsUsedAmount,
                 TotalAmount = order.TotalAmount,
@@ -665,6 +742,7 @@ namespace BookKiosk.CMS.Services
             public int? PromotionId { get; set; }
             public string? PromotionName { get; set; }
             public BookKiosk.Domain.Enums.PromotionType? PromotionType { get; set; }
+            public string? VoucherCodeAtTime { get; set; }
             public DateTime CreatedAt { get; set; }
             public DateTime ExpiresAt { get; set; }
             public DateTime? CompletedAt { get; set; }

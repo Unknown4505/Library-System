@@ -15,7 +15,6 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public string Author { get; set; } = string.Empty;
         public string? Publisher { get; set; }
         public string? ImageUrl { get; set; }
-        public decimal CostPrice { get; set; }
         public decimal SellingPrice { get; set; }
         public int StockQuantity { get; set; }
         public int ReservedQuantity { get; set; }
@@ -57,6 +56,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
     }
+    public class PosAreaDto { public int AreaId { get; set; } public string Name { get; set; } = string.Empty; }
 
     public class PosPromotionOrderDiscountDto
     {
@@ -69,6 +69,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public int BookId { get; set; }
         public decimal DiscountAmount { get; set; }
     }
+    public class PosPromotionOrderDiscountTierDto { public int TierLevel { get; set; } public decimal MinOrderValue { get; set; } public decimal DiscountAmount { get; set; } }
 
     // --- 4. DTO Khuyến mãi (Khớp PromotionDto Backend & Hỗ trợ OrderDiscount + ProductDiscount V7.1) ---
     public class PosPromotionDto
@@ -82,6 +83,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public bool IsActive { get; set; }
 
         public PosPromotionOrderDiscountDto? OrderDiscount { get; set; }
+        public List<PosPromotionOrderDiscountTierDto> OrderDiscountTiers { get; set; } = new();
         public List<PosPromotionProductDiscountDto> ProductDiscounts { get; set; } = new();
 
         // Trường mở rộng tương thích ngược cho Mock/Flat bind
@@ -127,9 +129,35 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public int? AssignmentId { get; set; }
         public int? MemberId { get; set; }
         public int? PromotionId { get; set; }
+        public string? VoucherCode { get; set; }
         public int PointsToUse { get; set; } = 0;
         public string PaymentMethod { get; set; } = "Cash"; // "Cash" hoặc "QR"
         public List<CounterCheckoutItemDto> Items { get; set; } = new();
+    }
+
+    public class PosCheckoutPreviewRequestDto
+    {
+        public int? MemberId { get; set; }
+        public int? PromotionId { get; set; }
+        public string? VoucherCode { get; set; }
+        public int PointsToUse { get; set; }
+        public List<CounterCheckoutItemDto> Items { get; set; } = new();
+    }
+
+    public class PosCheckoutPreviewResponseDto
+    {
+        public decimal SubTotal { get; set; }
+        public int? PromotionId { get; set; }
+        public string? PromotionName { get; set; }
+        public BookKiosk.Domain.Enums.PromotionType? PromotionType { get; set; }
+        public int? AppliedTierLevel { get; set; }
+        public decimal? AppliedMinOrderValue { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public decimal PointsUsedAmount { get; set; }
+        public decimal TotalAmount { get; set; }
+        public decimal? NextTierMinOrderValue { get; set; }
+        public decimal? RemainingAmountToNextTier { get; set; }
+        public bool? VoucherValid { get; set; }
     }
 
     public class CounterCheckoutItemDto
@@ -150,6 +178,9 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public int? PromotionId { get; set; }
         public string? PromotionName { get; set; }
         public BookKiosk.Domain.Enums.PromotionType? PromotionType { get; set; }
+        public int? AppliedTierLevel { get; set; }
+        public decimal? AppliedMinOrderValue { get; set; }
+        public string? VoucherCodeAtTime { get; set; }
         public decimal DiscountAmount { get; set; }
         public int PointsUsed { get; set; }
         public decimal PointsUsedAmount { get; set; }
@@ -217,6 +248,9 @@ namespace BookKiosk.CMS.Models.Api.Pos
 
         [JsonConverter(typeof(BookKiosk.CMS.Models.Common.FlexibleNullableEnumConverter<BookKiosk.Domain.Enums.PromotionType>))]
         public BookKiosk.Domain.Enums.PromotionType? PromotionType { get; set; }
+        public int? AppliedTierLevel { get; set; }
+        public decimal? AppliedMinOrderValue { get; set; }
+        public string? VoucherCodeAtTime { get; set; }
 
         public decimal DiscountAmount { get; set; }
         public int PointsUsed { get; set; }

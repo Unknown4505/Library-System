@@ -1,0 +1,107 @@
+@model BookKiosk.CMS.ViewModels.Promotions.PromotionFormViewModel
+@{
+    var action = Model.IsEditMode ? "Edit" : "Create";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div><h1 class="h3 mb-1">@ViewData["Title"]</h1><p class="text-muted mb-0">Promotion V8.0 — mỗi đơn chỉ áp dụng một chương trình.</p></div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+</div>
+
+<form asp-action="@action" asp-route-id="@(Model.IsEditMode ? Model.PromotionId : null)" method="post" id="promotion-v8-form" novalidate>
+    @Html.AntiForgeryToken()
+    <input asp-for="PromotionId" type="hidden" />
+    <input asp-for="OriginalStartDateUtc" type="hidden" />
+    <input asp-for="OriginalEndDateUtc" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+    <div class="row g-4">
+        <div class="col-12 col-xl-8">
+            <section class="card mb-4"><div class="card-body row g-3">
+                <h2 class="h5 col-12">1. Thông tin chương trình</h2>
+                <div class="col-12"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" maxlength="255" /><span asp-validation-for="Name" class="text-danger"></span></div>
+                <div class="col-12"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="3" maxlength="500"></textarea><span asp-validation-for="Description" class="text-danger"></span></div>
+            </div></section>
+
+            <section class="card mb-4"><div class="card-body">
+                <h2 class="h5">2. Loại và cấu hình</h2>
+                <div class="row g-2 mb-4" role="radiogroup" aria-label="Loại khuyến mãi">
+                    @foreach (var option in new[] { (1, "Giảm theo hóa đơn"), (2, "Giảm theo sản phẩm"), (3, "Giảm bằng voucher") })
+                    {
+                        <div class="col-12 col-md-4"><label class="border rounded p-3 w-100 h-100"><input asp-for="PromotionType" type="radio" value="@option.Item1" class="form-check-input me-2 promotion-type" />@option.Item2</label></div>
+                    }
+                </div>
+                <span asp-validation-for="PromotionType" class="text-danger"></span>
+
+                <div data-promotion-section="1">
+                    @if (Model.IsLegacyOrderDiscount)
+                    { <div class="alert alert-warning">Legacy — 1 mức. Khi lưu, vui lòng nhập đủ ba mức hợp lệ; quyền lợi lịch sử không bị tính lại.</div> }
+                    <div class="table-responsive"><table class="table align-middle">
+                        <thead><tr><th>Mức</th><th>Đơn tối thiểu</th><th>Tiền giảm</th></tr></thead>
+                        <tbody>
+                        @for (var i = 0; i < Model.OrderDiscountTiers.Count; i++)
+                        {
+                            <tr>
+                                <td><strong>Mức @Model.OrderDiscountTiers[i].TierLevel</strong><input asp-for="OrderDiscountTiers[i].TierLevel" type="hidden" /></td>
+                                <td><div class="input-group"><input asp-for="OrderDiscountTiers[i].MinOrderValue" class="form-control tier-min" data-money-input inputmode="numeric" required /><span class="input-group-text">đ</span></div><span asp-validation-for="OrderDiscountTiers[i].MinOrderValue" class="text-danger"></span></td>
+                                <td><div class="input-group"><input asp-for="OrderDiscountTiers[i].DiscountAmount" class="form-control tier-discount" data-money-input inputmode="numeric" required /><span class="input-group-text">đ</span></div><span asp-validation-for="OrderDiscountTiers[i].DiscountAmount" class="text-danger"></span></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table></div>
+                </div>
+
+                <div data-promotion-section="2" hidden>
+                    <div class="d-flex justify-content-between mb-3"><p class="text-muted mb-0">Mức giảm cố định trên mỗi cuốn.</p><button class="btn btn-outline-primary btn-sm" type="button" id="open-book-search">Chọn sách</button></div>
+                    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Sách</th><th>Giá bán</th><th>Giảm/cuốn</th><th></th></tr></thead><tbody id="product-discount-rows">
+                    @for (var i = 0; i < Model.ProductDiscounts.Count; i++)
+                    {
+                        <tr data-book-id="@Model.ProductDiscounts[i].BookId">
+                            <td>@Model.ProductDiscounts[i].BookTitle<input asp-for="ProductDiscounts[i].BookId" type="hidden" class="book-id" /><input asp-for="ProductDiscounts[i].BookTitle" type="hidden" class="book-title" /></td>
+                            <td>@Model.ProductDiscounts[i].SellingPrice.ToString("N0") đ<input asp-for="ProductDiscounts[i].SellingPrice" type="hidden" class="book-price" /></td>
+                            <td><div class="input-group"><input asp-for="ProductDiscounts[i].DiscountAmount" class="form-control product-discount" data-money-input required /><span class="input-group-text">đ</span></div><span asp-validation-for="ProductDiscounts[i].DiscountAmount" class="text-danger"></span></td>
+                            <td><button type="button" class="btn btn-sm btn-outline-danger remove-book">Xóa</button></td>
+                        </tr>
+                    }
+                    </tbody></table></div>
+                    <p id="product-empty" class="text-muted">Chưa chọn sách.</p>
+                </div>
+
+                <div data-promotion-section="3" hidden class="row g-3">
+                    <div class="col-12 col-md-6"><label asp-for="VoucherCode" class="form-label">Mã voucher</label><input asp-for="VoucherCode" class="form-control text-uppercase" maxlength="32" autocomplete="off" /><span asp-validation-for="VoucherCode" class="text-danger"></span></div>
+                    <div class="col-12 col-md-6"><label asp-for="VoucherMinOrderValue" class="form-label">Đơn tối thiểu</label><div class="input-group"><input asp-for="VoucherMinOrderValue" class="form-control" data-money-input required /><span class="input-group-text">đ</span></div><span asp-validation-for="VoucherMinOrderValue" class="text-danger"></span></div>
+                    <div class="col-12 col-md-6"><label asp-for="VoucherDiscountAmount" class="form-label">Tiền giảm</label><div class="input-group"><input asp-for="VoucherDiscountAmount" class="form-control" data-money-input required /><span class="input-group-text">đ</span></div><span asp-validation-for="VoucherDiscountAmount" class="text-danger"></span></div>
+                    <div class="col-6 col-md-3"><label asp-for="VoucherUsageLimit" class="form-label">Tổng lượt</label><input asp-for="VoucherUsageLimit" class="form-control" type="number" min="1" /></div>
+                    <div class="col-6 col-md-3"><label asp-for="VoucherPerMemberLimit" class="form-label">Lượt/thành viên</label><input asp-for="VoucherPerMemberLimit" class="form-control" type="number" min="1" /></div>
+                    <div class="col-12 form-check ms-2"><input asp-for="VoucherMemberOnly" class="form-check-input" /><label asp-for="VoucherMemberOnly" class="form-check-label">Chỉ dành cho thành viên</label></div>
+                </div>
+            </div></section>
+
+            <section class="card"><div class="card-body row g-3"><h2 class="h5 col-12">3. Thời gian và kích hoạt</h2>
+                <div class="col-md-6"><label asp-for="StartDate" class="form-label"></label><input asp-for="StartDate" type="date" class="form-control" /></div>
+                <div class="col-md-6"><label asp-for="EndDate" class="form-label"></label><input asp-for="EndDate" type="date" class="form-control" /></div>
+                <div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
+                <div class="col-12"><button class="btn btn-primary" type="submit">@(Model.IsEditMode ? "Lưu thay đổi" : "Tạo chương trình")</button></div>
+            </div></section>
+        </div>
+        <aside class="col-12 col-xl-4"><div class="card sticky-xl-top" style="top:1rem"><div class="card-body"><h2 class="h5">Xem trước</h2><h3 class="h6" id="promotion-preview-name"></h3><div id="promotion-preview-benefit" class="small"></div></div></div></aside>
+    </div>
+</form>
+
+<div class="modal fade" id="book-search-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title fs-5">Chọn sách</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="input-group mb-3"><input id="book-search-keyword" maxlength="200" class="form-control" placeholder="Tên, tác giả, barcode hoặc nhà xuất bản" /><button id="book-search-run" class="btn btn-primary" type="button">Tìm</button></div>
+        <button type="button" class="btn btn-link px-0" data-advanced-search-toggle>Bộ lọc nâng cao</button>
+        <div class="row g-2 mb-3" data-advanced-search-panel hidden>
+            <div class="col-md-3"><input id="book-search-category" type="number" min="1" class="form-control" placeholder="ID thể loại" /></div>
+            <div class="col-md-3"><input id="book-search-area" type="number" min="1" class="form-control" placeholder="ID khu vực" /></div>
+            <div class="col-md-3"><input id="book-search-price-min" data-money-input class="form-control" placeholder="Giá từ" /></div>
+            <div class="col-md-3"><input id="book-search-price-max" data-money-input class="form-control" placeholder="Giá đến" /></div>
+            <div class="col-12 form-check ms-2"><input id="book-search-available" type="checkbox" class="form-check-input" checked /><label for="book-search-available" class="form-check-label">Chỉ sách còn khả dụng</label></div>
+        </div>
+        <div id="book-search-results"></div><div id="book-search-paging" class="mt-3"></div>
+    </div>
+</div></div></div>
+
+<script src="~/js/promotion-v8-form.js" asp-append-version="true" defer></script>

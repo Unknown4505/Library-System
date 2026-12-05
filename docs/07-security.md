@@ -27,6 +27,7 @@ Máy Kiosk là thiết bị cố định đặt tại cửa hàng, luôn đượ
 
 ### Cơ chế: Header `X-Api-Key`
 - Backend API đọc secret từ key canonical `ApiSettings:ApiKey`; production phải cấp bằng environment variable `ApiSettings__ApiKey` hoặc secret store, không commit vào `appsettings.json`.
+- URL ảnh bìa tuyệt đối chỉ được ghép từ `ApiSettings:PublicBaseUrl` đã validate. `Request.Host` và `X-Forwarded-Host` không phải nguồn tin cậy. `AllowedHosts` phải liệt kê hostname/IP triển khai; không dùng wildcard. Forwarded headers chỉ bật cùng danh sách IP reverse proxy tin cậy.
 - Kiosk App (WPF) sẽ nhúng sẵn đoạn mã này trong config của nó.
 - Mỗi khi Kiosk gọi bất kỳ API nào (Tạo đơn, Heartbeat, Tra cứu), nó bắt buộc phải chèn vào HTTP Header:
   `X-Api-Key: <Kiosk_Secret_Key_Cua_Du_An>`
@@ -149,3 +150,11 @@ Khi tích hợp SePay, hệ thống thanh toán cung cấp **Webhook Secret** th
 - Backend phải lấy UserId từ JWT, map qua `Employees.UserId` và từ chối khi không map duy nhất; không tin ID do client cung cấp để quyết định ownership.
 - Phiếu Paid không sửa/xóa qua API thông thường. Không serialize `PasswordHash`; không đưa lương, email, điện thoại, secret hoặc token vào log.
 - Các quyền trên là **IMPLEMENTED IN BRANCH** theo HR-DEC-02/03: Backend enforce công thức NetSalary, PayYear 2000..2100, actor/time, stale state, atomic Pay và JWT ownership. Database tiếp tục enforce unique kỳ lương, range tháng, tiền không âm, status 1/2 và FK; không thêm SQL CHECK. SQL/HTTP/full E2E chưa được nghiệm thu.
+
+## 8. Voucher và Promotion V8.0
+
+- Không ghi voucher code, quota/member eligibility, JWT, API key hoặc nội dung lỗi SQL vào log ngoài mức cần thiết cho audit an toàn.
+- Backend phải chuẩn hóa voucher, kiểm tra thời gian hiệu lực, member eligibility và quota trong cùng transaction checkout; client-side validation không phải security boundary.
+- Tra cứu voucher không cung cấp endpoint dò mã công khai. Response lỗi không được tiết lộ mã có tồn tại nhưng hết quota, sai member hay chưa đến thời gian hiệu lực nếu việc phân biệt tạo nguy cơ enumeration.
+- Ledger dùng unique Order và chuyển trạng thái idempotent để request payment/cancel lặp không tiêu quota hai lần. POS/Kiosk không được gửi đồng thời `promotionId` và `voucherCode`.
+- CMS quản trị Promotion tiếp tục theo RBAC hiện hữu; voucher code và type không được đổi sau khi có lịch sử sử dụng. Xem [contract V8.0](17-promotion-v8-contract.md).

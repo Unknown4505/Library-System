@@ -11,6 +11,7 @@ public class CounterCheckoutRequestDto
     public int? AssignmentId { get; set; }
     public int? MemberId { get; set; }
     public int? PromotionId { get; set; }
+    public string? VoucherCode { get; set; }
     public int PointsToUse { get; set; } = 0;
     public string PaymentMethod { get; set; } = "Cash"; // "Cash" hoặc "QR"
     public List<CounterCheckoutItemDto> Items { get; set; } = new();
@@ -34,6 +35,9 @@ public class CounterCheckoutResponseDto
     public int? PromotionId { get; set; }
     public string? PromotionName { get; set; }
     public PromotionType? PromotionType { get; set; }
+    public int? AppliedTierLevel { get; set; }
+    public decimal? AppliedMinOrderValue { get; set; }
+    public string? VoucherCodeAtTime { get; set; }
     public decimal DiscountAmount { get; set; }
     public int PointsUsed { get; set; }
     public decimal PointsUsedAmount { get; set; }
@@ -84,6 +88,9 @@ public class PosReceiptDto
     public int? PromotionId { get; set; }
     public string? PromotionName { get; set; }
     public PromotionType? PromotionType { get; set; }
+    public int? AppliedTierLevel { get; set; }
+    public decimal? AppliedMinOrderValue { get; set; }
+    public string? VoucherCodeAtTime { get; set; }
     public decimal DiscountAmount { get; set; }
     public int PointsUsed { get; set; }
     public decimal PointsUsedAmount { get; set; }
@@ -140,7 +147,7 @@ public class OrderFilterDto
     public string? OrderCode { get; set; }
     public bool? NeedsSupportOnly { get; set; }
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 
 public class OrderListItemDto
@@ -185,6 +192,9 @@ public class OrderDetailDto
     public decimal DiscountAmount { get; set; }
     public string? PromotionName { get; set; }
     public PromotionType? PromotionType { get; set; }
+    public int? AppliedTierLevel { get; set; }
+    public decimal? AppliedMinOrderValue { get; set; }
+    public string? VoucherCodeAtTime { get; set; }
     public int PointsUsed { get; set; }
     public decimal PointsUsedAmount { get; set; }
     public decimal TotalAmount { get; set; }

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.Services.Handlers;
-using BookKiosk.CMS.Mocks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,7 +22,7 @@ if (!builder.Environment.IsDevelopment() && useMockApi)
 
 var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7111";
 
-var miniHrClient = builder.Services.AddHttpClient<MiniHrApi>(client =>
+builder.Services.AddHttpClient<HumanResourcesApi>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
@@ -40,25 +39,21 @@ builder.Services.AddHttpClient(nameof(OwnAccountApi), client =>
 .AddHttpMessageHandler<JwtDelegatingHandler>()
 .AddTypedClient(client => new OwnAccountApi(client, useMockApi));
 
+builder.Services.AddHttpClient<ICmsApiClient, CmsApiClient>(client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+})
+.AddHttpMessageHandler<JwtDelegatingHandler>();
+
 if (useMockApi)
 {
-    builder.Services.AddSingleton<CmsMockData>();
-    builder.Services.AddTransient<CmsMockHttpHandler>();
-    miniHrClient.ConfigurePrimaryHttpMessageHandler<CmsMockHttpHandler>();
-    builder.Services.AddSingleton<ICmsApiClient, MockCmsApiClient>();
     builder.Services.AddSingleton<IPosApi, MockPosApi>();
     builder.Services.AddSingleton<IOrderApi, MockOrderApi>();
     builder.Services.AddSingleton<IReportApi, MockReportApi>();
 }
 else
 {
-    builder.Services.AddHttpClient<ICmsApiClient, CmsApiClient>(client =>
-    {
-        client.BaseAddress = new Uri(apiBaseUrl);
-        client.Timeout = TimeSpan.FromSeconds(30);
-    })
-    .AddHttpMessageHandler<JwtDelegatingHandler>();
-
     builder.Services.AddHttpClient<IPosApi, CmsPosApi>(client =>
     {
         client.BaseAddress = new Uri(apiBaseUrl);

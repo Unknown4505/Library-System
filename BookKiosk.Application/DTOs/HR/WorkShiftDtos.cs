@@ -9,7 +9,7 @@ public sealed class WorkShiftFilterDto
     public DateOnly? ToDate { get; set; }
     public WorkShiftStatus? Status { get; set; }
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 
 public sealed class WorkShiftDto

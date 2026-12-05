@@ -169,7 +169,18 @@ else if (Model.State == DetailsState.Found && order != null)
                 @if (order.DiscountAmount > 0)
                 {
                     <tr>
-                        <td colspan="4" class="text-end small text-success">Giảm giá khuyến mãi:</td>
+                        <td colspan="4" class="text-end small text-success">
+                            Giảm giá khuyến mãi
+                            @if (!string.IsNullOrWhiteSpace(order.VoucherCodeAtTime))
+                            {
+                                <span>(Voucher @order.VoucherCodeAtTime)</span>
+                            }
+                            else if (order.AppliedTierLevel.HasValue)
+                            {
+                                <span>(Mức @order.AppliedTierLevel)</span>
+                            }
+                            :
+                        </td>
                         <td class="text-end pe-3 text-success">-@MoneyHelper.FormatVnd(order.DiscountAmount)</td>
                     </tr>
                 }

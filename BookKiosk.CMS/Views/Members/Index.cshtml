@@ -21,7 +21,46 @@
 
     <!-- Alert / Toast partials -->
 
-    <!-- Tra cứu nhanh Hero Box -->
+    @if (User.IsInRole("Admin"))
+    {
+        <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
+            <div class="card-body">
+                <form method="get" asp-action="Index" data-advanced-search>
+                    <input type="hidden" name="page" value="1" />
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <div class="row g-2">
+                        <div class="col-lg-6"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên, một phần số điện thoại hoặc mã thành viên" /></div>
+                        <div class="col-lg-6 d-flex gap-2"><button class="btn btn-primary flex-grow-1"><i class="fas fa-search me-1"></i>Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Tìm kiếm nâng cao</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a></div>
+                    </div>
+                    <div class="advanced-search-panel mt-3" data-advanced-panel hidden>
+                        <div class="row g-3">
+                            <div class="col-md-4"><label class="form-label">Điểm tối thiểu</label><input type="number" min="0" name="minPoints" value="@Model.MinPoints" class="form-control" /></div>
+                            <div class="col-md-4"><label class="form-label">Điểm tối đa</label><input type="number" min="0" name="maxPoints" value="@Model.MaxPoints" class="form-control" /></div>
+                            <div class="col-md-4"><label class="form-label">Lịch sử giao dịch</label><select name="hasTransactions" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.HasTransactions == true ? "selected" : "")>Có giao dịch</!option><!option value="false" @(Model.HasTransactions == false ? "selected" : "")>Chưa có giao dịch</!option></select></div>
+                            <div class="col-md-4"><label class="form-label">Đăng ký từ ngày</label><input type="date" name="registrationFrom" value="@Model.RegistrationFrom?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                            <div class="col-md-4"><label class="form-label">Đăng ký đến ngày</label><input type="date" name="registrationTo" value="@Model.RegistrationTo?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                        </div>
+                        <div class="text-end mt-3"><button class="btn btn-primary">Áp dụng bộ lọc</button></div>
+                    </div>
+                </form>
+            </div>
+            <div class="card-header bg-white d-flex justify-content-between"><strong>Danh sách thành viên</strong><span class="badge bg-primary">@Model.Members.TotalCount kết quả</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light"><tr><th class="ps-3">Mã</th><th>Họ tên</th><th>Số điện thoại</th><th>Điểm</th><th>Giao dịch</th><th>Đơn hàng</th><th>Ngày đăng ký</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var member in Model.Members.Items)
+                    {
+                        <tr><td class="ps-3">#@member.MemberId</td><td class="fw-semibold">@member.FullName</td><td>@member.PhoneNumber</td><td>@member.Points.ToString("N0")</td><td>@member.TransactionCount</td><td>@member.OrderCount</td><td>@member.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td><td class="text-end pe-3"><a asp-action="Index" asp-route-phone="@member.PhoneNumber" class="btn btn-sm btn-outline-primary">Chi tiết</a></td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white"><partial name="_Pagination" model="Model.Members" /></div>
+        </div>
+    }
+
+    <!-- Tra cứu nhanh Hero Box: giữ nguyên exact-phone contract cho POS/Staff -->
     <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
         <div class="card-body p-4">
             <form method="get" asp-action="Index" id="memberSearchForm">

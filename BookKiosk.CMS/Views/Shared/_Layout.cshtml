@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" />
     <!-- Design System Tokens & Custom Styles -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/advanced-search.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
     <link rel="stylesheet" href="~/css/cms-layout.css" asp-append-version="true" />
 </head>
@@ -59,6 +60,8 @@
     <script src="~/lib/flatpickr/flatpickr.min.js"></script>
     <script src="~/lib/flatpickr/l10n/vn.js"></script>
     <script src="~/js/datetime-picker.js" asp-append-version="true"></script>
+    <script src="~/js/money-input.js" asp-append-version="true"></script>
+    <script src="~/js/advanced-search.js" asp-append-version="true"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 
@@ -92,7 +95,6 @@
         </script>
     }
 
-    <script src="~/js/currency-format.js" asp-append-version="true"></script>
     <script src="~/js/pagination.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

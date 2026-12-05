@@ -1,8 +1,9 @@
-@model IEnumerable<CategoryDto>
+@model BookKiosk.CMS.ViewModels.Catalog.CatalogSearchViewModel
 @{
     ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Thể loại sách";
     bool isAdmin = User.IsInRole("Admin");
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
 }
 
 <!-- Page Header -->
@@ -38,21 +39,19 @@
         <div class="d-flex align-items-center gap-2">
             <h6 class="mb-0 fw-bold text-dark">Danh sách thể loại</h6>
             <span class="badge bg-primary-subtle text-primary rounded-pill px-2" id="categoryCountBadge">
-                @(Model?.Count() ?? 0) danh mục
+                @Model.Results.TotalCount danh mục
             </span>
         </div>
-        <div class="input-group" style="max-width: 320px;">
-            <span class="input-group-text bg-light border-end-0 text-muted">
-                <i class="fas fa-search"></i>
-            </span>
-            <input type="text" id="categorySearchInput" class="form-control bg-light border-start-0" 
-                   placeholder="Tìm kiếm danh mục..." />
-        </div>
+        <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2" data-advanced-search><input type="hidden" name="page" value="1" /><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên hoặc mô tả danh mục" style="max-width:280px" /><button class="btn btn-primary">Tìm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a><div class="advanced-search-panel w-100" data-advanced-panel hidden><div class="row g-2"><div class="col-md-3"><label class="form-label">Trạng thái</label><select name="isActive" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsActive==true?"selected":"")>Hoạt động</!option><!option value="false" @(Model.IsActive==false?"selected":"")>Ngừng hoạt động</!option></select></div><div class="col-md-3"><label class="form-label">Liên kết sách</label><select name="hasBooks" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.HasBooks==true?"selected":"")>Có sách</!option><!option value="false" @(Model.HasBooks==false?"selected":"")>Trống</!option></select></div><div class="col-md-3"><label class="form-label">Số sách từ</label><input type="number" min="0" name="bookCountMin" value="@Model.BookCountMin" class="form-control" /></div><div class="col-md-3"><label class="form-label">Số sách đến</label><input type="number" min="0" name="bookCountMax" value="@Model.BookCountMax" class="form-control" /></div></div></div></form>
     </div>
 
     <!-- Table Body -->
     <div class="card-body cms-list-body p-0">
-        @if (Model == null || !Model.Any())
+        @if (ViewData["ListLoadFailed"] as bool? == true)
+        {
+            <div class="alert alert-warning m-3" role="alert">Không thể tải danh sách thể loại từ máy chủ. Vui lòng thử lại.</div>
+        }
+        else if (!Model.Results.Items.Any())
         {
             <partial name="_EmptyState" model='"Hiện chưa có danh mục thể loại nào trong hệ thống."' />
         }
@@ -65,14 +64,15 @@
                             <th class="ps-4" style="width: 80px;">Mã</th>
                             <th style="min-width: 220px;">Tên thể loại</th>
                             <th>Mô tả</th>
+                            <th style="width: 130px;">Trạng thái</th>
                             <th class="text-end pe-4" style="width: 180px;">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model)
+                        @foreach (var item in Model.Results.Items)
                         {
                             <tr class="category-row" data-name="@item.Name.ToLower()" data-desc="@(item.Description?.ToLower() ?? "")">
-                                <td class="ps-4 fw-semibold text-muted">#@item.CategoryId</td>
+                                <td class="ps-4 fw-semibold text-muted">#@item.Id</td>
                                 <td>
                                     <div class="d-flex align-items-center">
                                         <div class="category-icon-box rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center me-3" style="width: 36px; height: 36px;">
@@ -80,7 +80,7 @@
                                         </div>
                                         <div>
                                             <div class="fw-bold text-dark">@item.Name</div>
-                                            <small class="text-muted">ID: @item.CategoryId</small>
+                                            <small class="text-muted">@item.ActiveBookCount hoạt động / @item.BookCount tổng</small>
                                         </div>
                                     </div>
                                 </td>
@@ -89,19 +89,27 @@
                                         @(string.IsNullOrWhiteSpace(item.Description) ? "—" : item.Description)
                                     </span>
                                 </td>
+                                <td>
+                                    <span class="badge @(item.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
+                                        @(item.IsActive ? "Hoạt động" : "Ngừng hoạt động")
+                                    </span>
+                                </td>
                                 <td class="text-end pe-4">
                                     @if (isAdmin)
                                     {
                                         <div class="btn-group btn-group-sm">
                                             <button type="button" class="btn btn-outline-primary" 
                                                     title="Sửa danh mục"
-                                                    onclick="openEditCategoryModal(@item.CategoryId, '@Html.Raw(Html.Encode(item.Name))', '@Html.Raw(Html.Encode(item.Description ?? ""))')">
+                                                    onclick="openEditCategoryModal(@item.Id, '@Html.Raw(Html.Encode(item.Name))', '@Html.Raw(Html.Encode(item.Description ?? ""))')">
                                                 <i class="fas fa-edit"></i>
                                             </button>
-                                            <button type="button" class="btn btn-outline-danger" 
-                                                    title="Xóa danh mục"
-                                                    onclick="confirmDeleteCategory(@item.CategoryId, '@Html.Raw(Html.Encode(item.Name))')">
-                                                <i class="fas fa-trash-alt"></i>
+                                            <button type="button" class="btn @(item.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                                    title="@(item.IsActive ? "Vô hiệu hóa danh mục" : "Khôi phục danh mục")"
+                                                    data-confirm-action="@Url.Action("Status", "Categories", new { id = item.Id, isActive = !item.IsActive, returnUrl })"
+                                                    data-confirm-message="@(item.IsActive ? $"Vô hiệu hóa thể loại \"{item.Name}\"? Hệ thống sẽ từ chối nếu còn sách đang hoạt động." : $"Khôi phục thể loại \"{item.Name}\"?")"
+                                                    data-confirm-text="@(item.IsActive ? "Vô hiệu hóa" : "Khôi phục")"
+                                                    data-confirm-class="@(item.IsActive ? "btn-warning" : "btn-success")">
+                                                <i class="fas @(item.IsActive ? "fa-ban" : "fa-undo")"></i>
                                             </button>
                                         </div>
                                     }
@@ -117,6 +125,10 @@
                     </tbody>
                 </table>
             </div>
+        }
+        @if (ViewData["ListLoadFailed"] as bool? != true && Model.Results.TotalCount > 0)
+        {
+            <div class="p-3 border-top"><partial name="_Pagination" model="Model.Results" /></div>
         }
     </div>
 </div>
@@ -190,34 +202,8 @@
     </div>
 }
 
-<!-- Modal xác nhận xóa tái sử dụng từ Tuần 1 -->
-<partial name="_ConfirmModal" />
-
 @section Scripts {
     <script>
-        // Lọc tìm kiếm danh mục Client-side tức thì
-        document.getElementById('categorySearchInput')?.addEventListener('input', function (e) {
-            const query = e.target.value.toLowerCase().trim();
-            const rows = document.querySelectorAll('.category-row');
-            let visibleCount = 0;
-
-            rows.forEach(row => {
-                const name = row.getAttribute('data-name') || '';
-                const desc = row.getAttribute('data-desc') || '';
-                if (name.includes(query) || desc.includes(query)) {
-                    row.style.display = '';
-                    visibleCount++;
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-
-            const badge = document.getElementById('categoryCountBadge');
-            if (badge) {
-                badge.innerText = visibleCount + ' danh mục';
-            }
-        });
-
         // Mở Modal Sửa danh mục và gán dữ liệu
         function openEditCategoryModal(id, name, description) {
             const form = document.getElementById('editCategoryForm');
@@ -232,14 +218,5 @@
             modal.show();
         }
 
-        // Kích hoạt Modal Xác nhận xóa
-        function confirmDeleteCategory(id, name) {
-            showConfirmModal(
-                '/Categories/Delete/' + id,
-                'Bạn có chắc chắn muốn xóa thể loại "' + name + '" không? Nếu thể loại đang có sách trong kho, hệ thống sẽ từ chối xóa.',
-                'Xác nhận xóa',
-                'btn-danger'
-            );
-        }
     </script>
 }

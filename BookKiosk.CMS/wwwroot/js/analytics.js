@@ -35,6 +35,9 @@
         'promotions.discount': { label: 'Tổng tiền giảm', unit: 'vnd', color: '#f97316' },
         'promotions.revenue': { label: 'Doanh thu đơn khuyến mãi', unit: 'vnd', color: '#2563eb' },
         'promotions.usage_rate': { label: 'Tỷ lệ sử dụng', unit: 'percent', color: '#7c3aed' },
+        'promotions.voucher.reserved': { label: 'Voucher đang giữ', unit: 'count', color: '#f59e0b' },
+        'promotions.voucher.redeemed': { label: 'Voucher đã dùng', unit: 'count', color: '#16a34a' },
+        'promotions.voucher.released': { label: 'Voucher đã nhả', unit: 'count', color: '#64748b' },
         'hr.new_employees': { label: 'Nhân viên mới', unit: 'count', color: '#2563eb' },
         'hr.finalized_shifts': { label: 'Ca đã chốt', unit: 'count', color: '#16a34a' },
         'hr.worked_hours': { label: 'Giờ làm hợp lệ', unit: 'hour', color: '#0f766e' },
@@ -72,7 +75,7 @@
     function format(value, unit) {
         if (value == null) return 'N/A';
         const number = Number(value);
-        if (unit === 'vnd') return window.CmsCurrency.formatVnd(value);
+        if (unit === 'vnd') return window.BookKioskMoneyInput.formatVnd(value);
         if (unit === 'percent') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(number)}%`;
         if (unit === 'hour') return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(number)} giờ`;
         if (unit === 'book') return `${new Intl.NumberFormat('vi-VN').format(number)} cuốn`;

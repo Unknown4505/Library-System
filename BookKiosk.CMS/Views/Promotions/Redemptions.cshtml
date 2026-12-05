@@ -1,0 +1,32 @@
+@model BookKiosk.CMS.ViewModels.Promotions.RedemptionListViewModel
+@{ ViewData["Title"] = "Lịch sử voucher"; }
+<div class="container-fluid px-4 py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3"><div><h4 class="mb-1">Lịch sử voucher</h4><div class="text-muted">@Model.PromotionName</div></div><a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a></div>
+    <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <form method="get" asp-action="Redemptions" data-advanced-search>
+            <input type="hidden" name="id" value="@Model.PromotionId" /><input type="hidden" name="page" value="1" />
+            <div class="row g-2"><div class="col-lg-6"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Mã đơn, tên hoặc SĐT thành viên" /></div><div class="col-lg-6 d-flex gap-2"><button class="btn btn-primary flex-grow-1">Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Redemptions" asp-route-id="@Model.PromotionId" class="btn btn-outline-secondary">Đặt lại</a></div></div>
+            <div class="advanced-search-panel mt-3" data-advanced-panel hidden><div class="row g-3">
+                <div class="col-md-3"><label class="form-label">Trạng thái</label><select name="status" class="form-select"><option value="">Tất cả</option><!option value="1" @(Model.Status==BookKiosk.Domain.Enums.VoucherRedemptionStatus.Reserved?"selected":"")>Đang giữ</!option><!option value="2" @(Model.Status==BookKiosk.Domain.Enums.VoucherRedemptionStatus.Redeemed?"selected":"")>Đã dùng</!option><!option value="3" @(Model.Status==BookKiosk.Domain.Enums.VoucherRedemptionStatus.Released?"selected":"")>Đã nhả</!option></select></div>
+                <div class="col-md-3"><label class="form-label">Khách hàng</label><select name="isMember" class="form-select"><option value="">Tất cả</option><!option value="true" @(Model.IsMember==true?"selected":"")>Thành viên</!option><!option value="false" @(Model.IsMember==false?"selected":"")>Khách vãng lai</!option></select></div>
+                @foreach (var range in new[] { ("created", "Tạo"), ("redeemed", "Đã dùng"), ("released", "Đã nhả") })
+                {
+                    var from = range.Item1 == "created" ? Model.CreatedFrom : range.Item1 == "redeemed" ? Model.RedeemedFrom : Model.ReleasedFrom;
+                    var to = range.Item1 == "created" ? Model.CreatedTo : range.Item1 == "redeemed" ? Model.RedeemedTo : Model.ReleasedTo;
+                    <div class="col-md-3"><label class="form-label">@range.Item2 từ</label><input type="date" name="@(range.Item1 + "From")" value="@from?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                    <div class="col-md-3"><label class="form-label">@range.Item2 đến</label><input type="date" name="@(range.Item1 + "To")" value="@to?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                }
+            </div><div class="text-end mt-3"><button class="btn btn-primary">Áp dụng bộ lọc</button></div></div>
+        </form>
+    </div></div>
+    <div class="card border-0 shadow-sm"><div class="card-header bg-white d-flex justify-content-between"><strong>Ledger chỉ đọc</strong><span class="badge bg-primary">@Model.Results.TotalCount kết quả</span></div>
+        <div class="table-responsive"><table class="table table-hover mb-0 align-middle"><thead><tr><th>Đơn hàng</th><th>Thành viên</th><th>Trạng thái</th><th>Giữ lúc</th><th>Hoàn tất</th></tr></thead><tbody>
+        @if (Model.Results.Items.Count == 0) { <tr><td colspan="5" class="text-center text-muted py-4">Không có lịch sử phù hợp.</td></tr> }
+        @foreach (var row in Model.Results.Items)
+        {
+            var statusName = row.Status switch { BookKiosk.Domain.Enums.VoucherRedemptionStatus.Reserved => "Đang giữ", BookKiosk.Domain.Enums.VoucherRedemptionStatus.Redeemed => "Đã dùng", _ => "Đã nhả" };
+            <tr><td>@row.OrderCode</td><td>@(row.MemberName ?? "Khách vãng lai") @if(!string.IsNullOrWhiteSpace(row.MemberPhone)){<small class="d-block text-muted">@row.MemberPhone</small>}</td><td>@statusName</td><td>@row.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td><td>@((row.RedeemedAt ?? row.ReleasedAt)?.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</td></tr>
+        }
+        </tbody></table></div><div class="card-footer bg-white"><partial name="_Pagination" model="Model.Results" /></div>
+    </div>
+</div>

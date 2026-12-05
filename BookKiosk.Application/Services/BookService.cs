@@ -25,13 +25,23 @@ public class BookService : IBookService
     }
 
     public async Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetBooksAsync(
-        int page, int pageSize, string? keyword, int? categoryId)
+        int page, int pageSize, string? keyword, int? categoryId, int? areaId = null,
+        decimal? sellingPriceMin = null, decimal? sellingPriceMax = null, bool availableOnly = false)
     {
         // Guard: tránh page/pageSize không hợp lệ
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 100) pageSize = 12;
 
-        var (items, totalCount) = await _bookRepository.GetPagedAsync(page, pageSize, keyword, categoryId);
+        keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        if (keyword?.Length > 200) throw new ArgumentException("Từ khóa tối đa 200 ký tự.");
+        if (sellingPriceMin < 0 || sellingPriceMax < 0 ||
+            sellingPriceMin.HasValue && decimal.Truncate(sellingPriceMin.Value) != sellingPriceMin ||
+            sellingPriceMax.HasValue && decimal.Truncate(sellingPriceMax.Value) != sellingPriceMax)
+            throw new ArgumentException("Khoảng giá phải là số nguyên VND không âm.");
+        if (sellingPriceMin > sellingPriceMax) throw new ArgumentException("Giá tối thiểu không được lớn hơn giá tối đa.");
+
+        var (items, totalCount) = await _bookRepository.GetPagedAsync(page, pageSize, keyword, categoryId,
+            areaId, sellingPriceMin, sellingPriceMax, availableOnly);
 
         var result = new PaginatedResultDto<BookDto>
         {
@@ -42,6 +52,17 @@ public class BookService : IBookService
         };
 
         return ApiResponseDto<PaginatedResultDto<BookDto>>.Ok(result);
+    }
+
+    public async Task<ApiResponseDto<PaginatedResultDto<BookDto>>> GetManagementBooksAsync(BookManagementFilterDto filter)
+    {
+        var (page, pageSize) = filter.NormalizePagination();
+        var (items, totalCount) = await _bookRepository.GetManagementPagedAsync(
+            page, pageSize, filter.Keyword, filter.CategoryId, filter.IsActive);
+        return ApiResponseDto<PaginatedResultDto<BookDto>>.Ok(new PaginatedResultDto<BookDto>
+        {
+            Items = items.Select(MapToDto).ToList(), TotalCount = totalCount, Page = page, PageSize = pageSize
+        });
     }
 
     public async Task<ApiResponseDto<BookDto>> GetBookByIdAsync(int id)
@@ -100,41 +121,32 @@ public class BookService : IBookService
 
     public async Task<ApiResponseDto<bool>> UpdateBookAsync(int id, UpdateBookDto dto)
     {
-        var book = await _bookRepository.GetByIdAsync(id);
-        if (book == null)
+        var book = new Book
+        {
+            BookId = id, Title = dto.Title, Author = dto.Author, Publisher = dto.Publisher,
+            ImageUrl = dto.ImageUrl, CostPrice = dto.CostPrice, SellingPrice = dto.SellingPrice,
+            StockQuantity = dto.StockQuantity, CategoryId = dto.CategoryId, AreaId = dto.AreaId,
+            IsActive = dto.IsActive
+        };
+        try { await _bookRepository.UpdateAsync(book); }
+        catch (KeyNotFoundException)
         {
             return ApiResponseDto<bool>.Error("NOT_FOUND", $"Không tìm thấy sách với ID = {id}");
         }
-
-        book.Title = dto.Title;
-        book.Author = dto.Author;
-        book.Publisher = dto.Publisher;
-        book.ImageUrl = dto.ImageUrl;
-        book.CostPrice = dto.CostPrice;
-        book.SellingPrice = dto.SellingPrice;
-        book.StockQuantity = dto.StockQuantity;
-        book.CategoryId = dto.CategoryId;
-        book.AreaId = dto.AreaId;
-        book.IsActive = dto.IsActive;
-
-        await _bookRepository.UpdateAsync(book);
 
         return ApiResponseDto<bool>.Ok(true, "Cập nhật sách thành công.");
     }
 
     public async Task<ApiResponseDto<bool>> DeleteBookAsync(int id)
     {
-        var book = await _bookRepository.GetByIdAsync(id);
-        if (book == null)
-        {
-            return ApiResponseDto<bool>.Error("NOT_FOUND", $"Không tìm thấy sách với ID = {id}");
-        }
+        return await SetBookStatusAsync(id, false);
+    }
 
-        // Soft Delete (Chỉ ẩn đi chứ không xóa khỏi Database)
-        book.IsActive = false;
-        await _bookRepository.UpdateAsync(book);
-
-        return ApiResponseDto<bool>.Ok(true, "Xóa (ẩn) sách thành công.");
+    public async Task<ApiResponseDto<bool>> SetBookStatusAsync(int id, bool isActive)
+    {
+        try { await _bookRepository.SetStatusAsync(id, isActive); }
+        catch (KeyNotFoundException) { return ApiResponseDto<bool>.Error("NOT_FOUND", $"Không tìm thấy sách với ID = {id}"); }
+        return ApiResponseDto<bool>.Ok(true, isActive ? "Khôi phục sách thành công." : "Ngừng kinh doanh sách thành công.");
     }
 
     // Hàm phụ trợ ánh xạ thủ công để đảm bảo code tường minh, không cần xài thư viện AutoMapper phức tạp

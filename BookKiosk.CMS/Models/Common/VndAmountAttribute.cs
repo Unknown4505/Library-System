@@ -13,6 +13,10 @@ public sealed class VndAmountAttribute : ModelBinderAttribute
 
 public sealed class VndAmountModelBinder : IModelBinder
 {
+    // Keep the server contract aligned with money-input.js, which transports
+    // non-negative integer amounts that are safe JavaScript integers.
+    private const decimal MaxCanonicalValue = 9_007_199_254_740_991m;
+
     public Task BindModelAsync(ModelBindingContext context)
     {
         var input = context.ValueProvider.GetValue(context.ModelName);
@@ -24,24 +28,12 @@ public sealed class VndAmountModelBinder : IModelBinder
             context.Result = ModelBindingResult.Success(null);
             return Task.CompletedTask;
         }
-        if (text.Length <= 60 && Regex.IsMatch(text, @"^-?\d+(?:\.\d{1,28})?$") &&
-            decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-                CultureInfo.InvariantCulture, out var value) &&
-            Normalize(text) == Normalize(value.ToString("0.############################", CultureInfo.InvariantCulture)))
+        if (text.Length <= 16 && Regex.IsMatch(text, @"\A[0-9]+\z", RegexOptions.CultureInvariant) &&
+            decimal.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) &&
+            value <= MaxCanonicalValue)
             context.Result = ModelBindingResult.Success(value);
         else
             context.ModelState.TryAddModelError(context.ModelName, "Số tiền không hợp lệ hoặc vượt giới hạn cho phép.");
         return Task.CompletedTask;
-    }
-
-    private static string Normalize(string text)
-    {
-        var negative = text.StartsWith('-');
-        var parts = text.TrimStart('-').Split('.');
-        var integer = parts[0].TrimStart('0');
-        if (integer.Length == 0) integer = "0";
-        var fraction = parts.Length == 2 ? parts[1].TrimEnd('0') : "";
-        return (negative && (integer != "0" || fraction.Length > 0) ? "-" : "") + integer +
-            (fraction.Length > 0 ? "." + fraction : "");
     }
 }

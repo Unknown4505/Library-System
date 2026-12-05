@@ -39,7 +39,9 @@ namespace BookKiosk.CMS.Services
             return await ExecuteRequestAsync<PosBookDto>(HttpMethod.Get, endpoint);
         }
 
-        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null, int page = 1, int pageSize = 10)
+        public async Task<ApiResult<PaginatedResult<PosBookDto>>> SearchBooksAsync(string? keyword = null, int? categoryId = null,
+            int? areaId = null, decimal? sellingPriceMin = null, decimal? sellingPriceMax = null,
+            bool availableOnly = true, int page = 1, int pageSize = IPagination.ListPageSize)
         {
             var queryParams = new List<string>
             {
@@ -52,6 +54,10 @@ namespace BookKiosk.CMS.Services
 
             if (categoryId.HasValue && categoryId.Value > 0)
                 queryParams.Add($"categoryId={categoryId.Value}");
+            if (areaId.HasValue && areaId.Value > 0) queryParams.Add($"areaId={areaId.Value}");
+            if (sellingPriceMin.HasValue) queryParams.Add($"sellingPriceMin={sellingPriceMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            if (sellingPriceMax.HasValue) queryParams.Add($"sellingPriceMax={sellingPriceMax.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            queryParams.Add($"availableOnly={availableOnly.ToString().ToLowerInvariant()}");
 
             var endpoint = $"/api/books?{string.Join("&", queryParams)}";
             return await ExecuteRequestAsync<PaginatedResult<PosBookDto>>(HttpMethod.Get, endpoint);
@@ -61,6 +67,8 @@ namespace BookKiosk.CMS.Services
         {
             return await ExecuteRequestAsync<IEnumerable<PosCategoryDto>>(HttpMethod.Get, "/api/categories");
         }
+        public Task<ApiResult<IEnumerable<PosAreaDto>>> GetAreasAsync() =>
+            ExecuteRequestAsync<IEnumerable<PosAreaDto>>(HttpMethod.Get, "/api/areas");
 
         #endregion
 
@@ -69,13 +77,19 @@ namespace BookKiosk.CMS.Services
         public async Task<ApiResult<IEnumerable<PosPromotionDto>>> GetActivePromotionsAsync()
         {
             // Backend chỉ có GET /api/promotions (có [Authorize])
-            var result = await ExecuteRequestAsync<IEnumerable<PosPromotionDto>>(HttpMethod.Get, "/api/promotions");
-            if (!result.Success || result.Data == null)
-                return result;
+            var promotions = new List<PosPromotionDto>();
+            for (var page = 1; ; page++)
+            {
+                var result = await ExecuteRequestAsync<PaginatedResult<PosPromotionDto>>(HttpMethod.Get, $"/api/promotions?page={page}&pageSize=10");
+                if (!result.Success || result.Data == null)
+                    return ApiResult<IEnumerable<PosPromotionDto>>.Fail(result.Message ?? "Không thể tải khuyến mãi.", result.StatusCode);
+                promotions.AddRange(result.Data.Items);
+                if (!result.Data.HasNextPage) break;
+            }
 
             // Lọc client-side: Đang active và nằm trong khung thời gian hiệu lực
             var now = DateTime.UtcNow;
-            var activeList = result.Data
+            var activeList = promotions
                 .Where(p => p.IsActive && p.StartDate <= now && p.EndDate >= now)
                 .ToList();
 
@@ -108,6 +122,9 @@ namespace BookKiosk.CMS.Services
         {
             return await ExecuteRequestAsync<CounterCheckoutResponseDto>(HttpMethod.Post, "/api/orders/counter/checkout", dto);
         }
+
+        public Task<ApiResult<PosCheckoutPreviewResponseDto>> PreviewCheckoutAsync(PosCheckoutPreviewRequestDto dto) =>
+            ExecuteRequestAsync<PosCheckoutPreviewResponseDto>(HttpMethod.Post, "/api/orders/counter/checkout-preview", dto);
 
         public async Task<ApiResult<PosReceiptDto>> ConfirmPaymentAsync(int orderId)
         {

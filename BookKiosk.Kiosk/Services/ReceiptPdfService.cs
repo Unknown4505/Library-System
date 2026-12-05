@@ -175,6 +175,9 @@ namespace BookKiosk.Kiosk.Services
                     {
                         PromotionType.OrderDiscount => " (Hóa đơn)",
                         PromotionType.ProductDiscount => " (Từng cuốn)",
+                        PromotionType.VoucherDiscount => string.IsNullOrWhiteSpace(receipt.VoucherCodeAtTime)
+                            ? " (Voucher)"
+                            : $" (Voucher {receipt.VoucherCodeAtTime})",
                         _ => string.Empty
                     };
 

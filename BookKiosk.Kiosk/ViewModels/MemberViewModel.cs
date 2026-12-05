@@ -35,6 +35,19 @@ namespace BookKiosk.Kiosk.ViewModels
 
         public int? MemberId { get; private set; }
 
+        private string _voucherCode = string.Empty;
+        public string VoucherCode
+        {
+            get => _voucherCode;
+            set
+            {
+                var normalized = (value ?? string.Empty).Trim().ToUpperInvariant();
+                if (_voucherCode == normalized) return;
+                _voucherCode = normalized;
+                OnPropertyChanged();
+            }
+        }
+
         // [MEMBER-01] Trạng thái lookup chính xác
         private MemberLookupState _lookupState = MemberLookupState.Idle;
         public MemberLookupState LookupState
@@ -239,6 +252,7 @@ namespace BookKiosk.Kiosk.ViewModels
         }
 
         public ICommand ConfirmCommand { get; }
+        public ICommand PreviewPromotionCommand { get; }
         public ICommand UseMaxPointsCommand { get; }
 
         /// <summary>[MEMBER-01] Cho phép user chủ động bỏ qua thành viên và tạo đơn khách.</summary>
@@ -255,6 +269,7 @@ namespace BookKiosk.Kiosk.ViewModels
 
             // FE-14 & FE-19: Chặn re-entry / double-click và chặn confirm khi đang tra cứu SĐT
             ConfirmCommand = new RelayCommand(_ => ExecuteConfirm(), _ => CanConfirm());
+            PreviewPromotionCommand = new RelayCommand(_ => ExecutePreviewPromotion(), _ => !IsLoading && _cartService.Items.Any());
             UseMaxPointsCommand = new RelayCommand(_ => ExecuteUseMaxPoints());
 
             // [MEMBER-01] Nút Bỏ qua chỉ active khi lookup thất bại
@@ -312,6 +327,7 @@ namespace BookKiosk.Kiosk.ViewModels
             // [MEMBER-01] Reset về Idle khi vào trang mới
             LookupState = MemberLookupState.Idle;
             PhoneNumber = "";
+            VoucherCode = "";
             PointsUsed = 0;
             ErrorMessage = "";
             OnPropertyChanged(nameof(SubTotal));
@@ -349,6 +365,7 @@ namespace BookKiosk.Kiosk.ViewModels
                 {
                     MemberId = this.MemberId,
                     PointsToUse = this.PointsUsed,
+                    VoucherCode = string.IsNullOrWhiteSpace(VoucherCode) ? null : VoucherCode,
                     Items = _cartService.Items.Select(x => new CheckoutItemDto 
                     { 
                         BookId = x.Book.BookId, 
@@ -399,6 +416,32 @@ namespace BookKiosk.Kiosk.ViewModels
                 IsLoading = false;
                 System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             }
+        }
+
+        private async void ExecutePreviewPromotion()
+        {
+            if (IsLoading) return;
+            IsLoading = true;
+            try
+            {
+                var response = await _api.PreviewCheckoutAsync(new CheckoutPreviewRequestDto
+                {
+                    MemberId = MemberId, PointsToUse = PointsUsed,
+                    VoucherCode = string.IsNullOrWhiteSpace(VoucherCode) ? null : VoucherCode,
+                    Items = _cartService.Items.Select(x => new CheckoutItemDto { BookId = x.Book.BookId, Quantity = x.Quantity }).ToList()
+                });
+                if (response?.Success == true && response.Data != null)
+                {
+                    var data = response.Data;
+                    var next = data.RemainingAmountToNextTier > 0
+                        ? $" Mua thêm {data.RemainingAmountToNextTier:N0} ₫ để đạt mức tiếp theo."
+                        : string.Empty;
+                    ErrorMessage = $"{data.PromotionName ?? "Không có khuyến mãi"}: giảm {data.DiscountAmount:N0} ₫, thực trả {data.TotalAmount:N0} ₫.{next}";
+                }
+                else ErrorMessage = response?.Message ?? "Không thể kiểm tra ưu đãi.";
+            }
+            catch { ErrorMessage = "Không thể kết nối máy chủ để kiểm tra ưu đãi."; }
+            finally { IsLoading = false; CommandManager.InvalidateRequerySuggested(); }
         }
 
         private void ExecuteUseMaxPoints()

@@ -228,6 +228,14 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 
 `discountPerUnit` là field API ánh xạ từ snapshot `OrderDetails.DiscountPerUnitAtTime`; không phải nguồn tính tiền thứ hai. Nếu kết quả sau Promotion và điểm `<= 0`, Backend trả HTTP 400 với wrapper `BAD_REQUEST`, `data=null`, rollback transaction và không tạo QR/Pending.
 
+#### Xem trước Checkout (không mutation) — Promotion V8.0
+
+- Kiosk: `POST /api/orders/kiosk/checkout-preview` với device credential hiện hành.
+- POS: `POST /api/orders/counter/checkout-preview` với JWT role `Admin,Staff`.
+- Request dùng `items`, `memberId`, `pointsToUse`, optional `promotionId` (POS) hoặc `voucherCode`; không được gửi đồng thời hai lựa chọn Promotion.
+- Response trả `subTotal`, Promotion/tier đã áp dụng, `discountAmount`, `pointsUsedAmount`, `totalAmount`, `nextTierMinOrderValue`, `remainingAmountToNextTier` và `voucherValid` khi có voucher.
+- Preview dùng cùng calculator/validation nhưng không tạo Order, QR, reservation kho/quota hoặc trừ điểm. Checkout luôn revalidate trong transaction; preview không phải cam kết giữ quota/tồn kho.
+
 #### Khách tự hủy đơn trên Kiosk (Bấm nút X)
 - **Endpoint:** `POST /api/orders/kiosk/{orderId}/cancel`
 - **Auth:** `X-Api-Key`
@@ -238,7 +246,7 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 - **Lý do:** Giúp nhả tồn kho ngay lập tức thay vì bắt hệ thống/khách hàng khác chờ 4 phút timeout (dù thực tế khách vẫn cầm cuốn sách trên tay, nhưng về mặt số liệu kho phần mềm sẽ được mở khóa ngay để cho phép thanh toán ở quầy hoặc kiosk khác).
 
 #### Tạo đơn hàng tại quầy (POS) — Đơn nháp
-- **Trạng thái:** `Planned` — chưa có endpoint trên `main`.
+- **Trạng thái:** Implemented trong source hiện hành; final HTTP/SQL E2E vẫn RETEST REQUIRED.
 - **Endpoint:** `POST /api/orders/counter/checkout`
 - **Auth:** `Bearer <token>` (Role Staff)
 - **Request Body:** Giống Kiốsk, thêm `promotionId` (nhân viên bấm áp KM thủ công) và `paymentMethod` (Cash / QR).
@@ -249,7 +257,7 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 - **Response:** Dùng cùng promotion metadata và item discount breakdown như Kiosk (`discountPerUnit`, `lineDiscountAmount`, `netLineTotal`) để nhân viên xác nhận với khách.
 
 #### Xác nhận thanh toán tại quầy (Thu tiền mặt hoặc QR khách đã trả)
-- **Trạng thái:** `Planned` — chưa có endpoint trên `main`.
+- **Trạng thái:** Implemented trong source hiện hành; final HTTP/SQL E2E vẫn RETEST REQUIRED.
 - **Endpoint:** `POST /api/orders/counter/{orderId}/confirm-payment`
 - **Auth:** `Bearer <token>` (Role Staff)
 - **Xử lý Backend:**
@@ -260,7 +268,7 @@ HTTP status và `code` là hai lớp khác nhau: HTTP status mô tả kết qu�
 - **Response:** Trả về thông tin Order hoàn chỉnh để in bill.
 
 #### Hủy đơn nháp tại quầy (Khách từ chối)
-- **Trạng thái:** `Planned` — chưa có endpoint trên `main`.
+- **Trạng thái:** Implemented trong source hiện hành; final HTTP/SQL E2E vẫn RETEST REQUIRED.
 - **Endpoint:** `POST /api/orders/counter/{orderId}/cancel`
 - **Auth:** `Bearer <token>` (Role Staff)
 - **Xử lý Backend:**
@@ -477,7 +485,7 @@ Query period/filter, typed response, metric keys và giới hạn lịch sử đ
 - `CONTRACT/POLICY APPROVED` và exact-head targeted QA PASS không đồng nghĩa Production merge hoặc full CMS/Kiosk E2E PASS. Không có migration/CHECK mới được phê duyệt trong quyết định này; `docs/init.sql` không phải bằng chứng schema đang deploy.
 - `KioskStatusSummaryDto { online, offline, error, openIncidents }` vẫn tồn tại ở mức contract lịch sử, nhưng CMS Kiosk Monitoring đã **OUT OF SCOPE / NOT REQUIRED**; Issue #65 **CLOSED — NOT PLANNED** và không yêu cầu Backend triển khai endpoint tổng hợp.
 
-### 3.8 Auth/Users đã MERGED; Mini HR Backend IMPLEMENTED IN BRANCH
+### 3.8 Auth/Users và Backend Nhân sự
 
 Trạng thái phải tách riêng giữa authentication hiện hữu và các API quản trị chưa triển khai:
 
@@ -489,7 +497,8 @@ Trạng thái phải tách riêng giữa authentication hiện hữu và các AP
 - Không triển khai hard-delete hoặc đổi `username`. Không cho Admin tự vô hiệu hóa hoặc vô hiệu hóa Admin active cuối cùng. Username unique không phân biệt hoa/thường và phải xử lý cạnh tranh tạo trùng; password tối thiểu 8 ký tự, có chữ hoa/chữ thường/số, được hash bằng cơ chế hiện hữu và không xuất hiện trong response/log.
 - Không thêm `Email`, `CreatedAt`, `MustChangePassword` hoặc bảng audit/migration mới trong BE-02. CMS phải bỏ/ẩn các mock field không có trong entity. PR #85 đã merge nhưng không đồng nghĩa CMS E2E PASS.
 - **CMS dependency [#91](https://github.com/Unknown4505/Library-System/issues/91), owner `@lehuukhang`, P0 — IMPLEMENTED / MERGED VIA PR #100:** baseline `9bfe52d` từng dùng mock/empty-state và mô tả sai rằng `/api/users` chưa tồn tại. PR #100 exact HEAD `22915901264a0fdb0c4b1dfe588621ef530bd3ce` đã merge vào `main` qua `322a9f5eeec2532211b928389b6519d8197acb1b`; targeted QA xác nhận validation mật khẩu/form, role badges, phân biệt empty/unavailable và API binding trong phạm vi thay đổi (**28/28 PASS**). Backend/SQL integration smoke và full CMS E2E chưa chạy, nên không suy rộng targeted QA thành E2E PASS hoặc tự động đóng Issue #91. Backend #66 giữ nguyên **MERGED/CLOSED**.
-- `/api/employees`: Admin-only CRUD/status, filter/paging; không hard-delete và không tự tạo User.
+- `/api/employees`: Admin-only CRUD/status, filter/paging; không hard-delete. CMS có thể tạo User qua API Users hiện hữu trước khi lưu liên kết Employee.
+- `/api/employees/account-candidates`: Admin-only lookup SQL-paged theo `keyword`, `currentEmployeeId`, `page`, `pageSize`; chỉ trả tài khoản active chưa liên kết và tài khoản hiện tại để giữ hiển thị lịch sử. Response không chứa password hash. Link mới bắt buộc User active/unique; Employee đã có Paid salary không được unlink/relink nếu chưa có policy chuyển quyền lịch sử.
 - `/api/work-shifts`: Admin quản lý ca/phân công/finalize. Full replacement giữ nguyên assignment inactive lịch sử ở chế độ read-only; không cho sửa/reactivate khi Employee vẫn inactive.
 - `GET /api/pos/active-shifts`: Admin/Staff lấy assignment hiện hành. `GET /api/pos/assignment-policy` chỉ trả `{ strictAssignmentRequired }`, không lộ secret/cấu hình khác; Backend vẫn là authority khi checkout.
 - `GET /api/hr/kiosks`: Admin-only lookup cho phân công, chỉ trả ID/tên/status/khu vực; không trả device secret hoặc biến thành CMS monitoring.
@@ -849,7 +858,13 @@ Owner: Backend [#37](https://github.com/Unknown4505/Library-System/issues/37) `@
 
 ---
 
-### 3.10 Promotion CRUD & ProductDiscount Shared Contract — APPROVED V7.1
+### 3.10 Promotion CRUD — V8.0
+
+Contract chuẩn hiện hành: [Promotion V8.0](17-promotion-v8-contract.md). V8 mở rộng enum thành `1=OrderDiscount`, `2=ProductDiscount`, `3=VoucherDiscount`; type 1 gửi `orderDiscountTiers` đúng ba mức, type 3 gửi `voucherDiscount`, và checkout Kiosk/POS nhận `voucherCode`. Response checkout/receipt/order detail trả snapshot `appliedTierLevel`, `appliedMinOrderValue`, `voucherCodeAtTime` khi tương ứng. Voucher không được auto-select hoặc quảng cáo; quota dùng lifecycle `Reserved → Redeemed/Released` trong transaction.
+
+Phần V7.1 dưới đây được giữ làm lịch sử tương thích cho ProductDiscount và payload cũ; nếu mâu thuẫn, contract V8 là nguồn ưu tiên.
+
+#### ProductDiscount Shared Contract — APPROVED V7.1 (historical compatibility)
 
 Các route hiện hữu `GET/POST /api/promotions` và `PUT /api/promotions/{id}` tiếp tục dùng `ApiResponseDto<T>`; không tạo endpoint update detail riêng nếu PUT hiện tại mở rộng được.
 
@@ -876,7 +891,7 @@ Các route hiện hữu `GET/POST /api/promotions` và `PUT /api/promotions/{id}
 - Money là JSON number và phải là số tiền nguyên VNĐ ở validation layer; timestamp là ISO 8601 UTC.
 - `PUT` dùng **replace-all**: validate toàn payload rồi đồng bộ toàn bộ detail trong một transaction; lỗi phải rollback và không để detail cũ sót lại.
 
-Response trả lại cùng shape và thêm `promotionId`. `PromotionType` là JSON number `1/2`, không serialize thành chuỗi.
+Response trả lại cùng shape và thêm `promotionId`. V8 dùng `PromotionType` JSON number `1/2/3`, không serialize thành chuỗi.
 
 #### Selection, non-stacking và zero payable
 

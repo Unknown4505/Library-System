@@ -106,6 +106,18 @@
                     </StackPanel>
                 </Border>
 
+                <Border Background="White" CornerRadius="15" Padding="25" Margin="0,0,0,25">
+                    <StackPanel>
+                        <TextBlock Text="Mã voucher (nếu có)" FontSize="24" FontWeight="SemiBold" Foreground="#2c3e50" Margin="0,0,0,10"/>
+                        <TextBox Text="{Binding VoucherCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="32" CharacterCasing="Upper" FontSize="28" Padding="12"
+                                 ToolTip="Nhập mã voucher do nhà sách cung cấp"/>
+                        <Button Content="KIỂM TRA ƯU ĐÃI" Command="{Binding PreviewPromotionCommand}"
+                                FontSize="24" FontWeight="SemiBold" Height="64" Margin="0,12,0,0"
+                                Background="#ecf0f1" Foreground="#2c3e50" Focusable="False"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Tóm tắt thanh toán -->
                 <Border Background="White" CornerRadius="15" Padding="25" Margin="0,0,0,30">
                     <Border.Effect>

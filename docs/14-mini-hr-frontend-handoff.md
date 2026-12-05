@@ -1,4 +1,4 @@
-# Mini HR Frontend Handoff — Khang
+# Human Resources Frontend Handoff — Khang
 
 **Backend base:** `main@b5da888a572b735bd34d02b3540227e9b3df9a72`
 
@@ -6,7 +6,24 @@
 
 **Owner:** Backend `@Unknown4505`; Frontend `@lehuukhang`
 
-**Status:** Backend PR #118 và Frontend PR #119 đã được hợp nhất qua PR #120. Source FE hiện có remediation CMS Mini HR trên `c8`; Backend/SQL đã được kiểm tra độc lập, còn visual/browser acceptance do Leader tự nghiệm thu. Không suy rộng kết quả Backend/SQL thành full E2E PASS.
+**Status:** Backend PR #118 và Frontend PR #119 đã được hợp nhất qua PR #120. Source FE hiện có remediation CMS Nhân sự trên `c8`; Backend/SQL đã được kiểm tra độc lập, còn visual/browser acceptance do Leader tự nghiệm thu. Không suy rộng kết quả Backend/SQL thành full E2E PASS.
+
+## Kiến trúc CMS chuẩn hóa trên `c8` (2026-12-04)
+
+- `EmployeesController`, `WorkShiftsController`, `SalaryPaymentsController` sở hữu view/proxy route của từng resource; public URL vẫn là `/Employees`, `/WorkShifts`, `/SalaryPayments`.
+- `HumanResourcesApi` là adapter HTTP dùng chung; không tạo thêm service song song cho từng resource và không đổi Backend API contract.
+- View nằm tại `Views/Employees`, `Views/WorkShifts`, `Views/SalaryPayments`; asset gồm `hr.css`, `hr-common.js` và JavaScript riêng từng resource.
+- Lỗi validation hiển thị cạnh input và trong editor thay vì chỉ ở đầu trang; thông báo thành công tự ẩn sau timeout, lỗi cần xử lý vẫn giữ cho tới khi người dùng sửa hoặc đóng form.
+- Sidebar giữ nguyên nhóm **NHÂN SỰ**, ba menu **Nhân viên / Ca làm / Lương**, icon, thứ tự, role visibility; **Tài khoản người dùng** tiếp tục ở **HỆ THỐNG**.
+- Tên `MiniHr` chỉ còn trong migration/commit/QA record lịch sử. Không đổi tên migration đã áp dụng.
+
+### Onboarding tài khoản Employee
+
+Form Employee có ba lựa chọn: không liên kết, chọn tài khoản eligible, hoặc tạo User mới trong modal. Lookup hỗ trợ keyword và SQL pagination, hiển thị username/họ tên/role/status; không hiển thị password hash. Modal tạo User giữ nguyên draft Employee, xóa password sau thành công và chỉ hoàn tất liên kết khi Admin lưu Employee. Đổi/gỡ link cần xác nhận rõ ảnh hưởng quyền xem lương.
+
+Policy bảo mật fail-closed: link mới chỉ nhận User active và chưa liên kết; link hiện tại có thể giữ khi User đã inactive. Nếu Employee đã có phiếu Paid, Backend từ chối unlink/relink để không chuyển quyền xem lịch sử lương âm thầm. Policy này phải được thay bằng quy trình audit/migration được phê duyệt nếu nghiệp vụ sau này cho phép chuyển quyền.
+
+**QA trên `c8` ngày 2026-12-04:** canonical Release solution build PASS (0 warning, 0 error); JavaScript syntax và `git diff --check` PASS; targeted HR/controller/onboarding regression **56/56 PASS**; SQL Server disposable HR regression + onboarding + HTTP account-candidate **15/15 PASS** và fixture cleanup thành công. Nhóm Razor/Dashboard bị DataProtection sandbox chặn đã chạy ngoài sandbox **21/21 PASS**. Full suite trong sandbox ghi nhận 298 PASS, 55 environment-gated SKIP và 8 DataProtection failures nói trên; không ghi full-suite PASS từ lần chạy đó. Browser/visual acceptance vẫn chưa chạy, vì vậy không suy rộng thành full E2E/UI acceptance.
 
 ## 0. CMS Mini HR workflow sau remediation ngày 01/12/2026
 
@@ -28,6 +45,7 @@ Tất cả endpoint dùng `ApiResponseDto<T>`. HTTP: `400` input sai; `401` thi�
 | Method | Route | Role | Ghi chú |
 |---|---|---|---|
 | GET/POST | `/api/employees` | Admin | Filter `keyword`, `employmentType`, `isActive`, `page`, `pageSize`; POST tạo hồ sơ |
+| GET | `/api/employees/account-candidates` | Admin | Filter `keyword`, `currentEmployeeId`, paging; chỉ trả metadata tài khoản an toàn |
 | GET/PUT | `/api/employees/{id}` | Admin | Detail/update; không hard-delete |
 | PATCH | `/api/employees/{id}/status` | Admin | Body `{ "isActive": false }` |
 | GET/POST | `/api/work-shifts` | Admin | Filter `fromDate`, `toDate`, `status`, paging; POST tạo ca Open |

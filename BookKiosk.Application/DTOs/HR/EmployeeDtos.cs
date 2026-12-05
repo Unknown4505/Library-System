@@ -9,7 +9,7 @@ public sealed class EmployeeFilterDto
     public EmploymentType? EmploymentType { get; set; }
     public bool? IsActive { get; set; }
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 
 public sealed class EmployeeDto
@@ -26,6 +26,30 @@ public sealed class EmployeeDto
     public EmploymentType EmploymentType { get; set; }
     public decimal? HourlyRate { get; set; }
     public bool IsActive { get; set; }
+    public EmployeeAccountDto? Account { get; set; }
+}
+
+public class EmployeeAccountDto
+{
+    public int UserId { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public UserRole Role { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public sealed class EmployeeAccountLookupFilterDto
+{
+    public string? Keyword { get; set; }
+    public int? CurrentEmployeeId { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+}
+
+public sealed class EmployeeAccountLookupDto : EmployeeAccountDto
+{
+    public int? LinkedEmployeeId { get; set; }
+    public bool IsEligible { get; set; }
 }
 
 public class CreateEmployeeDto

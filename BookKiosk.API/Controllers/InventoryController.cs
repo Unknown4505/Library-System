@@ -24,10 +24,11 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("stock")]
-    public async Task<IActionResult> GetStock([FromQuery] bool lowOnly = false, [FromQuery] string? keyword = null)
+    public async Task<IActionResult> GetStock([FromQuery] bool lowOnly = false, [FromQuery] string? keyword = null,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
     {
-        var stock = await _inventoryService.GetStockAsync(lowOnly, keyword);
-        return Ok(ApiResponseDto<IEnumerable<StockItemDto>>.Ok(stock, "Lấy danh sách tồn kho thành công."));
+        var stock = await _inventoryService.GetStockAsync(lowOnly, keyword, page, pageSize);
+        return Ok(ApiResponseDto<PaginatedResultDto<StockItemDto>>.Ok(stock, "Lấy danh sách tồn kho thành công."));
     }
 
     [HttpPost("adjust")]
@@ -100,16 +101,26 @@ public class InventoryController : ControllerBase
         {
             return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message));
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
-            return StatusCode(500, ApiResponseDto<object>.Error("SERVER_ERROR", $"Lỗi tạo phiếu nhập kho: {ex.Message}"));
+            return Conflict(ApiResponseDto<object>.Error("CONFLICT", ex.Message));
+        }
+        catch (Exception)
+        {
+            return StatusCode(500, ApiResponseDto<object>.Error("INTERNAL_ERROR", "Không thể tạo phiếu nhập kho. Vui lòng thử lại sau."));
         }
     }
 
     [HttpPost("import")]
     public async Task<IActionResult> ImportStock([FromBody] ImportReceipt receipt)
     {
-        return Ok(await _inventoryService.ImportStockAsync(receipt));
+        var result = await _inventoryService.ImportStockAsync(receipt);
+        return result.Success ? Ok(result) : result.Code switch
+        {
+            "BAD_REQUEST" => BadRequest(result),
+            "CONFLICT" => Conflict(result),
+            _ => StatusCode(StatusCodes.Status500InternalServerError, result)
+        };
     }
 
     private int GetCurrentUserId()

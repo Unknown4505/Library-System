@@ -13,11 +13,14 @@ public class BooksController : ControllerBase
     private readonly IBookService _bookService;
 
     private readonly IWebHostEnvironment _environment;
+    private readonly Services.PublicApiUrlProvider _publicApiUrl;
 
-    public BooksController(IBookService bookService, IWebHostEnvironment environment)
+    public BooksController(IBookService bookService, IWebHostEnvironment environment,
+        Services.PublicApiUrlProvider publicApiUrl)
     {
         _bookService = bookService;
         _environment = environment;
+        _publicApiUrl = publicApiUrl;
     }
 
     [HttpGet]
@@ -25,11 +28,33 @@ public class BooksController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
         [FromQuery] string? keyword = null,
-        [FromQuery] int? categoryId = null)
+        [FromQuery] int? categoryId = null,
+        [FromQuery] int? areaId = null,
+        [FromQuery] decimal? sellingPriceMin = null,
+        [FromQuery] decimal? sellingPriceMax = null,
+        [FromQuery] bool availableOnly = false)
     {
-        var response = await _bookService.GetBooksAsync(page, pageSize, keyword, categoryId);
-        return Ok(response);
+        var response = await _bookService.GetBooksAsync(page, pageSize, keyword, categoryId, areaId,
+            sellingPriceMin, sellingPriceMax, availableOnly);
+        if (User.IsInRole("Admin") || response.Data is null)
+            return Ok(response);
+
+        return Ok(ApiResponseDto<object>.Ok(new
+        {
+            Items = response.Data.Items.Select(ToPublicBook).ToList(),
+            response.Data.TotalCount,
+            response.Data.Page,
+            response.Data.PageSize,
+            response.Data.TotalPages,
+            response.Data.HasNextPage,
+            response.Data.HasPreviousPage
+        }, response.Message));
     }
+
+    [HttpGet("management")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetManagementBooks([FromQuery] BookManagementFilterDto filter) =>
+        Ok(await _bookService.GetManagementBooksAsync(filter));
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetBookById(int id)
@@ -43,7 +68,9 @@ public class BooksController : ControllerBase
         if (response.Data is { IsActive: false } && !User.IsInRole("Admin"))
             return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", "Không tìm thấy sách hoặc sách đã ngừng kinh doanh."));
             
-        return Ok(response);
+        return User.IsInRole("Admin")
+            ? Ok(response)
+            : Ok(ApiResponseDto<PublicBookDto>.Ok(ToPublicBook(response.Data!), response.Message));
     }
 
     [HttpGet("barcode/{barcode}")]
@@ -56,7 +83,9 @@ public class BooksController : ControllerBase
         if (response.Data is { IsActive: false } && !User.IsInRole("Admin"))
             return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", "Không tìm thấy sách hoặc sách đã ngừng kinh doanh."));
             
-        return Ok(response);
+        return User.IsInRole("Admin")
+            ? Ok(response)
+            : Ok(ApiResponseDto<PublicBookDto>.Ok(ToPublicBook(response.Data!), response.Message));
     }
 
     [HttpPost]
@@ -98,6 +127,16 @@ public class BooksController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] CatalogStatusRequestDto request)
+    {
+        if (!request.IsActive.HasValue)
+            return BadRequest(ApiResponseDto<object>.Error("VALIDATION_ERROR", "isActive là bắt buộc."));
+        var response = await _bookService.SetBookStatusAsync(id, request.IsActive.Value);
+        return response.Success ? Ok(response) : NotFound(response);
+    }
+
     [HttpPost("upload-image")]
     [Authorize(Roles = "Admin")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("book-cover-upload")]
@@ -129,7 +168,7 @@ public class BooksController : ControllerBase
             throw;
         }
 
-        var fileUrl = $"/uploads/books/{uniqueFileName}";
+        var fileUrl = _publicApiUrl.BookCover(uniqueFileName);
         return Ok(ApiResponseDto<string>.Ok(fileUrl, "Tải ảnh bìa thành công."));
     }
 
@@ -144,4 +183,23 @@ public class BooksController : ControllerBase
             "VALIDATION_ERROR",
             string.IsNullOrWhiteSpace(message) ? "Dữ liệu sách không hợp lệ." : message);
     }
+
+    private static PublicBookDto ToPublicBook(BookDto book) => new()
+    {
+        BookId = book.BookId,
+        Barcode = book.Barcode,
+        Title = book.Title,
+        Author = book.Author,
+        Publisher = book.Publisher,
+        ImageUrl = book.ImageUrl,
+        SellingPrice = book.SellingPrice,
+        StockQuantity = book.StockQuantity,
+        ReservedQuantity = book.ReservedQuantity,
+        AvailableStock = book.AvailableStock,
+        IsActive = book.IsActive,
+        CategoryId = book.CategoryId,
+        CategoryName = book.CategoryName,
+        AreaId = book.AreaId,
+        AreaName = book.AreaName
+    };
 }
