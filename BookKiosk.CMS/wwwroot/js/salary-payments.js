@@ -65,7 +65,12 @@
         const month = value('salary-month'), year = value('salary-year');
         if (month && (Number(month) < 1 || Number(month) > 12)) throw new FieldError('salary-month', 'Tháng phải từ 1 đến 12.');
         if (year && (Number(year) < 2000 || Number(year) > 2100)) throw new FieldError('salary-year', 'Năm phải từ 2000 đến 2100.');
-        const data = { keyword: value('salary-search'), payMonth: month, payYear: year, netSalaryMin: money('salary-net-min'), netSalaryMax: money('salary-net-max'), paidFrom: value('salary-paid-from'), paidTo: value('salary-paid-to') };
+        const netSalaryMin = money('salary-net-min');
+        const netSalaryMax = money('salary-net-max');
+        if (netSalaryMin != null && netSalaryMax != null
+            && window.BookKioskValidation?.compareCanonicalIntegers(netSalaryMin, netSalaryMax) > 0)
+            throw new FieldError('salary-net-max', 'Thực nhận đến phải lớn hơn hoặc bằng thực nhận từ.');
+        const data = { keyword: value('salary-search'), payMonth: month, payYear: year, netSalaryMin, netSalaryMax, paidFrom: value('salary-paid-from'), paidTo: value('salary-paid-to') };
         if (admin) Object.assign(data, { employeeId: value('salary-employee-filter'), employmentType: employmentTypes.indexOf(value('salary-employment-type')) + 1 || '', status: statuses.indexOf(value('salary-status')) + 1 || '' });
         return data;
     }

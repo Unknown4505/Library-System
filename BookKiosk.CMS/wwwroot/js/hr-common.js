@@ -49,6 +49,7 @@
             if (!display) {
                 display = document.createElement('span');
                 display.className = 'invalid-feedback';
+                display.dataset.errorFor = field;
                 input.insertAdjacentElement('afterend', display);
             }
             display.textContent = Array.isArray(messages) ? messages[0] : String(messages);
@@ -172,6 +173,10 @@
         if (!input) return;
         input.classList.remove('is-invalid');
         input.removeAttribute('aria-invalid');
+        if (input.id) {
+            const message = root.ownerDocument.querySelector(`[data-error-for="${CSS.escape(input.id)}"]`);
+            if (message) message.textContent = '';
+        }
     });
 
     window.BookKioskHR = { root, get, set, value, request, lookupAll, run, table, notice, clearErrors, showFieldErrors, FieldError };

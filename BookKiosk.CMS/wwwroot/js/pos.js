@@ -534,6 +534,20 @@
             }
             const priceMin = priceMinResult?.value;
             const priceMax = priceMaxResult?.value;
+            const priceComparison = priceMin != null && priceMax != null
+                ? window.BookKioskValidation?.compareCanonicalIntegers(priceMin, priceMax)
+                : null;
+            const priceMaxInput = document.getElementById('posPriceMax');
+            window.BookKioskValidation?.setOwnedValidity(
+                priceMaxInput,
+                'pos-search-range',
+                priceComparison > 0 ? 'Giá bán đến phải lớn hơn hoặc bằng giá bán từ.' : ''
+            );
+            if (priceComparison > 0) {
+                priceMaxInput?.reportValidity();
+                priceMaxInput?.focus();
+                return;
+            }
 
             if (!keyword && !categoryId && !areaId && priceMin == null && priceMax == null) {
                 if (typeof showToast === 'function') {
