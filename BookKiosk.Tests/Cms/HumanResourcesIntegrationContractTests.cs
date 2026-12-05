@@ -50,6 +50,8 @@ public sealed class HumanResourcesIntegrationContractTests
         js.Should().Contain("/Employees/Accounts?");
         js.Should().Contain("/Employees/Accounts/Create");
         js.Should().Contain("userId: selectedAccount?.userId ?? null");
+        js.Should().Contain("password: rawValue('account-password')");
+        js.Should().Contain("confirmPassword: rawValue('account-confirm-password')");
         js.Should().Contain("get('account-password').value = ''");
         js.Should().Contain("ảnh hưởng quyền xem phiếu lương cá nhân");
         view.Should().Contain("employee-account-modal");
