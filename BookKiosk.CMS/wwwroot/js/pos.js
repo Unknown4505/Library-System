@@ -404,9 +404,7 @@
                 const tdTitle = document.createElement('td');
                 tdTitle.className = 'cart-item-title-col';
                 const titleDiv = document.createElement('div');
-                titleDiv.className = 'fw-bold text-dark text-truncate';
-                titleDiv.style.maxWidth = '250px';
-                titleDiv.title = item.title;
+                titleDiv.className = 'fw-bold text-dark cart-item-title';
                 titleDiv.textContent = item.title;
 
                 const barcodeSpan = document.createElement('span');
@@ -1432,7 +1430,7 @@
             } finally {
                 isSubmitting = false;
                 if (checkoutBtn) checkoutBtn.disabled = false;
-                if (checkoutText) checkoutText.textContent = 'TẠO ĐƠN HÀNG (F9)';
+                if (checkoutText) checkoutText.textContent = 'TẠO ĐƠN HÀNG';
                 if (typeof hideLoading === 'function') hideLoading();
                 if (!document.activeElement?.matches('#posActiveShift, #posActiveEmployee, #posReloadAssignments'))
                     PosApp.ScanModule.refocusScanner();
@@ -2216,25 +2214,6 @@
         };
     })();
 
-    // ====================================================================
-    // 8. CLOCK & KHỞI TẠO HỆ THỐNG
-    // ====================================================================
-    PosApp.ClockModule = (function () {
-        function init() {
-            updateClock();
-            setInterval(updateClock, 1000);
-        }
-
-        function updateClock() {
-            const clockEl = document.getElementById('posLiveClock');
-            if (!clockEl) return;
-            const now = new Date();
-            clockEl.textContent = now.toLocaleTimeString('vi-VN');
-        }
-
-        return { init: init };
-    })();
-
     // Tự động khởi chạy khi DOM tải xong
     PosApp.AssignmentModule = (() => {
         const get = id => document.getElementById(id);
@@ -2330,7 +2309,6 @@
         PosApp.MemberModule.init();
         PosApp.PromoModule.init();
         PosApp.CheckoutModule.init();
-        PosApp.ClockModule.init();
     });
 
     window.PosApp = PosApp;

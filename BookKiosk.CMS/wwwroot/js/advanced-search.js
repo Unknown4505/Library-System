@@ -38,13 +38,17 @@
         var button = form.querySelector("[data-advanced-toggle]");
         var panel = form.querySelector("[data-advanced-panel]");
         if (button && panel) {
-            setExpanded(button, panel, hasAdvancedValue(panel));
+            var startsCollapsed = form.dataset.advancedInitial === "collapsed";
+            setExpanded(button, panel, startsCollapsed ? false : hasAdvancedValue(panel));
             button.addEventListener("click", function () {
                 setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true");
             });
         }
         form.addEventListener("submit", function (event) {
-            if (!validateRanges(form)) event.preventDefault();
+            if (!validateRanges(form)) {
+                event.preventDefault();
+                if (button && panel) setExpanded(button, panel, true);
+            }
             var page = form.elements.page;
             if (page) page.value = "1";
         });
