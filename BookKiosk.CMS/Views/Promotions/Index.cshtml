@@ -39,17 +39,16 @@
 
     <form method="get" asp-action="Index" class="card shadow-sm border-0 mb-4" data-advanced-search-form>
         <div class="card-body">
-            <div class="row g-3 align-items-end">
-                <div class="@(Model.IsAdmin ? "col-lg-6" : "col-lg-9")"><label class="form-label">Từ khóa</label><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên, mô tả hoặc mã voucher" /></div>
+            <div class="row g-2 align-items-end">
+                <div class="@(Model.IsAdmin ? "col-lg-5" : "col-lg-7")"><label class="form-label">Từ khóa</label><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Tên, mô tả hoặc mã voucher" /></div>
                 @if (Model.IsAdmin)
                 {
                     <div class="col-lg-3"><label class="form-label">Trạng thái</label><select name="status" class="form-select">
                         <option value="all" selected="@(Model.CurrentStatus == "all")">Tất cả</option><option value="active" selected="@(Model.CurrentStatus == "active")">Đang hiệu lực</option><option value="upcoming" selected="@(Model.CurrentStatus == "upcoming")">Sắp diễn ra</option><option value="expired" selected="@(Model.CurrentStatus == "expired")">Hết hạn</option><option value="inactive" selected="@(Model.CurrentStatus == "inactive")">Tạm ngưng</option>
                     </select></div>
                 }
-                <div class="col-lg-3 d-flex gap-2"><button class="btn btn-primary flex-fill" type="submit">Tìm kiếm</button><a asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a></div>
+                <div class="@(Model.IsAdmin ? "col-lg-4" : "col-lg-5") d-flex gap-2"><button class="btn btn-primary flex-fill" type="submit">Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-search-toggle aria-expanded="false">Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a></div>
             </div>
-            <button type="button" class="btn btn-link px-0 mt-2" data-advanced-search-toggle aria-expanded="false">Bộ lọc nâng cao</button>
             <div class="row g-3 mt-0" data-advanced-search-panel hidden>
                 <div class="col-md-3"><label class="form-label">Loại khuyến mãi</label><select name="promotionType" class="form-select"><option value="">Tất cả</option>@foreach (var type in Enum.GetValues<PromotionType>()) { <option value="@((int)type)" selected="@(Model.PromotionType == type)">@type</option> }</select></div>
                 <div class="col-md-3"><label class="form-label">Hiệu lực từ</label><input type="date" name="effectiveFrom" value="@Model.EffectiveFrom?.ToString("yyyy-MM-dd")" class="form-control" /></div>

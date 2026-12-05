@@ -1,0 +1,49 @@
+@model BookKiosk.CMS.ViewModels.HR.EmployeesPageViewModel
+
+<section class="card hr-card hr-editor" id="hr-editor" aria-labelledby="employee-editor-title">
+    <div class="card-body">
+        <div id="hr-form-status" class="alert" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
+        <fieldset disabled="@(!Model.IsLive)" class="row g-3">
+            <div class="col-12"><h2 class="h6 border-bottom pb-2 mb-0">Thông tin cá nhân</h2></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="employee-code">Mã nhân viên</label><input id="employee-code" class="form-control" maxlength="50" autocomplete="off" /><span class="invalid-feedback" data-error-for="employeeCode"></span></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="employee-name">Họ tên</label><input id="employee-name" class="form-control" maxlength="255" autocomplete="name" /><span class="invalid-feedback" data-error-for="fullName"></span></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="employee-phone">Điện thoại</label><input id="employee-phone" class="form-control" type="tel" maxlength="20" /><span class="invalid-feedback" data-error-for="phone"></span></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="employee-email">Email</label><input id="employee-email" class="form-control" type="email" maxlength="255" /><span class="invalid-feedback" data-error-for="email"></span></div>
+
+            <div class="col-12 mt-4"><h2 class="h6 border-bottom pb-2 mb-0">Thông tin công việc và lương</h2></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="employee-position">Chức vụ</label><input id="employee-position" class="form-control" maxlength="100" /><span class="invalid-feedback" data-error-for="position"></span></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="employee-hire-date">Ngày vào làm</label><input id="employee-hire-date" class="form-control" type="date" /><span class="invalid-feedback" data-error-for="hireDate"></span></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="employee-form-type">Loại làm việc</label><select id="employee-form-type" class="form-select"><option value="">Chọn loại làm việc</option><option>Toàn thời gian</option><option>Bán thời gian</option></select><span class="invalid-feedback" data-error-for="employmentType"></span></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="employee-base-rate">Lương cơ bản (toàn thời gian)</label><div class="input-group"><input id="employee-base-rate" class="form-control" inputmode="numeric" data-money-input data-money-exact="true" /><span class="input-group-text">đ/tháng</span></div><span class="invalid-feedback" data-error-for="currentBaseSalary"></span></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="employee-hourly-rate">Đơn giá giờ (bán thời gian)</label><div class="input-group"><input id="employee-hourly-rate" class="form-control" inputmode="numeric" data-money-input data-money-exact="true" /><span class="input-group-text">đ/giờ</span></div><span class="invalid-feedback" data-error-for="hourlyRate"></span></div>
+
+            <div class="col-12 mt-4"><h2 class="h6 border-bottom pb-2 mb-1">Tài khoản đăng nhập</h2><p class="text-muted small mb-0">Liên kết quyết định quyền xem phiếu lương cá nhân. Mọi thay đổi liên kết đều cần xác nhận.</p></div>
+            <div class="col-12" id="employee-current-account" hidden></div>
+            <div class="col-12"><div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="Cách liên kết tài khoản">
+                <div class="form-check"><input class="form-check-input" type="radio" name="employee-account-mode" id="employee-account-none" value="none" checked /><label class="form-check-label" for="employee-account-none">Không liên kết</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="employee-account-mode" id="employee-account-existing" value="existing" /><label class="form-check-label" for="employee-account-existing">Chọn tài khoản có sẵn</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="employee-account-mode" id="employee-account-create" value="create" /><label class="form-check-label" for="employee-account-create">Tạo tài khoản mới</label></div>
+            </div><span class="invalid-feedback d-block" data-error-for="userId"></span></div>
+            <div class="col-12" id="employee-account-picker" hidden>
+                <label class="form-label" for="employee-account-search">Tìm theo tên đăng nhập hoặc họ tên</label>
+                <div class="input-group"><input id="employee-account-search" class="form-control" type="search" maxlength="200" /><button id="employee-account-search-button" class="btn btn-outline-primary" type="button">Tìm kiếm</button></div>
+                <div id="employee-account-results" class="list-group mt-2" role="listbox" aria-label="Tài khoản có thể liên kết"></div>
+                <div id="employee-account-paging" class="d-flex gap-2 align-items-center mt-2" hidden><button id="employee-account-prev" class="btn btn-sm btn-outline-secondary" type="button">Trang trước</button><span id="employee-account-page"></span><button id="employee-account-next" class="btn btn-sm btn-outline-secondary" type="button">Trang sau</button></div>
+            </div>
+            <div class="col-12" id="employee-selected-account" hidden></div>
+            <div class="col-12 hr-editor-footer"><div><button id="employee-disable" class="btn btn-outline-danger" type="button">Vô hiệu hóa</button></div><div class="d-flex gap-2"><a href="@Model.ReturnUrl" class="btn btn-outline-secondary">Hủy / Quay lại</a><button id="employee-save" class="btn btn-primary" type="button">Lưu hồ sơ</button></div></div>
+        </fieldset>
+    </div>
+</section>
+
+<div class="modal fade" id="employee-account-modal" tabindex="-1" aria-labelledby="employee-account-modal-title" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="employee-account-modal-title">Tạo tài khoản người dùng</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><div id="employee-account-form-status" class="alert alert-danger" role="alert" hidden></div><div class="row g-3">
+            <div class="col-12"><label class="form-label" for="account-username">Tên đăng nhập</label><input id="account-username" class="form-control" autocomplete="username" maxlength="100" /><span class="invalid-feedback" data-account-error-for="username"></span></div>
+            <div class="col-12"><label class="form-label" for="account-full-name">Họ tên</label><input id="account-full-name" class="form-control" maxlength="255" /><span class="invalid-feedback" data-account-error-for="fullName"></span></div>
+            <div class="col-12"><label class="form-label" for="account-role">Vai trò</label><select id="account-role" class="form-select"><option value="Staff">Nhân viên</option><option value="Manager">Quản lý</option><option value="Admin">Quản trị viên</option></select><span class="invalid-feedback" data-account-error-for="role"></span></div>
+            <div class="col-12"><label class="form-label" for="account-password">Mật khẩu</label><input id="account-password" class="form-control" type="password" autocomplete="new-password" /><span class="invalid-feedback" data-account-error-for="password"></span></div>
+            <div class="col-12"><label class="form-label" for="account-confirm-password">Xác nhận mật khẩu</label><input id="account-confirm-password" class="form-control" type="password" autocomplete="new-password" /><span class="invalid-feedback" data-account-error-for="confirmPassword"></span></div>
+        </div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button id="employee-account-create-submit" type="button" class="btn btn-primary">Tạo và chọn tài khoản</button></div>
+    </div></div>
+</div>

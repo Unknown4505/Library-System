@@ -136,3 +136,35 @@
     text-decoration: underline;
     color: var(--bk-primary-hover);
 }
+
+.orders-action-buttons {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.orders-action-buttons .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 32px;
+    padding: 0.25rem 0.5rem;
+    white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .orders-action-buttons .btn span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+}

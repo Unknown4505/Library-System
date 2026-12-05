@@ -6,7 +6,7 @@
 
 @Html.AntiForgeryToken()
 
-<div class="pos-wrapper container-fluid px-0 py-2" id="posWrapper" data-allow-mock-qr="@((Model.IsDevelopment && Model.UseMockApi).ToString().ToLowerInvariant())">
+<div class="pos-wrapper container-fluid px-0 py-1" id="posWrapper" data-allow-mock-qr="@((Model.IsDevelopment && Model.UseMockApi).ToString().ToLowerInvariant())">
     <!-- Banner cảnh báo Mock Data nếu bật -->
     @if (Model.UseMockApi)
     {
@@ -18,74 +18,63 @@
         </div>
     }
 
-    <!-- Main Layout 2 Cột (60% / 40%) -->
-    <div class="row g-3">
-        <!-- CỘT TRÁI (60%): Quét mã, Tìm kiếm sách & Giỏ hàng -->
-        <div class="col-lg-7 col-xl-8">
+    <!-- Main Layout 2 Cột (xấp xỉ 65% / 35%) -->
+    <div class="pos-workspace">
+        <!-- CỘT TRÁI: Quét mã, Tìm kiếm sách & Giỏ hàng -->
+        <div class="pos-main-column">
             <!-- 1. Card Tra cứu Barcode & Tìm sách -->
             <div class="pos-card mb-3" id="posScanSearchCard">
-                <div class="pos-card-header d-flex justify-content-between align-items-center">
-                    <span class="text-dark">
-                        <span class="scanner-status-pulse me-2"></span>
-                        <i class="fas fa-barcode text-primary me-1"></i>Súng quét mã vạch (Barcode Scanner)
-                    </span>
-                    <span class="badge bg-success-subtle text-success border border-success-subtle small">
-                        <i class="fas fa-satellite-dish me-1"></i>Sẵn sàng nhận mã
-                    </span>
+                <div class="pos-card-header">
+                    <span class="text-dark">Quét mã và tìm sách</span>
                 </div>
-                <div class="card-body p-3">
+                <div class="card-body p-2 p-md-3">
                     @if (Model.IsDevelopment)
                     {
                         <!-- Ô nhập mã vạch bằng tay: CHỈ render trên môi trường Development -->
-                        <div class="mb-3 p-2 bg-light rounded border border-dashed">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label for="devBarcodeInput" class="form-label small fw-bold text-muted mb-0">
-                                    <i class="fas fa-keyboard me-1 text-info"></i>Ô quét thủ công (Chỉ có trong Development)
-                                </label>
-                                <span class="badge bg-secondary-subtle text-secondary small">Dev Tool</span>
-                            </div>
-                            <div class="input-group">
-                                <span class="input-group-text bg-white"><i class="fas fa-barcode text-muted"></i></span>
+                        <div class="pos-dev-scan mb-2">
+                            <label for="devBarcodeInput" class="form-label small fw-semibold text-muted mb-1">Quét thủ công (Development)</label>
+                            <div class="input-group input-group-sm">
                                 <input type="text" id="devBarcodeInput" class="form-control" 
-                                       placeholder="Nhập mã barcode (Ví dụ: 8930000001) rồi Enter..." autocomplete="off" />
+                                       placeholder="Nhập mã barcode rồi Enter" autocomplete="off" />
                                 <button class="btn btn-outline-primary" type="button" id="btnDevBarcodeScan">
-                                    <i class="fas fa-search me-1"></i>Quét mã
+                                    Quét mã
                                 </button>
                             </div>
-                            <div class="form-text small text-muted">Trên bản Release/Production, súng quét sẽ tự động bắt phím toàn trang mà không cần ô nhập này.</div>
                         </div>
                     }
 
                     <!-- Khung Tìm kiếm sách thủ công -->
-                    <div class="row g-2 align-items-center">
-                        <div class="col-md-5">
+                    <div class="pos-search-shell" data-advanced-search-container>
+                    <div class="pos-search-toolbar">
+                        <div class="pos-search-keyword">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
                                 <input type="text" id="posSearchKeyword" class="form-control" 
                                        placeholder="Tìm tên sách, tác giả..." autocomplete="off" />
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="pos-search-category">
                             <select id="posSearchCategory" class="form-select form-select-sm">
-                                <option value="">-- Tất cả danh mục --</option>
+                                <option value="">Tất cả danh mục</option>
                                 @foreach (var cat in Model.Categories)
                                 {
                                     <option value="@cat.CategoryId">@cat.Name</option>
                                 }
                             </select>
                         </div>
-                        <div class="col-md-3 d-flex gap-1">
-                            <button class="btn btn-sm btn-primary w-100 fw-semibold" type="button" id="btnSearchBooks">
-                                <i class="fas fa-filter me-1"></i>Tìm
+                        <div class="pos-search-actions">
+                            <button class="btn btn-sm btn-primary fw-semibold" type="button" id="btnSearchBooks">
+                                Tìm kiếm
                             </button>
-                            <button class="btn btn-sm btn-outline-secondary" type="button" id="btnClearSearch" title="Đóng kết quả">
-                                <i class="fas fa-times"></i>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-advanced-search-toggle aria-expanded="false">
+                                Bộ lọc
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" type="button" id="btnClearSearch" title="Đặt lại tìm kiếm">
+                                Đặt lại
                             </button>
                         </div>
                     </div>
-                    <div class="mt-2">
-                        <button class="btn btn-sm btn-link px-0" type="button" data-bs-toggle="collapse" data-bs-target="#posAdvancedSearch" aria-expanded="false"><i class="fas fa-sliders-h me-1"></i>Tìm kiếm nâng cao</button>
-                        <div class="collapse" id="posAdvancedSearch"><div class="row g-2 pt-2">
+                        <div class="advanced-search-panel pos-advanced-search-panel" id="posAdvancedSearch" data-advanced-search-panel hidden><div class="row g-2">
                             <div class="col-md-3"><select id="posSearchArea" class="form-select form-select-sm"><option value="">-- Tất cả khu vực --</option>@foreach(var area in Model.Areas){<option value="@area.AreaId">@area.Name</option>}</select></div>
                             <div class="col-md-3"><input id="posPriceMin" class="form-control form-control-sm" data-money-input inputmode="numeric" placeholder="Giá bán từ" /></div>
                             <div class="col-md-3"><input id="posPriceMax" class="form-control form-control-sm" data-money-input inputmode="numeric" placeholder="Giá bán đến" /></div>
@@ -113,11 +102,11 @@
             <div class="pos-card" id="posCartCard">
                 <div class="pos-card-header d-flex justify-content-between align-items-center">
                     <span class="text-dark">
-                        <i class="fas fa-shopping-cart text-primary me-1"></i>Sản phẩm trong đơn hàng
-                        <span class="badge bg-primary ms-1" id="cartItemCountBadge">0</span>
+                        Sản phẩm trong đơn hàng
+                        <span class="pos-cart-count ms-1" id="cartItemCountBadge">0</span>
                     </span>
                     <button type="button" class="btn btn-sm btn-outline-danger" id="btnClearCart" title="Xóa toàn bộ giỏ">
-                        <i class="fas fa-trash-alt me-1"></i>Xóa giỏ hàng
+                        Xóa giỏ hàng
                     </button>
                 </div>
                 <div class="card-body p-0">
@@ -138,9 +127,8 @@
                                 <!-- Trạng thái giỏ rỗng -->
                                 <tr id="cartEmptyRow">
                                     <td colspan="7" class="text-center py-5 text-muted">
-                                        <i class="fas fa-cart-arrow-down fa-3x mb-3 text-secondary opacity-50"></i>
                                         <div class="fs-6 fw-semibold">Giỏ hàng đang trống</div>
-                                        <div class="small">Quét mã vạch bằng súng quét hoặc tìm sách ở trên để bắt đầu bán hàng.</div>
+                                        <div class="small">Quét mã vạch hoặc tìm sách để bắt đầu bán hàng.</div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -177,52 +165,40 @@
             </div>
         </div>
 
-        <!-- CỘT PHẢI (40%): Thu ngân, Thành viên, Khuyến mãi & Tạm tính / Chờ thanh toán -->
-        <div class="col-lg-5 col-xl-4">
-            <!-- 1. Panel Thu ngân & Phiên làm việc -->
-            <div class="pos-card mb-3">
-                <div class="card-body p-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="small text-muted d-block">Tài khoản đang đăng nhập:</span>
-                            <span class="fw-bold text-dark fs-6">
-                                <i class="fas fa-user-circle text-primary me-1"></i>@Model.CashierName
-                            </span>
-                        </div>
-                        <div class="text-end">
-                            <span class="small text-muted d-block">Thời gian:</span>
-                            <span class="fw-semibold text-secondary font-monospace" id="posLiveClock">--:--:--</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
+        <!-- CỘT PHẢI: Thành viên, Khuyến mãi & Tạm tính / Chờ thanh toán -->
+        <div class="pos-side-column">
             <!-- GIAI ĐOẠN 1: DRAFT (SOẠN ĐƠN) -->
             <div id="posDraftPanel">
                 @if (!Model.UseMockApi)
                 {
-                    <section class="pos-card mb-3" aria-label="Nhân viên phụ trách đơn mới">
-                        <div class="card-body p-3">
-                            <label for="posActiveShift" class="form-label">Ca đang hoạt động</label>
-                            <select id="posActiveShift" class="form-select mb-2" aria-describedby="posAssignmentStatus" disabled></select>
-                            <label for="posActiveEmployee" class="form-label">Nhân viên phụ trách</label>
-                            <select id="posActiveEmployee" class="form-select" aria-describedby="posAssignmentStatus" disabled></select>
-                            <p id="posAssignmentStatus" class="form-text mb-2" role="status"></p>
-                            <button id="posReloadAssignments" type="button" class="btn btn-sm btn-outline-secondary">Tải lại danh sách ca</button>
+                    <section class="pos-card pos-assignment-card mb-2" aria-label="Nhân viên phụ trách đơn mới">
+                        <div class="card-body p-2">
+                            <div class="pos-assignment-fields">
+                                <div>
+                                    <label for="posActiveShift" class="form-label small fw-semibold mb-1">Ca làm</label>
+                                    <select id="posActiveShift" class="form-select form-select-sm" aria-describedby="posAssignmentStatus" disabled></select>
+                                </div>
+                                <div>
+                                    <label for="posActiveEmployee" class="form-label small fw-semibold mb-1">Nhân viên</label>
+                                    <select id="posActiveEmployee" class="form-select form-select-sm" aria-describedby="posAssignmentStatus" disabled></select>
+                                </div>
+                            </div>
+                            <div class="pos-assignment-footer">
+                                <p id="posAssignmentStatus" class="form-text mb-0" role="status"></p>
+                                <button id="posReloadAssignments" type="button" class="btn btn-sm btn-link">Tải lại</button>
+                            </div>
                         </div>
                     </section>
                 }
                 <!-- 2. Panel Khách hàng Thành viên -->
-                <div class="pos-card mb-3">
+                <div class="pos-card mb-2">
                     <div class="pos-card-header d-flex justify-content-between align-items-center">
-                        <span class="text-dark">
-                            <i class="fas fa-id-card text-primary me-1"></i>Khách hàng Thành viên
-                        </span>
+                        <span class="text-dark">Khách hàng thành viên</span>
                         <button type="button" class="btn btn-sm btn-outline-primary" id="btnOpenQuickMemberModal">
-                            <i class="fas fa-user-plus me-1"></i>Đăng ký nhanh
+                            Đăng ký nhanh
                         </button>
                     </div>
-                    <div class="card-body p-3">
+                    <div class="card-body p-2">
                         <!-- Form tra cứu SĐT -->
                         <div class="input-group mb-2" id="memberLookupFormGroup">
                             <span class="input-group-text bg-white"><i class="fas fa-phone text-muted"></i></span>
@@ -249,10 +225,10 @@
                         </div>
 
                         <!-- Ô sử dụng điểm thưởng -->
-                        <div class="mt-3 pt-2 border-top">
+                        <div class="mt-2 pt-2 border-top">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <label for="posPointsToUseInput" class="form-label small fw-semibold text-dark mb-0">
-                                    <i class="fas fa-coins text-warning me-1"></i>Dùng điểm tích lũy:
+                                    Dùng điểm tích lũy
                                 </label>
                                 <span class="small text-muted" id="pointsDeductionPreview">0 điểm = 0 ₫</span>
                             </div>
@@ -264,22 +240,17 @@
                                     Tối đa
                                 </button>
                             </div>
-                            <div class="form-text small text-muted">
-                                <i class="fas fa-info-circle me-1"></i>Quy đổi: 1 điểm = 1.000 ₫ (chú thích giao diện, tiền trừ thật lấy từ Backend).
-                            </div>
+                            <div class="form-text small text-muted">1 điểm = 1.000 ₫; Backend xác nhận số tiền trừ.</div>
                         </div>
                     </div>
                 </div>
 
                 <!-- 3. Panel Khuyến mãi Hóa đơn -->
-                <div class="pos-card mb-3">
-                    <div class="pos-card-header d-flex justify-content-between align-items-center">
-                        <span class="text-dark">
-                            <i class="fas fa-tags text-primary me-1"></i>Khuyến mãi Hóa đơn
-                        </span>
-                        <span class="badge bg-secondary-subtle text-secondary small">Tối đa 1 mã</span>
+                <div class="pos-card mb-2">
+                    <div class="pos-card-header">
+                        <span class="text-dark">Khuyến mãi hóa đơn</span>
                     </div>
-                    <div class="card-body p-3">
+                    <div class="card-body p-2">
                         <select id="posPromotionSelect" class="form-select form-select-sm mb-2">
                             <option value="">-- Không áp dụng khuyến mãi --</option>
                             @foreach (var promo in Model.ActivePromotions.Where(p => p.PromotionType != BookKiosk.Domain.Enums.PromotionType.VoucherDiscount))
@@ -307,28 +278,23 @@
                 </div>
 
                 <!-- 4. Panel Tạm tính & Tạo đơn -->
-                <div class="pos-card">
-                    <div class="card-body p-3">
-                        <div class="pos-summary-box mb-3">
+                <div class="pos-card pos-checkout-card">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="pos-summary-box mb-2">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="pos-summary-title">Tạm tính (Giá niêm yết):</span>
+                                <span class="pos-summary-title">Tạm tính</span>
                                 <span class="pos-subtotal-price" id="posSubTotalPrice">0 ₫</span>
                             </div>
                             <div class="small text-muted">
-                                <i class="fas fa-shield-alt text-primary me-1"></i>
-                                <strong>Thin Client:</strong> Tiền giảm KM, tiền trừ điểm và thực trả sẽ do Backend tính toán chính thức khi bấm Tạo đơn.
+                                Backend xác nhận giảm giá, điểm và tổng thực trả khi tạo đơn.
                             </div>
                         </div>
 
-                        <!-- Nút Tạo đơn hàng (F9) -->
+                        <!-- Nút Tạo đơn hàng; phím F9 vẫn là phím tắt không hiển thị -->
                         <button type="button" class="btn btn-primary w-100 btn-checkout-primary d-flex justify-content-center align-items-center" 
                                 id="btnCheckoutOrder" disabled>
-                            <i class="fas fa-bolt me-2 fs-5"></i>
-                            <span id="btnCheckoutText">TẠO ĐƠN HÀNG (F9)</span>
+                            <span id="btnCheckoutText">TẠO ĐƠN HÀNG</span>
                         </button>
-                        <div class="text-center mt-2 small text-muted">
-                            Bấm phím <kbd class="bg-light text-dark border">F9</kbd> để tạo đơn nhanh
-                        </div>
                     </div>
                 </div>
             </div>

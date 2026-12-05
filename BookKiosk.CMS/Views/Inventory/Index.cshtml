@@ -29,7 +29,7 @@
     <div class="card-body p-3">
         <form method="get" asp-action="Index" data-advanced-search>
             <input type="hidden" name="page" value="1" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <div class="row g-2 align-items-center"><div class="col-lg-6"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Mã phiếu, tên/barcode sách hoặc người lập" /></div><div class="col-lg-6 d-flex gap-2"><button class="btn btn-primary flex-grow-1"><i class="fas fa-search me-1"></i>Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Tìm kiếm nâng cao</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a></div></div>
+            <div class="row g-2 align-items-center"><div class="col-lg-6"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Mã phiếu, tên/barcode sách hoặc người lập" /></div><div class="col-lg-6 d-flex gap-2"><button class="btn btn-primary flex-grow-1"><i class="fas fa-search me-1"></i>Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-toggle>Bộ lọc</button><a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a></div></div>
             <div class="advanced-search-panel mt-3" data-advanced-panel hidden><div class="row g-3">
             <div class="col-md-4">
                 <label class="form-label">Nhà cung cấp</label>

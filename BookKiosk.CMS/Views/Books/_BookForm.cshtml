@@ -1,51 +1,43 @@
 @model BookFormViewModel
 @{
-    bool isAdmin = User.IsInRole("Admin");
+    var listQuery = Context.Request.Query["listQuery"].ToString();
+    var backUrl = Url.Action("Index", "Books") + (listQuery.StartsWith("?") ? listQuery : string.Empty);
 }
 
-<div class="row g-4">
-    <!-- CỘT TRÁI: THÔNG TIN CHI TIẾT SÁCH -->
-    <div class="col-lg-8">
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: var(--bk-radius);">
-            <div class="card-header bg-white border-bottom py-3">
-                <h6 class="mb-0 fw-bold text-dark">
-                    <i class="fas fa-info-circle text-primary me-2"></i>Thông tin cơ bản
-                </h6>
+<div class="row g-3 book-form-layout">
+    <div class="col-xl-8">
+        <div class="card book-form-card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom">
+                <h2 class="book-form-section-title mb-0">Thông tin sách</h2>
             </div>
-            <div class="card-body p-4">
+            <div class="card-body">
                 <div class="row g-3">
-                    <!-- Barcode -->
-                    <div class="col-md-6">
-                        <label asp-for="Barcode" class="form-label fw-semibold text-secondary">
-                            Mã vạch (Barcode / ISBN) <span class="text-danger">*</span>
-                        </label>
-                        @if (Model.IsEditMode)
-                        {
-                            <input asp-for="Barcode" class="form-control font-monospace bg-light" readonly />
-                            <small class="text-muted"><i class="fas fa-lock me-1"></i>Mã định danh không thể thay đổi sau khi tạo.</small>
-                        }
-                        else
-                        {
-                            <div class="input-group">
-                                <span class="input-group-text bg-light text-muted"><i class="fas fa-barcode"></i></span>
-                                <input asp-for="Barcode" class="form-control font-monospace" placeholder="Quét hoặc nhập mã vạch..." required maxlength="50" />
-                            </div>
-                            <span asp-validation-for="Barcode" class="text-danger small"></span>
-                        }
-                    </div>
-
-                    <!-- Tên sách -->
-                    <div class="col-md-12">
-                        <label asp-for="Title" class="form-label fw-semibold text-secondary">
+                    <div class="col-12">
+                        <label asp-for="Title" class="form-label fw-semibold">
                             Tên sách <span class="text-danger">*</span>
                         </label>
                         <input asp-for="Title" class="form-control" placeholder="Nhập tựa đề sách đầy đủ..." required maxlength="255" />
                         <span asp-validation-for="Title" class="text-danger small"></span>
                     </div>
 
-                    <!-- Tác giả & Nhà xuất bản -->
                     <div class="col-md-6">
-                        <label asp-for="Author" class="form-label fw-semibold text-secondary">
+                        <label asp-for="Barcode" class="form-label fw-semibold">
+                            Mã vạch (Barcode / ISBN) <span class="text-danger">*</span>
+                        </label>
+                        @if (Model.IsEditMode)
+                        {
+                            <input asp-for="Barcode" class="form-control font-monospace bg-light" readonly />
+                            <small class="text-muted">Mã định danh không thể thay đổi sau khi tạo.</small>
+                        }
+                        else
+                        {
+                            <input asp-for="Barcode" class="form-control font-monospace" placeholder="Quét hoặc nhập mã vạch..." required maxlength="50" />
+                        }
+                        <span asp-validation-for="Barcode" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Author" class="form-label fw-semibold">
                             Tác giả <span class="text-danger">*</span>
                         </label>
                         <input asp-for="Author" class="form-control" placeholder="Tên tác giả hoặc nhóm dịch giả..." required maxlength="255" />
@@ -53,15 +45,14 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label asp-for="Publisher" class="form-label fw-semibold text-secondary">Nhà xuất bản</label>
-                        <input asp-for="Publisher" class="form-control" placeholder="Ví dụ: NXB Trẻ, NXB Kim Đồng..." maxlength="255" />
+                        <label asp-for="Publisher" class="form-label fw-semibold">Nhà xuất bản</label>
+                        <input asp-for="Publisher" class="form-control" placeholder="Ví dụ: NXB Trẻ" maxlength="255" />
                         <span asp-validation-for="Publisher" class="text-danger small"></span>
                     </div>
 
-                    <!-- Danh mục & Khu vực kệ -->
                     <div class="col-md-6">
-                        <label asp-for="CategoryId" class="form-label fw-semibold text-secondary">
-                            Thể loại danh mục <span class="text-danger">*</span>
+                        <label asp-for="CategoryId" class="form-label fw-semibold">
+                            Thể loại <span class="text-danger">*</span>
                         </label>
                         <select asp-for="CategoryId" asp-items="Model.CategoryOptions" class="form-select" required>
                             <option value="">-- Chọn thể loại --</option>
@@ -70,149 +61,142 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label asp-for="AreaId" class="form-label fw-semibold text-secondary">Khu vực / Kệ sách</label>
+                        <label asp-for="AreaId" class="form-label fw-semibold">Khu vực / Kệ sách</label>
                         <select asp-for="AreaId" asp-items="Model.AreaOptions" class="form-select">
                             <option value="">-- Chưa xếp kệ (Kho dự trữ) --</option>
                         </select>
                         <small class="text-muted">Vị trí thực tế trên sàn Kiosk tra cứu.</small>
                     </div>
 
-                    <!-- Giá nhập & Giá bán -->
                     <div class="col-md-6">
-                        <label asp-for="CostPrice" class="form-label fw-semibold text-secondary">
+                        <label asp-for="CostPrice" class="form-label fw-semibold">
                             Giá nhập (VNĐ) <span class="text-danger">*</span>
                         </label>
                         <div class="input-group">
-                            <input asp-for="CostPrice" class="form-control" data-money-input required />
-                            <span class="input-group-text bg-light text-muted">₫</span>
+                            <input asp-for="CostPrice" asp-format="{0:0.############################}" class="form-control" data-money-input required />
+                            <span class="input-group-text">₫</span>
                         </div>
                         <span asp-validation-for="CostPrice" class="text-danger small"></span>
                     </div>
 
                     <div class="col-md-6">
-                        <label asp-for="SellingPrice" class="form-label fw-semibold text-secondary">
+                        <label asp-for="SellingPrice" class="form-label fw-semibold">
                             Giá bán niêm yết (VNĐ) <span class="text-danger">*</span>
                         </label>
                         <div class="input-group">
-                            <input asp-for="SellingPrice" class="form-control" data-money-input required />
-                            <span class="input-group-text bg-light text-muted">₫</span>
+                            <input asp-for="SellingPrice" asp-format="{0:0.############################}" class="form-control" data-money-input required />
+                            <span class="input-group-text">₫</span>
                         </div>
                         <span asp-validation-for="SellingPrice" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12"><hr class="book-form-divider" /></div>
+
+                    @if (Model.IsEditMode)
+                    {
+                        <div class="col-sm-4">
+                            <label asp-for="StockQuantity" class="form-label fw-semibold">Tồn kho thực tế</label>
+                            <input asp-for="StockQuantity" class="form-control bg-light fw-bold" readonly />
+                        </div>
+                        <div class="col-sm-4">
+                            <label asp-for="ReservedQuantity" class="form-label fw-semibold">Đang giữ chỗ</label>
+                            <input asp-for="ReservedQuantity" class="form-control bg-light" readonly />
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label fw-semibold">Khả dụng bán</label>
+                            <div class="form-control bg-light text-success fw-bold" aria-label="Số lượng khả dụng">@Model.AvailableStock cuốn</div>
+                        </div>
+                        <div class="col-12">
+                            <p class="book-form-note mb-0">Tồn kho chỉ được điều chỉnh qua phân hệ Nhập kho hoặc Kiểm kê.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="StockQuantity" class="form-label fw-semibold">
+                                Số lượng tồn kho ban đầu <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="StockQuantity" type="number" min="0" class="form-control" required />
+                            <span asp-validation-for="StockQuantity" class="text-danger small"></span>
+                            <small class="text-muted">Số lượng sách thực tế nhập ban đầu.</small>
+                        </div>
+                    }
+
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check form-switch book-status-switch">
+                            <input asp-for="IsActive" class="form-check-input" type="checkbox" id="isActiveSwitch" />
+                            <label class="form-check-label fw-semibold" for="isActiveSwitch">Đang kinh doanh / Hiển thị</label>
+                            <small class="text-muted d-block">Bỏ chọn để ẩn sách khỏi Kiosk và POS.</small>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- CỘT PHẢI: BÌA SÁCH, TỒN KHO & TRẠNG THÁI -->
-    <div class="col-lg-4">
-        <!-- Card Hình ảnh bìa -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: var(--bk-radius);">
-            <div class="card-header bg-white border-bottom py-3">
-                <h6 class="mb-0 fw-bold text-dark">
-                    <i class="fas fa-image text-primary me-2"></i>Bìa sách
-                </h6>
+    <div class="col-xl-4">
+        <div class="card book-form-card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom">
+                <h2 class="book-form-section-title mb-0">Bìa sách</h2>
             </div>
-            <div class="card-body p-4 text-center">
-                <div class="book-cover-preview-wrapper mb-3 mx-auto shadow-sm rounded overflow-hidden d-flex align-items-center justify-content-center bg-light border" 
-                     style="width: 140px; height: 190px;">
-                    <img id="bookCoverImg" 
-                         src="@(string.IsNullOrWhiteSpace(Model.ImageUrl) ? "/images/default-book.png" : Model.ImageUrl)" 
-                         alt="Preview bìa sách" 
-                         style="max-width: 100%; max-height: 100%; object-fit: cover;" 
-                         onerror="this.onerror=null; this.src='https://placehold.co/140x190/f8f9fa/6c757d?text=No+Cover';" />
+            <div class="card-body">
+                <div class="book-cover-preview-wrapper mx-auto">
+                    <img id="bookCoverImg"
+                         src="@(string.IsNullOrWhiteSpace(Model.ImageUrl) ? "/images/default-book.png" : Model.ImageUrl)"
+                         alt="Xem trước bìa sách"
+                         onerror="this.onerror=null; this.src='/images/default-book.png';" />
                 </div>
-                <div class="mb-0 text-start">
-                    <label asp-for="ImageUrl" class="form-label fw-semibold text-secondary small">URL hình ảnh</label>
-                    <input asp-for="ImageUrl" id="bookImageUrlInput" class="form-control form-control-sm" placeholder="https://... hoặc /uploads/..." maxlength="500" />
-                    <small class="text-muted d-block mt-1">Dán liên kết ảnh hoặc chọn file bên dưới. File mới sẽ được ưu tiên.</small>
+
+                <div class="mt-3">
+                    <label asp-for="ImageUrl" class="form-label fw-semibold">URL hình ảnh</label>
+                    <input asp-for="ImageUrl" id="bookImageUrlInput" class="form-control" placeholder="https://... hoặc /uploads/..." maxlength="500" />
+                    <small class="text-muted">Dán liên kết hoặc chọn file bên dưới. File mới được ưu tiên.</small>
                 </div>
-                <div class="mt-3 text-start">
-                    <label asp-for="ImageFile" class="form-label fw-semibold text-secondary small"></label>
-                    <input asp-for="ImageFile" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+
+                <div class="mt-3">
+                    <label asp-for="ImageFile" class="form-label fw-semibold"></label>
+                    <input asp-for="ImageFile" id="bookImageFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
                     <span asp-validation-for="ImageFile" class="text-danger small"></span>
-                    <small class="text-muted d-block mt-1">JPG, PNG hoặc WEBP; tối đa 5 MB.</small>
+                    <small class="text-muted">JPG, PNG hoặc WEBP; tối đa 5 MB.</small>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- Card Quản lý Tồn kho -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: var(--bk-radius);">
-            <div class="card-header bg-white border-bottom py-3">
-                <h6 class="mb-0 fw-bold text-dark">
-                    <i class="fas fa-warehouse text-primary me-2"></i>Quản lý Tồn kho
-                </h6>
-            </div>
-            <div class="card-body p-4">
-                @if (Model.IsEditMode)
-                {
-                    <!-- Khi chỉnh sửa: Khóa ô tồn kho, chỉ đọc theo nghiệp vụ Phân hệ D & E -->
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold text-secondary small">Tồn kho thực tế (Stock)</label>
-                        <input asp-for="StockQuantity" class="form-control bg-light fw-bold" readonly />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold text-secondary small">Đang giữ chỗ (Reserved)</label>
-                        <input asp-for="ReservedQuantity" class="form-control bg-light" readonly />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold text-secondary small">Khả dụng bán (Available)</label>
-                        <div class="form-control bg-light text-success fw-bold">@Model.AvailableStock cuốn</div>
-                    </div>
-
-                    <div class="alert alert-info py-2 px-3 small mb-0 border-0 bg-info-subtle text-info-emphasis">
-                        <i class="fas fa-info-circle me-1"></i>
-                        <strong>Lưu ý:</strong> Số lượng tồn kho chỉ được điều chỉnh tự động thông qua <strong>Phân hệ Nhập kho</strong> hoặc <strong>Kiểm kê</strong>.
-                    </div>
-                }
-                else
-                {
-                    <!-- Khi thêm mới: Cho phép nhập số lượng ban đầu -->
-                    <div class="mb-3">
-                        <label asp-for="StockQuantity" class="form-label fw-semibold text-secondary small">
-                            Số lượng tồn kho ban đầu <span class="text-danger">*</span>
-                        </label>
-                        <input asp-for="StockQuantity" type="number" min="0" class="form-control" required />
-                        <span asp-validation-for="StockQuantity" class="text-danger small"></span>
-                        <small class="text-muted d-block mt-1">Số lượng sách thực tế nhập vào kệ ban đầu.</small>
-                    </div>
-                }
-            </div>
-        </div>
-
-        <!-- Card Trạng thái & Hành động -->
-        <div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
-            <div class="card-body p-4">
-                <div class="form-check form-switch mb-4">
-                    <input asp-for="IsActive" class="form-check-input" type="checkbox" id="isActiveSwitch" />
-                    <label class="form-check-label fw-semibold text-dark" for="isActiveSwitch">
-                        Đang kinh doanh / Hiển thị
-                    </label>
-                    <small class="text-muted d-block">Bỏ chọn nếu muốn tạm thời ẩn sách khỏi Kiosk và POS.</small>
-                </div>
-
-                <div class="d-grid gap-2">
-                    <button type="submit" class="btn btn-primary py-2 shadow-sm">
-                        <i class="fas fa-save me-1"></i> @(Model.IsEditMode ? "Lưu thay đổi" : "Tạo sách mới")
-                    </button>
-                    <a asp-action="Index" class="btn btn-light py-2 text-secondary">
-                        <i class="fas fa-arrow-left me-1"></i> Quay lại danh sách
-                    </a>
-                </div>
-            </div>
+    <div class="col-12">
+        <div class="book-form-actions">
+            <a href="@backUrl" class="btn btn-outline-secondary">Hủy và quay lại</a>
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="fas fa-save me-1" aria-hidden="true"></i>@(Model.IsEditMode ? "Lưu thay đổi" : "Tạo sách mới")
+            </button>
         </div>
     </div>
 </div>
 
 <script>
-    // Live preview ảnh bìa sách khi dán URL
-    document.getElementById('bookImageUrlInput')?.addEventListener('input', function (e) {
-        const url = e.target.value.trim();
-        const img = document.getElementById('bookCoverImg');
-        if (img) {
-            img.src = url || 'https://placehold.co/140x190/f8f9fa/6c757d?text=No+Cover';
-        }
-    });
+    (() => {
+        const urlInput = document.getElementById('bookImageUrlInput');
+        const fileInput = document.getElementById('bookImageFileInput');
+        const image = document.getElementById('bookCoverImg');
+        if (!image) return;
+
+        let objectUrl = null;
+        const fallback = '/images/default-book.png';
+
+        urlInput?.addEventListener('input', event => {
+            if (fileInput?.files?.length) return;
+            image.src = event.target.value.trim() || fallback;
+        });
+
+        fileInput?.addEventListener('change', event => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            const file = event.target.files?.[0];
+            objectUrl = file ? URL.createObjectURL(file) : null;
+            image.src = objectUrl || urlInput?.value.trim() || fallback;
+        });
+
+        window.addEventListener('pagehide', () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        }, { once: true });
+    })();
 </script>

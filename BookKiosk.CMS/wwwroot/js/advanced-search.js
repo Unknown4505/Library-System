@@ -1,15 +1,31 @@
 (function () {
     "use strict";
 
-    function hasAdvancedValue(panel) {
-        return Array.from(panel.querySelectorAll("input:not([type=hidden]), select"))
-            .some(function (field) { return field.value !== ""; });
+    var activePanel = null;
+    var panelSequence = 0;
+
+    function getToggle(form) {
+        return form.querySelector("[data-advanced-toggle], [data-advanced-search-toggle]");
     }
 
-    function setExpanded(button, panel, expanded) {
+    function getPanel(form) {
+        return form.querySelector("[data-advanced-panel], [data-advanced-search-panel]");
+    }
+
+    function setExpanded(button, panel, expanded, returnFocus) {
+        if (expanded && activePanel && activePanel.panel !== panel) {
+            setExpanded(activePanel.button, activePanel.panel, false, false);
+        }
+
         button.setAttribute("aria-expanded", String(expanded));
         panel.hidden = !expanded;
         button.classList.toggle("active", expanded);
+        panel.classList.toggle("is-open", expanded);
+
+        if (expanded) activePanel = { button: button, panel: panel };
+        else if (activePanel && activePanel.panel === panel) activePanel = null;
+
+        if (!expanded && returnFocus) button.focus();
     }
 
     function validateRanges(form) {
@@ -19,32 +35,64 @@
             ["reservedStockMin", "reservedStockMax"], ["availableStockMin", "availableStockMax"],
             ["minPoints", "maxPoints"], ["totalAmountMin", "totalAmountMax"],
             ["totalQuantityMin", "totalQuantityMax"], ["bookCountMin", "bookCountMax"],
-            ["receiptCountMin", "receiptCountMax"], ["netSalaryMin", "netSalaryMax"]
+            ["receiptCountMin", "receiptCountMax"], ["netSalaryMin", "netSalaryMax"],
+            ["fromDate", "toDate"], ["registrationFrom", "registrationTo"]
         ];
-        var valid = true;
+        var firstInvalid = null;
+
         pairs.forEach(function (pair) {
             var min = form.elements[pair[0]], max = form.elements[pair[1]];
             if (!min || !max || min.value === "" || max.value === "") return;
-            var minValue = Number(String(min.value).replace(/[^0-9.-]/g, ""));
-            var maxValue = Number(String(max.value).replace(/[^0-9.-]/g, ""));
+
+            var isDate = min.type === "date" || max.type === "date";
+            var minValue = isDate ? Date.parse(min.value) : Number(String(min.value).replace(/[^0-9.-]/g, ""));
+            var maxValue = isDate ? Date.parse(max.value) : Number(String(max.value).replace(/[^0-9.-]/g, ""));
             var invalid = Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue;
-            max.setCustomValidity(invalid ? "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu." : "");
-            valid = valid && !invalid;
+            max.setCustomValidity(invalid
+                ? (isDate ? "Ngày kết thúc phải từ ngày bắt đầu trở đi." : "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu.")
+                : "");
+            if (invalid && !firstInvalid) firstInvalid = max;
         });
-        return valid;
+
+        return firstInvalid;
+    }
+
+    function initPair(owner, button, panel) {
+        if (!button || !panel || owner.dataset.advancedSearchReady === "true") return;
+
+        owner.dataset.advancedSearchReady = "true";
+        panel.id = panel.id || "advanced-search-panel-" + (++panelSequence);
+        button.setAttribute("aria-controls", panel.id);
+        button.setAttribute("aria-haspopup", "dialog");
+        panel.setAttribute("role", "region");
+        panel.setAttribute("aria-label", "Bộ lọc nâng cao");
+        setExpanded(button, panel, false, false);
+
+        button.addEventListener("click", function () {
+            setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true", false);
+        });
+
+        owner.addEventListener("bookkiosk:advanced-search-applied", function () {
+            setExpanded(button, panel, false, false);
+        });
     }
 
     function initForm(form) {
-        var button = form.querySelector("[data-advanced-toggle]");
-        var panel = form.querySelector("[data-advanced-panel]");
+        var button = getToggle(form);
+        var panel = getPanel(form);
         if (button && panel) {
-            setExpanded(button, panel, hasAdvancedValue(panel));
-            button.addEventListener("click", function () {
-                setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true");
-            });
+            initPair(form, button, panel);
         }
+
         form.addEventListener("submit", function (event) {
-            if (!validateRanges(form)) event.preventDefault();
+            var firstInvalid = validateRanges(form);
+            if (firstInvalid) {
+                event.preventDefault();
+                if (button && panel) setExpanded(button, panel, true, false);
+                firstInvalid.reportValidity();
+                firstInvalid.focus();
+                return;
+            }
             var page = form.elements.page;
             if (page) page.value = "1";
         });
@@ -80,7 +128,22 @@
         }
     };
 
+    document.addEventListener("click", function (event) {
+        if (!activePanel) return;
+        if (activePanel.panel.contains(event.target) || activePanel.button.contains(event.target)) return;
+        setExpanded(activePanel.button, activePanel.panel, false, false);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || !activePanel) return;
+        event.preventDefault();
+        setExpanded(activePanel.button, activePanel.panel, false, true);
+    });
+
     document.addEventListener("DOMContentLoaded", function () {
-        document.querySelectorAll("form[data-advanced-search]").forEach(initForm);
+        document.querySelectorAll("form[data-advanced-search], form[data-advanced-search-form]").forEach(initForm);
+        document.querySelectorAll("[data-advanced-search-container]").forEach(function (container) {
+            initPair(container, getToggle(container), getPanel(container));
+        });
     });
 })();

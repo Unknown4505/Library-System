@@ -33,79 +33,36 @@
 
     <!-- Alert / Toast -->
 
-    <!-- Hàng Widget Thống kê Điểm thưởng -->
-    <div class="row g-4 mb-4">
-        <!-- Thẻ Thành viên đồ họa -->
-        <div class="col-lg-4">
-            <div class="card border-0 shadow-lg rounded-4 text-white p-4 h-100 position-relative overflow-hidden" 
-                 style="background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); min-height: 220px;">
-                <div class="d-flex justify-content-between align-items-start mb-3">
-                    <span class="badge @Model.Member.RankBadgeClass fw-bold px-2 py-1">
-                        <i class="fas fa-crown me-1"></i>@Model.Member.RankName
-                    </span>
-                    <i class="fas fa-sim-card fa-2x text-warning opacity-75"></i>
-                </div>
-                <h4 class="fw-bold text-white mb-1">@Model.Member.FullName</h4>
-                <div class="fs-6 font-monospace opacity-75 mb-3">
-                    <i class="fas fa-phone-alt me-1"></i>@Model.Member.PhoneNumber
-                </div>
-                <div class="mt-auto pt-3 border-top border-white border-opacity-10 d-flex justify-content-between align-items-end">
-                    <div>
-                        <small class="text-uppercase opacity-75 d-block">Điểm tích lũy</small>
-                        <span class="fs-4 fw-bold text-warning">@Model.Member.Points.ToString("N0")</span>
-                    </div>
-                    <div class="text-end">
-                        <small class="text-uppercase opacity-75 d-block">Quy đổi</small>
-                        <span class="fs-5 fw-bold text-success-light">@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫</span>
-                    </div>
+    <!-- Tóm tắt hồ sơ và điểm thưởng -->
+    <div class="row g-3 mb-4 member-summary-row">
+        <div class="col-md-6 col-xl-3">
+            <div class="card member-summary-card member-identity-card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <span class="badge @Model.Member.RankBadgeClass mb-2">@Model.Member.RankName</span>
+                    <h5 class="fw-bold mb-1 text-white">@Model.Member.FullName</h5>
+                    <div class="small font-monospace text-white-50">@Model.Member.PhoneNumber</div>
                 </div>
             </div>
         </div>
-
-        <!-- 3 Thống kê chi tiết biến động điểm -->
-        <div class="col-lg-8">
-            <div class="row g-3 h-100">
-                <div class="col-sm-4">
-                    <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-4 border-warning h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <span class="text-muted small text-uppercase fw-semibold">Điểm khả dụng</span>
-                            <h3 class="fw-bold mb-0 text-dark mt-2">@Model.Member.Points.ToString("N0")</h3>
-                        </div>
-                        <div class="small text-success fw-semibold mt-2">
-                            <i class="fas fa-coins me-1"></i> ~@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-sm-4">
-                    <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-4 border-success h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <span class="text-muted small text-uppercase fw-semibold">Tổng điểm đã tích (+)</span>
-                            <h3 class="fw-bold mb-0 text-success mt-2">+@Model.PointHistory.TotalEarnedPoints.ToString("N0")</h3>
-                        </div>
-                        <div class="small text-muted mt-2">
-                            <i class="fas fa-plus-circle text-success me-1"></i> Tích từ đơn hàng
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-sm-4">
-                    <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-4 border-danger h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <span class="text-muted small text-uppercase fw-semibold">Tổng điểm đã tiêu (-)</span>
-                            <h3 class="fw-bold mb-0 text-danger mt-2">-@Model.PointHistory.TotalRedeemedPoints.ToString("N0")</h3>
-                        </div>
-                        <div class="small text-muted mt-2">
-                            <i class="fas fa-minus-circle text-danger me-1"></i> Đã trừ thanh toán
-                        </div>
-                    </div>
-                </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card member-summary-card border-0 border-start border-4 border-warning shadow-sm h-100">
+                <div class="card-body"><div class="member-summary-label">Điểm khả dụng</div><div class="member-summary-value">@Model.Member.Points.ToString("N0")</div><div class="small text-success">~@MoneyHelper.Number(Model.Member.PointMoneyValue) ₫</div></div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card member-summary-card border-0 border-start border-4 border-success shadow-sm h-100">
+                <div class="card-body"><div class="member-summary-label">Tổng điểm đã tích</div><div class="member-summary-value text-success">+@Model.PointHistory.TotalEarnedPoints.ToString("N0")</div><div class="small text-muted">Tích từ giao dịch</div></div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card member-summary-card border-0 border-start border-4 border-danger shadow-sm h-100">
+                <div class="card-body"><div class="member-summary-label">Tổng điểm đã tiêu</div><div class="member-summary-value text-danger">@(Model.PointHistory.TotalRedeemedPoints == 0 ? "0" : $"-{Model.PointHistory.TotalRedeemedPoints:N0}")</div><div class="small text-muted">Đã dùng khi thanh toán</div></div>
             </div>
         </div>
     </div>
 
     <!-- Bảng toàn bộ lịch sử biến động điểm -->
-    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+    <div class="card border-0 shadow-sm rounded-3">
         <div class="card-header bg-white border-bottom py-3">
             <h6 class="fw-bold mb-0 text-dark">
                 <i class="fas fa-history me-2 text-primary"></i>Toàn bộ Lịch sử Biến động Điểm
@@ -114,8 +71,7 @@
                 <input type="hidden" name="phone" value="@Model.Member.PhoneNumber" />
                 <div class="col-md-5"><input name="keyword" value="@Model.Keyword" maxlength="200" class="form-control" placeholder="Mã giao dịch, mã đơn hoặc diễn giải" /></div>
                 <div class="col-md-3"><select name="transactionType" class="form-select"><option value="">Tất cả nghiệp vụ</option><option value="Earned" selected="@(Model.TransactionType == PointTransactionType.Earned)">Tích điểm</option><option value="Redeemed" selected="@(Model.TransactionType == PointTransactionType.Redeemed)">Tiêu điểm</option></select></div>
-                <div class="col-md-4 d-flex gap-2"><button class="btn btn-primary flex-fill">Tìm kiếm</button><a asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" class="btn btn-outline-secondary">Xóa lọc</a></div>
-                <div class="col-12"><button type="button" class="btn btn-link px-0" data-advanced-search-toggle>Bộ lọc nâng cao</button></div>
+                <div class="col-md-4 d-flex gap-2"><button class="btn btn-primary flex-fill">Tìm kiếm</button><button type="button" class="btn btn-outline-primary" data-advanced-search-toggle>Bộ lọc</button><a asp-action="Details" asp-route-phone="@Model.Member.PhoneNumber" class="btn btn-outline-secondary">Đặt lại</a></div>
                 <div class="col-12" data-advanced-search-panel hidden><div class="row g-2">
                     <div class="col-md-3"><label class="form-label">Từ ngày</label><input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
                     <div class="col-md-3"><label class="form-label">Đến ngày</label><input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
@@ -134,7 +90,7 @@
             }
             else
             {
-                <div class="table-responsive">
+                <div class="table-responsive member-history-scroll">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light text-secondary text-uppercase small">
                             <tr>
@@ -165,7 +121,7 @@
                                         <span class="@(tx.Type == PointTransactionType.Earned ? "text-success" : "text-danger") fw-bold fs-6">@(tx.Type == PointTransactionType.Earned ? "+" : "-")@Math.Abs(tx.Points).ToString("N0")</span>
                                     </td>
                                     <td class="small text-muted fw-semibold">
-                                        @((Math.Abs(tx.Points) * 1000).ToString("N0")) ₫
+                                        @MoneyHelper.Number(Math.Abs(tx.Points) * 1000) ₫
                                     </td>
                                     <td>
                                         @if (tx.OrderId.HasValue && tx.OrderId.Value > 0)
@@ -195,3 +151,7 @@
         }
     </div>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/members.css" asp-append-version="true" />
+}
