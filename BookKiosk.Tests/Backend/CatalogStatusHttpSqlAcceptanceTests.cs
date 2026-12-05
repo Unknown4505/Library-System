@@ -63,9 +63,12 @@ public sealed class CatalogStatusHttpSqlAcceptanceTests(DisposableSqlQa db) : IC
         using var staffClient = host.Client("Staff", staffId.ToString());
 
         await AssertLifecycle(adminClient, "/api/books", bookId, "books", "bookId", marker);
-        await AssertLifecycle(adminClient, "/api/categories", categoryId, "categories", "id", marker);
-        await AssertLifecycle(adminClient, "/api/areas", areaId, "areas", "id", marker);
-        await AssertLifecycle(adminClient, "/api/suppliers", supplierId, "suppliers", "supplierId", marker);
+        await AssertLifecycle(adminClient, "/api/categories", categoryId, "categories", "id", marker,
+            "/api/categories", "categoryId");
+        await AssertLifecycle(adminClient, "/api/areas", areaId, "areas", "id", marker,
+            "/api/areas", "areaId");
+        await AssertLifecycle(adminClient, "/api/suppliers", supplierId, "suppliers", "supplierId", marker,
+            "/api/suppliers", "supplierId");
 
         (await managerClient.GetAsync($"/api/management/search/suppliers?keyword={marker}&page=1&pageSize=10"))
             .StatusCode.Should().Be(HttpStatusCode.OK);
@@ -73,12 +76,36 @@ public sealed class CatalogStatusHttpSqlAcceptanceTests(DisposableSqlQa db) : IC
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await managerClient.PatchAsJsonAsync($"/api/suppliers/{supplierId}/status", new { isActive = false }))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        using (var managerEdit = await managerClient.PutAsJsonAsync($"/api/suppliers/{supplierId}", new
+
+        int managerSupplierId;
+        using (var managerCreate = await managerClient.PostAsJsonAsync("/api/suppliers", new
+        {
+            name = $"QA manager supplier {marker}", phoneNumber = "0934567890", isActive = false
+        }))
+        {
+            managerCreate.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await managerCreate.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            managerSupplierId = data.GetProperty("supplierId").GetInt32();
+            data.GetProperty("isActive").GetBoolean().Should().BeTrue();
+        }
+        await AssertSqlStatus("suppliers", managerSupplierId, true);
+        using (var managerList = await managerClient.GetAsync(
+                   $"/api/management/search/suppliers?keyword=manager%20supplier%20{marker}&page=1&pageSize=10"))
+        {
+            managerList.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await managerList.Content.ReadAsStringAsync());
+            json.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
+                .Should().Contain(item => item.GetProperty("supplierId").GetInt32() == managerSupplierId);
+        }
+        using (var managerEdit = await managerClient.PutAsJsonAsync($"/api/suppliers/{managerSupplierId}", new
         {
             name = $"QA supplier edited {marker}", phoneNumber = "0912345678", isActive = false
         }))
             managerEdit.StatusCode.Should().Be(HttpStatusCode.OK);
-        await AssertSqlStatus("suppliers", supplierId, true);
+        await AssertSqlStatus("suppliers", managerSupplierId, true);
+        (await managerClient.PatchAsJsonAsync($"/api/suppliers/{managerSupplierId}/status", new { isActive = false }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         using (var page = await managerClient.GetAsync($"/api/management/search/promotions/active?keyword={marker}&status=4&page=2&pageSize=10"))
         {
@@ -114,7 +141,8 @@ public sealed class CatalogStatusHttpSqlAcceptanceTests(DisposableSqlQa db) : IC
     }
 
     private async Task AssertLifecycle(
-        HttpClient client, string route, int id, string searchResource, string idProperty, string keyword)
+        HttpClient client, string route, int id, string searchResource, string idProperty, string keyword,
+        string? activeLookupRoute = null, string? activeLookupIdProperty = null)
     {
         (await client.PatchAsJsonAsync($"{route}/{id}/status", new { isActive = false }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
@@ -129,6 +157,15 @@ public sealed class CatalogStatusHttpSqlAcceptanceTests(DisposableSqlQa db) : IC
             using var json = JsonDocument.Parse(await inactive.Content.ReadAsStringAsync());
             json.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
                 .Should().Contain(item => item.GetProperty(idProperty).GetInt32() == id);
+        }
+
+        if (activeLookupRoute != null && activeLookupIdProperty != null)
+        {
+            using var lookup = await client.GetAsync(activeLookupRoute);
+            lookup.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await lookup.Content.ReadAsStringAsync());
+            json.RootElement.GetProperty("data").EnumerateArray()
+                .Should().NotContain(item => item.GetProperty(activeLookupIdProperty).GetInt32() == id);
         }
 
         (await client.PatchAsJsonAsync($"{route}/{id}/status", new { isActive = true }))

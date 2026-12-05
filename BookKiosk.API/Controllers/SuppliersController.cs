@@ -54,6 +54,9 @@ public class SuppliersController : ControllerBase
     {
         try
         {
+            // Managers may maintain supplier contacts, but status remains an Admin-only policy.
+            if (User.IsInRole("Manager"))
+                dto.IsActive = true;
             var result = await _supplierService.CreateSupplierAsync(dto);
             return Ok(ApiResponseDto<SupplierDto>.Ok(result, "Tạo mới nhà cung cấp thành công."));
         }
