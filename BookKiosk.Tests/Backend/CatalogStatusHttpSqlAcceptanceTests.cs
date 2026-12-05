@@ -12,6 +12,41 @@ namespace BookKiosk.Tests.Backend;
 public sealed class CatalogStatusHttpSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture<DisposableSqlQa>
 {
     [SqlQaFact]
+    public async Task Manager_legacy_delete_is_forbidden_and_supplier_status_remains_active()
+    {
+        int managerId, supplierId;
+        var marker = Guid.NewGuid().ToString("N")[..10];
+        await using (var setup = db.Context())
+        {
+            var manager = User($"manager_delete_{marker}", UserRole.Manager);
+            var supplier = new Supplier
+            {
+                Name = $"QA protected supplier {marker}",
+                PhoneNumber = "0912345678",
+                IsActive = true
+            };
+            setup.AddRange(manager, supplier);
+            await setup.SaveChangesAsync();
+            managerId = manager.UserId;
+            supplierId = supplier.SupplierId;
+        }
+
+        using var host = new BooksApiTestHost(db.ConnectionString);
+        using var managerClient = host.Client("Manager", managerId.ToString());
+        using var response = await managerClient.DeleteAsync($"/api/suppliers/{supplierId}");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await using var verify = db.Context();
+        (await verify.Suppliers.AsNoTracking().SingleAsync(x => x.SupplierId == supplierId))
+            .IsActive.Should().BeTrue();
+
+        await verify.DisposeAsync();
+        managerClient.Dispose();
+        host.Dispose();
+        SqlConnection.ClearAllPools();
+    }
+
+    [SqlQaFact]
     public async Task Actual_http_status_lifecycle_and_read_policies_persist_in_disposable_sql()
     {
         int adminId, managerId, staffId, bookId, categoryId, areaId, supplierId, conflictCategoryId;
