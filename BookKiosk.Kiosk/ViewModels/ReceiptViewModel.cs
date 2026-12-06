@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using System.Windows.Threading;
 using BookKiosk.Application.DTOs.Order;
 using BookKiosk.Kiosk.Models;
 using BookKiosk.Kiosk.Pages;
@@ -45,6 +46,7 @@ namespace BookKiosk.Kiosk.ViewModels
         private readonly NavigationService _navigationService;
         private readonly IReceiptService _receiptService;
 
+        private DispatcherTimer? _timer;
         private CancellationTokenSource? _cts;
 
         private int _orderId;
@@ -194,7 +196,23 @@ namespace BookKiosk.Kiosk.ViewModels
             }
         }
 
-        public bool IsAutoExitTimerRunning => false;
+        private int _autoExitCountdown = 5;
+        public int AutoExitCountdown
+        {
+            get => _autoExitCountdown;
+            private set
+            {
+                if (_autoExitCountdown != value)
+                {
+                    _autoExitCountdown = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(CountdownText));
+                }
+            }
+        }
+
+        public string CountdownText => $"Tự quay về màn hình chính sau {AutoExitCountdown}s";
+        public bool IsAutoExitTimerRunning => _timer != null && _timer.IsEnabled;
 
         private ReceiptDto? _receipt;
         public ReceiptDto? Receipt
@@ -244,6 +262,8 @@ namespace BookKiosk.Kiosk.ViewModels
             base.Initialize(parameter);
 
             _isCleanedUp = false;
+            StopTimer();
+            AutoExitCountdown = 5;
             _orderId = 0;
             _orderCode = string.Empty;
             _retryCount = 0;
@@ -411,7 +431,8 @@ namespace BookKiosk.Kiosk.ViewModels
 
         private void ExecuteGoHome()
         {
-            Cleanup();
+            StopTimer();
+
             // Đơn hàng đã Paid nên việc quay về trang chủ chủ động bởi khách sẽ xóa giỏ hàng
             _cartService.ClearCart();
             _navigationService.Navigate<SearchPage>();
@@ -486,6 +507,7 @@ namespace BookKiosk.Kiosk.ViewModels
                 CanRetryPrint = false;
                 PdfErrorMessage = string.Empty;
                 RaisePdfStatePropertiesChanged();
+                StartAutoExitTimer();
 
             }
             catch (OperationCanceledException)
@@ -613,6 +635,54 @@ namespace BookKiosk.Kiosk.ViewModels
             return !string.IsNullOrWhiteSpace(path) && File.Exists(path) && new FileInfo(path).Length > 0;
         }
 
+        private void StartAutoExitTimer()
+        {
+            StopTimer();
+            AutoExitCountdown = 5;
+            try
+            {
+                _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                _timer.Tick += Timer_Tick;
+                _timer.Start();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ReceiptViewModel] Không thể khởi động DispatcherTimer: {ex.Message}");
+            }
+        }
+
+        private void Timer_Tick(object? sender, EventArgs e)
+        {
+            AutoExitCountdown--;
+
+            if (AutoExitCountdown <= 0)
+            {
+                StopTimer();
+
+                // Dọn giỏ hàng trước khi điều hướng về SearchPage để trang đích luôn nhận giỏ sạch theo Issue #38
+                try
+                {
+                    _cartService.ClearCart();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[ReceiptViewModel] Lỗi khi dọn giỏ hàng: {ex.Message}");
+                }
+
+                _navigationService.Navigate<SearchPage>();
+            }
+        }
+
+        private void StopTimer()
+        {
+            if (_timer != null)
+            {
+                _timer.Stop();
+                _timer.Tick -= Timer_Tick;
+                _timer = null;
+            }
+        }
+
         /// <summary>
         /// Dọn dẹp tài nguyên khi rời trang (hủy request ngầm và loại bỏ trạng thái PDF).
         /// Đảm bảo tính idempotent: gọi nhiều lần an toàn, không ném exception.
@@ -620,6 +690,7 @@ namespace BookKiosk.Kiosk.ViewModels
         public void Cleanup()
         {
             _isCleanedUp = true;
+            StopTimer();
 
             if (_cts != null)
             {

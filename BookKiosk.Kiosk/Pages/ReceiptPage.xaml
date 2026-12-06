@@ -54,6 +54,8 @@
                 </Border>
                 <TextBlock Text="Thanh toán thành công!" FontSize="36" FontWeight="Bold" Foreground="#2c3e50" HorizontalAlignment="Center" Margin="0,8,0,2"/>
                 <TextBlock Text="Cảm ơn quý khách đã mua hàng tại BookKiosk." FontSize="18" Foreground="#687785" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding CountdownText}" FontSize="17" FontWeight="SemiBold" Foreground="#27ae60" HorizontalAlignment="Center" Margin="0,4,0,0"
+                           Visibility="{Binding IsPdfNormalSuccess, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
 
             <Border Grid.Row="1" Background="White" CornerRadius="18" Padding="28" MaxWidth="1400" HorizontalAlignment="Stretch">
