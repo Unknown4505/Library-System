@@ -3,7 +3,10 @@
     ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Thể loại sách";
     bool isAdmin = User.IsInRole("Admin");
-    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var returnUrl = Model.ListReturnUrl ?? (Context.Request.Path + Context.Request.QueryString);
+    var formError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var nameError = ViewData.ModelState["Name"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var descriptionError = ViewData.ModelState["Description"]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
 <!-- Page Header -->
@@ -136,11 +139,13 @@
 @if (isAdmin)
 {
     <!-- MODAL 1: THÊM MỚI DANH MỤC -->
-    <div class="modal fade" id="createCategoryModal" tabindex="-1" aria-labelledby="createCategoryModalLabel" aria-hidden="true">
+    <div class="modal fade" id="createCategoryModal" tabindex="-1" aria-labelledby="createCategoryModalLabel" aria-hidden="true"
+         data-catalog-modal data-reopen="@(Model.ActiveForm == "create" ? "true" : "false")">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content shadow-lg border-0" style="border-radius: var(--bk-radius);">
-                <form asp-controller="Categories" asp-action="Create" method="post">
+                <form asp-controller="Categories" asp-action="Create" method="post" data-catalog-form>
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
                     <div class="modal-header border-bottom-0 pb-0">
                         <h5 class="modal-title fw-bold text-dark" id="createCategoryModalLabel">
                             <i class="fas fa-plus-circle text-primary me-2"></i>Thêm thể loại mới
@@ -148,13 +153,19 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body py-4">
+                        @if (Model.ActiveForm == "create" && !string.IsNullOrWhiteSpace(formError))
+                        {
+                            <div class="alert alert-danger" role="alert">@formError</div>
+                        }
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-secondary">Tên thể loại <span class="text-danger">*</span></label>
-                            <input type="text" name="Name" class="form-control" placeholder="Ví dụ: Công nghệ thông tin, Văn học..." required maxlength="255" />
+                            <input type="text" name="Name" value="@(Model.ActiveForm == "create" ? Model.FormName : "")" class="form-control" placeholder="Ví dụ: Công nghệ thông tin, Văn học..." required maxlength="255" />
+                            <span class="text-danger small" data-field-error="Name">@(Model.ActiveForm == "create" ? nameError : "")</span>
                         </div>
                         <div class="mb-0">
                             <label class="form-label fw-semibold text-secondary">Mô tả chi tiết</label>
-                            <textarea name="Description" class="form-control" rows="3" placeholder="Nhập tóm tắt mô tả thể loại sách này..." maxlength="500"></textarea>
+                            <textarea name="Description" class="form-control" rows="3" placeholder="Nhập tóm tắt mô tả thể loại sách này..." maxlength="500">@(Model.ActiveForm == "create" ? Model.FormDescription : "")</textarea>
+                            <span class="text-danger small" data-field-error="Description">@(Model.ActiveForm == "create" ? descriptionError : "")</span>
                         </div>
                     </div>
                     <div class="modal-footer border-top-0 pt-0">
@@ -169,11 +180,13 @@
     </div>
 
     <!-- MODAL 2: CẬP NHẬT DANH MỤC -->
-    <div class="modal fade" id="editCategoryModal" tabindex="-1" aria-labelledby="editCategoryModalLabel" aria-hidden="true">
+    <div class="modal fade" id="editCategoryModal" tabindex="-1" aria-labelledby="editCategoryModalLabel" aria-hidden="true"
+         data-catalog-modal data-reopen="@(Model.ActiveForm == "edit" ? "true" : "false")">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content shadow-lg border-0" style="border-radius: var(--bk-radius);">
-                <form id="editCategoryForm" method="post" action="">
+                <form id="editCategoryForm" method="post" action="@(Model.EditId.HasValue ? Url.Action("Edit", "Categories", new { id = Model.EditId }) : "")" data-catalog-form>
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
                     <div class="modal-header border-bottom-0 pb-0">
                         <h5 class="modal-title fw-bold text-dark" id="editCategoryModalLabel">
                             <i class="fas fa-edit text-primary me-2"></i>Cập nhật thể loại
@@ -181,13 +194,19 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body py-4">
+                        @if (Model.ActiveForm == "edit" && !string.IsNullOrWhiteSpace(formError))
+                        {
+                            <div class="alert alert-danger" role="alert">@formError</div>
+                        }
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-secondary">Tên thể loại <span class="text-danger">*</span></label>
-                            <input type="text" id="editCategoryName" name="Name" class="form-control" required maxlength="255" />
+                            <input type="text" id="editCategoryName" name="Name" value="@(Model.ActiveForm == "edit" ? Model.FormName : "")" class="form-control" required maxlength="255" />
+                            <span class="text-danger small" data-field-error="Name">@(Model.ActiveForm == "edit" ? nameError : "")</span>
                         </div>
                         <div class="mb-0">
                             <label class="form-label fw-semibold text-secondary">Mô tả chi tiết</label>
-                            <textarea id="editCategoryDescription" name="Description" class="form-control" rows="3" maxlength="500"></textarea>
+                            <textarea id="editCategoryDescription" name="Description" class="form-control" rows="3" maxlength="500">@(Model.ActiveForm == "edit" ? Model.FormDescription : "")</textarea>
+                            <span class="text-danger small" data-field-error="Description">@(Model.ActiveForm == "edit" ? descriptionError : "")</span>
                         </div>
                     </div>
                     <div class="modal-footer border-top-0 pt-0">
@@ -203,6 +222,7 @@
 }
 
 @section Scripts {
+    <script src="~/js/catalog-forms.js" asp-append-version="true"></script>
     <script>
         // Mở Modal Sửa danh mục và gán dữ liệu
         function openEditCategoryModal(id, name, description) {

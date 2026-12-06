@@ -4,7 +4,7 @@
     if (!hr || hr.root.dataset.hrPage !== 'employees') return;
 
     const { get, set, value, request, run, table, notice, clearErrors, FieldError } = hr;
-    const mode = hr.root.dataset.hrMode || 'list';
+    let mode = hr.root.dataset.hrMode || 'list';
     const employmentTypes = ['Toàn thời gian', 'Bán thời gian'];
     const roleNames = { 1: 'Quản trị viên', 2: 'Nhân viên', 3: 'Quản lý', Admin: 'Quản trị viên', Staff: 'Nhân viên', Manager: 'Quản lý' };
     const typeName = key => employmentTypes[Number(key) - 1] ?? 'Không xác định';
@@ -74,8 +74,13 @@
         let accountPage = 1;
         let accountRequest;
         let accountVersion = 0;
+        let requestedEmployeeId = mode === 'edit' ? Number(hr.root.dataset.employeeId) : null;
+        let editReady = mode !== 'edit';
         const modalElement = get('employee-account-modal');
         const modal = window.bootstrap?.Modal.getOrCreateInstance(modalElement);
+        const fieldset = get('employee-form-fields');
+        const loadActions = get('employee-load-actions');
+        const isLive = !fieldset.disabled;
         const optional = id => value(id) || null;
         const typeIndex = text => employmentTypes.indexOf(text) + 1 || 0;
         const money = id => {
@@ -83,6 +88,17 @@
             if (!result?.valid) throw new FieldError(id === 'employee-base-rate' ? 'currentBaseSalary' : 'hourlyRate', result?.message || 'Số tiền không hợp lệ.');
             return result.value;
         };
+
+        function setEditorReady(ready) {
+            editReady = mode !== 'edit' || ready;
+            fieldset.disabled = !isLive || !editReady;
+            loadActions.hidden = editReady;
+        }
+
+        function ensureFormReady() {
+            if (mode === 'edit' && (!editReady || !Number.isSafeInteger(requestedEmployeeId) || requestedEmployeeId <= 0))
+                throw new Error('Hồ sơ nhân viên chưa được tải. Hãy thử lại trước khi thao tác.');
+        }
 
         function toggleRate() {
             const type = value('employee-form-type');
@@ -175,6 +191,7 @@
         }
 
         async function saveEmployee() {
+            ensureFormReady();
             clearErrors();
             const payload = validateEmployee();
             const oldUserId = selectedEmployee?.userId ?? null;
@@ -182,20 +199,55 @@
                 const verb = oldUserId && payload.userId ? 'thay thế' : payload.userId ? 'liên kết' : 'gỡ liên kết';
                 if (!window.confirm(`Bạn sắp ${verb} tài khoản đăng nhập. Thay đổi này ảnh hưởng quyền xem phiếu lương cá nhân. Tiếp tục?`)) return;
             }
-            const url = selectedEmployee ? `/Employees/Edit/${selectedEmployee.employeeId}` : '/Employees/Create';
+            const url = mode === 'edit' ? `/Employees/Edit/${requestedEmployeeId}` : '/Employees/Create';
             const saved = await request(url, { payload });
+            if (!Number.isSafeInteger(Number(saved?.employeeId)) || Number(saved.employeeId) <= 0)
+                throw new Error('Máy chủ không trả hồ sơ nhân viên hợp lệ. Hãy tải lại trước khi tiếp tục.');
             selectedEmployee = saved;
-            populate(saved);
-            notice('hr-form-status', 'Đã lưu hồ sơ nhân viên.');
             if (mode === 'create') {
+                mode = 'edit';
+                requestedEmployeeId = Number(saved.employeeId);
+                editReady = true;
                 const returnUrl = encodeURIComponent(hr.root.dataset.returnUrl || '/Employees');
                 history.replaceState(null, '', `/Employees/Edit/${saved.employeeId}?returnUrl=${returnUrl}`);
+            }
+            populate(saved);
+            notice('hr-form-status', 'Đã lưu hồ sơ nhân viên.');
+        }
+
+        async function loadEmployee() {
+            setEditorReady(false);
+            loadActions.hidden = true;
+            selectedEmployee = null;
+            clearErrors();
+            notice('hr-form-status', 'Đang tải hồ sơ nhân viên…', false, 0);
+            hr.root.setAttribute('aria-busy', 'true');
+            try {
+                if (!Number.isSafeInteger(requestedEmployeeId) || requestedEmployeeId <= 0)
+                    throw new Error('Mã nhân viên trên đường dẫn không hợp lệ.');
+                const item = await request(`/Employees/Data/${requestedEmployeeId}`);
+                if (Number(item?.employeeId) !== requestedEmployeeId)
+                    throw new Error('Máy chủ trả hồ sơ nhân viên không đúng yêu cầu.');
+                setEditorReady(true);
+                populate(item);
+                notice('hr-form-status', '', false, 0);
+            } catch (error) {
+                setEditorReady(false);
+                notice('hr-form-status', error.message || 'Không tải được hồ sơ nhân viên.', true, 0);
+                get('hr-form-status')?.focus();
+            } finally {
+                hr.root.removeAttribute('aria-busy');
             }
         }
 
         async function createAccount() {
+            ensureFormReady();
             clearErrors(modalElement);
-            const payload = { username: value('account-username'), fullName: value('account-full-name'), role: value('account-role'), password: value('account-password'), confirmPassword: value('account-confirm-password') };
+            const rawValue = window.BookKioskValidation?.rawValue ?? (id => get(id)?.value ?? '');
+            const payload = { username: value('account-username'), fullName: value('account-full-name'), role: value('account-role'), password: rawValue('account-password'), confirmPassword: rawValue('account-confirm-password') };
+            const passwordResult = window.BookKioskValidation?.validatePassword(payload.password)
+                ?? { valid: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(payload.password), message: 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.' };
+            if (!passwordResult.valid) throw new FieldError('password', passwordResult.message);
             if (payload.password !== payload.confirmPassword) throw new FieldError('confirmPassword', 'Mật khẩu xác nhận không khớp.');
             const account = await request('/Employees/Accounts/Create', { payload });
             selectedAccount = account;
@@ -208,7 +260,8 @@
         get('employee-form-type').addEventListener('change', toggleRate);
         get('employee-save').addEventListener('click', event => run(saveEmployee, { button: event.currentTarget }));
         get('employee-disable').addEventListener('click', event => run(async () => {
-            if (!selectedEmployee) return;
+            ensureFormReady();
+            if (!selectedEmployee) throw new Error('Hồ sơ nhân viên chưa được tải.');
             const isActive = !selectedEmployee.isActive;
             if (!window.confirm(`${isActive ? 'Kích hoạt lại' : 'Vô hiệu hóa'} ${selectedEmployee.fullName}?`)) return;
             populate(await request(`/Employees/Status/${selectedEmployee.employeeId}`, { payload: { isActive } }));
@@ -219,16 +272,13 @@
         get('employee-account-prev').addEventListener('click', () => { accountPage--; run(loadAccounts); });
         get('employee-account-next').addEventListener('click', () => { accountPage++; run(loadAccounts); });
         get('employee-account-create-submit').addEventListener('click', event => run(createAccount, { button: event.currentTarget, statusId: 'employee-account-form-status', account: true }));
+        get('employee-load-retry').addEventListener('click', loadEmployee);
         modalElement.addEventListener('hidden.bs.modal', () => {
             if (get('employee-account-create').checked) setAccountMode(selectedAccount ? 'existing' : 'none');
         });
 
-        if (mode === 'edit') {
-            const employeeId = Number(hr.root.dataset.employeeId);
-            run(async () => populate(await request(`/Employees/Data/${employeeId}`)));
-        } else {
-            populate(null);
-        }
+        if (mode === 'edit') loadEmployee();
+        else populate(null);
     }
 
     if (mode === 'list') initList(); else initForm();

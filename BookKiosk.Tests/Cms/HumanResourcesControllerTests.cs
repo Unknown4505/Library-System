@@ -57,7 +57,7 @@ public sealed class HumanResourcesControllerTests : IClassFixture<CustomWebAppli
     public void All_resource_writes_require_antiforgery(Type controller, string method)
     {
         controller.GetMethods(BindingFlags.Instance | BindingFlags.Public)
-            .Single(candidate => candidate.Name == method)
+            .Single(candidate => candidate.Name == method && candidate.GetCustomAttribute<HttpPostAttribute>() is not null)
             .GetCustomAttribute<ValidateAntiForgeryTokenAttribute>()
             .Should().NotBeNull();
     }

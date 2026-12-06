@@ -1,149 +1,225 @@
 (function () {
     "use strict";
 
-    var activePanel = null;
-    var panelSequence = 0;
+    const validation = window.BookKioskValidation;
+    const initializedForms = new WeakSet();
+    const initializedToggles = new WeakSet();
+    const rangeOwner = "advanced-search-range";
+    const valuePairs = [
+        ["sellingPriceMin", "sellingPriceMax"], ["costPriceMin", "costPriceMax"],
+        ["minAvailableStock", "maxAvailableStock"], ["physicalStockMin", "physicalStockMax"],
+        ["reservedStockMin", "reservedStockMax"], ["availableStockMin", "availableStockMax"],
+        ["minPoints", "maxPoints"], ["totalAmountMin", "totalAmountMax"],
+        ["totalQuantityMin", "totalQuantityMax"], ["bookCountMin", "bookCountMax"],
+        ["receiptCountMin", "receiptCountMax"], ["netSalaryMin", "netSalaryMax"]
+    ];
+    const datePairs = [
+        ["fromDate", "toDate"], ["registrationFrom", "registrationTo"],
+        ["lastImportFrom", "lastImportTo"], ["effectiveFrom", "effectiveTo"],
+        ["createdFrom", "createdTo"], ["redeemedFrom", "redeemedTo"],
+        ["releasedFrom", "releasedTo"], ["paidFrom", "paidTo"]
+    ];
+    let activePanel = null;
+    let panelSequence = 0;
 
-    function getToggle(form) {
-        return form.querySelector("[data-advanced-toggle], [data-advanced-search-toggle]");
+    function getToggle(owner) {
+        return owner.querySelector("[data-advanced-toggle], [data-advanced-search-toggle]");
     }
 
-    function getPanel(form) {
-        return form.querySelector("[data-advanced-panel], [data-advanced-search-panel]");
+    function getPanel(owner) {
+        return owner.querySelector("[data-advanced-panel], [data-advanced-search-panel]");
     }
 
-    function setExpanded(button, panel, expanded, returnFocus) {
-        if (expanded && activePanel && activePanel.panel !== panel) {
-            setExpanded(activePanel.button, activePanel.panel, false, false);
-        }
+    function hasAdvancedValue(panel) {
+        return Array.from(panel.querySelectorAll("input:not([type=hidden]), select"))
+            .some(field => field.value !== "");
+    }
+
+    function setExpanded(button, panel, expanded, returnFocus = false, owner = null) {
+        if (expanded && activePanel && activePanel.panel !== panel)
+            setExpanded(activePanel.button, activePanel.panel, false, false, activePanel.owner);
 
         button.setAttribute("aria-expanded", String(expanded));
         panel.hidden = !expanded;
         button.classList.toggle("active", expanded);
         panel.classList.toggle("is-open", expanded);
 
-        if (expanded) activePanel = { button: button, panel: panel };
-        else if (activePanel && activePanel.panel === panel) activePanel = null;
+        if (expanded) activePanel = { owner: owner ?? button.closest("form") ?? button.parentElement, button, panel };
+        else if (activePanel?.panel === panel) activePanel = null;
 
         if (!expanded && returnFocus) button.focus();
     }
 
+    function fieldValue(field) {
+        if (field.matches?.("[data-money-input]")) {
+            const exact = field.dataset.moneyExact === "true";
+            return window.BookKioskMoneyInput?.getValue(field, { nullable: true, exact })
+                ?? { valid: false, value: null };
+        }
+
+        const value = String(field.value ?? "").trim();
+        return { valid: true, value: value || null };
+    }
+
+    function rangeField(form, name) {
+        const field = form.elements[name];
+        if (field?.dataset?.moneyCanonical === "true")
+            return form.elements[`${name}__display`] ?? form.querySelector(`[name="${CSS.escape(name)}__display"]`);
+        return field;
+    }
+
+    function compareValues(min, max) {
+        const minResult = fieldValue(min);
+        const maxResult = fieldValue(max);
+        if (!minResult.valid || !maxResult.valid) return { valid: false, comparable: false };
+        if (minResult.value == null || maxResult.value == null) return { valid: true, comparable: false };
+
+        const comparison = validation?.compareCanonicalIntegers(minResult.value, maxResult.value);
+        return { valid: comparison == null || comparison <= 0, comparable: comparison != null };
+    }
+
+    function validatePairs(form, pairs, isDate) {
+        let valid = true;
+        for (const [minName, maxName] of pairs) {
+            const min = rangeField(form, minName);
+            const max = rangeField(form, maxName);
+            if (!min || !max) continue;
+
+            let invalid = false;
+            if (isDate) {
+                invalid = !(validation?.validateDateRange(min, max, {
+                    owner: rangeOwner,
+                    message: "Ngày đến phải sau hoặc cùng ngày bắt đầu."
+                }) ?? !(min.value && max.value && min.value > max.value));
+            } else {
+                const result = compareValues(min, max);
+                invalid = result.comparable && !result.valid;
+                valid = valid && result.valid;
+            }
+
+            if (!isDate)
+                validation?.setOwnedValidity(
+                    max,
+                    rangeOwner,
+                    invalid ? "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu." : ""
+                );
+            valid = valid && !invalid;
+        }
+        return valid;
+    }
+
     function validateRanges(form) {
-        var pairs = [
-            ["sellingPriceMin", "sellingPriceMax"], ["costPriceMin", "costPriceMax"],
-            ["minAvailableStock", "maxAvailableStock"], ["physicalStockMin", "physicalStockMax"],
-            ["reservedStockMin", "reservedStockMax"], ["availableStockMin", "availableStockMax"],
-            ["minPoints", "maxPoints"], ["totalAmountMin", "totalAmountMax"],
-            ["totalQuantityMin", "totalQuantityMax"], ["bookCountMin", "bookCountMax"],
-            ["receiptCountMin", "receiptCountMax"], ["netSalaryMin", "netSalaryMax"],
-            ["fromDate", "toDate"], ["registrationFrom", "registrationTo"]
-        ];
-        var firstInvalid = null;
-
-        pairs.forEach(function (pair) {
-            var min = form.elements[pair[0]], max = form.elements[pair[1]];
-            if (!min || !max || min.value === "" || max.value === "") return;
-
-            var isDate = min.type === "date" || max.type === "date";
-            var minValue = isDate ? Date.parse(min.value) : Number(String(min.value).replace(/[^0-9.-]/g, ""));
-            var maxValue = isDate ? Date.parse(max.value) : Number(String(max.value).replace(/[^0-9.-]/g, ""));
-            var invalid = Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue;
-            max.setCustomValidity(invalid
-                ? (isDate ? "Ngày kết thúc phải từ ngày bắt đầu trở đi." : "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu.")
-                : "");
-            if (invalid && !firstInvalid) firstInvalid = max;
-        });
-
-        return firstInvalid;
+        const valuesValid = validatePairs(form, valuePairs, false);
+        const datesValid = validatePairs(form, datePairs, true);
+        return valuesValid && datesValid;
     }
 
     function initPair(owner, button, panel) {
-        if (!button || !panel || owner.dataset.advancedSearchReady === "true") return;
+        if (!owner || !button || !panel || initializedToggles.has(button)) return;
+        initializedToggles.add(button);
 
-        owner.dataset.advancedSearchReady = "true";
-        panel.id = panel.id || "advanced-search-panel-" + (++panelSequence);
+        panel.id = panel.id || `advanced-search-panel-${++panelSequence}`;
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-haspopup", "dialog");
         panel.setAttribute("role", "region");
         panel.setAttribute("aria-label", "Bộ lọc nâng cao");
-        setExpanded(button, panel, false, false);
+        setExpanded(button, panel, hasAdvancedValue(panel), false, owner);
 
-        button.addEventListener("click", function () {
-            setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true", false);
+        button.addEventListener("click", () => {
+            setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true", false, owner);
         });
-
-        owner.addEventListener("bookkiosk:advanced-search-applied", function () {
-            setExpanded(button, panel, false, false);
+        owner.addEventListener("bookkiosk:advanced-search-applied", () => {
+            setExpanded(button, panel, false, false, owner);
         });
     }
 
     function initForm(form) {
-        var button = getToggle(form);
-        var panel = getPanel(form);
-        if (button && panel) {
-            initPair(form, button, panel);
-        }
+        if (!form || initializedForms.has(form)) return;
+        initializedForms.add(form);
+        const button = getToggle(form);
+        const panel = getPanel(form);
+        initPair(form, button, panel);
 
-        form.addEventListener("submit", function (event) {
-            var firstInvalid = validateRanges(form);
-            if (firstInvalid) {
+        const revalidate = event => {
+            if (event.target?.matches?.("input, select")) validateRanges(form);
+        };
+        form.addEventListener("input", revalidate);
+        form.addEventListener("change", revalidate);
+        form.addEventListener("submit", event => {
+            if (!validateRanges(form)) {
                 event.preventDefault();
-                if (button && panel) setExpanded(button, panel, true, false);
-                firstInvalid.reportValidity();
-                firstInvalid.focus();
+                if (button && panel) setExpanded(button, panel, true, false, form);
+                validation?.focusFirstInvalid(form);
                 return;
             }
-            var page = form.elements.page;
+            const page = form.elements.page;
             if (page) page.value = "1";
         });
     }
 
+    function initStandaloneToggle(button) {
+        if (!button || button.closest("form")) return;
+        const owner = button.closest("[data-advanced-search-container]")
+            ?? button.closest(".modal-body")
+            ?? button.parentElement;
+        initPair(owner, button, getPanel(owner));
+    }
+
     function createLatestRequest() {
-        var controller = null;
-        var version = 0;
+        let controller = null;
+        let version = 0;
         return async function (url, options) {
-            if (controller) controller.abort();
+            controller?.abort();
             controller = new AbortController();
-            var current = ++version;
+            const current = ++version;
             try {
-                var response = await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+                const response = await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
                 if (current !== version) return { stale: true };
-                return { stale: false, response: response };
+                return { stale: false, response };
             } catch (error) {
-                if (error && error.name === "AbortError") return { stale: true, aborted: true };
+                if (error?.name === "AbortError") return { stale: true, aborted: true };
                 throw error;
             }
         };
     }
 
-    window.BookKioskAdvancedSearch = {
-        createLatestRequest: createLatestRequest,
-        debounce: function (callback, delay) {
-            var timer;
+    window.BookKioskAdvancedSearch = Object.freeze({
+        createLatestRequest,
+        validateRanges,
+        debounce(callback, delay) {
+            let timer;
             return function () {
-                var args = arguments, context = this;
+                const args = arguments;
+                const context = this;
                 clearTimeout(timer);
-                timer = setTimeout(function () { callback.apply(context, args); }, delay || 300);
+                timer = setTimeout(() => callback.apply(context, args), delay || 300);
             };
         }
-    };
-
-    document.addEventListener("click", function (event) {
-        if (!activePanel) return;
-        if (activePanel.panel.contains(event.target) || activePanel.button.contains(event.target)) return;
-        setExpanded(activePanel.button, activePanel.panel, false, false);
     });
 
-    document.addEventListener("keydown", function (event) {
+    document.addEventListener("click", event => {
+        if (!activePanel) return;
+        const target = event.target;
+        if (activePanel.owner?.contains(target) || activePanel.panel.contains(target) || activePanel.button.contains(target)) return;
+        if (target.closest?.(".flatpickr-calendar")) return;
+        setExpanded(activePanel.button, activePanel.panel, false, false, activePanel.owner);
+    });
+
+    document.addEventListener("keydown", event => {
         if (event.key !== "Escape" || !activePanel) return;
         event.preventDefault();
-        setExpanded(activePanel.button, activePanel.panel, false, true);
+        setExpanded(activePanel.button, activePanel.panel, false, true, activePanel.owner);
     });
 
-    document.addEventListener("DOMContentLoaded", function () {
+    document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("form[data-advanced-search], form[data-advanced-search-form]").forEach(initForm);
-        document.querySelectorAll("[data-advanced-search-container]").forEach(function (container) {
-            initPair(container, getToggle(container), getPanel(container));
+        document.querySelectorAll("[data-advanced-search-toggle]").forEach(button => {
+            const form = button.closest("form");
+            if (form) initForm(form);
+            else initStandaloneToggle(button);
+        });
+        document.querySelectorAll("[data-advanced-search-container]").forEach(owner => {
+            initPair(owner, getToggle(owner), getPanel(owner));
         });
     });
 })();

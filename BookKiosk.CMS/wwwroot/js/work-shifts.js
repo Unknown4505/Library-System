@@ -157,6 +157,10 @@
 
     function listFilters() {
         const status = value('shift-status');
+        if (!window.BookKioskValidation?.validateDateRange(get('shift-filter-from'), get('shift-filter-to'), {
+            owner: 'shift-filter-range',
+            message: 'Đến ngày phải sau hoặc cùng ngày bắt đầu.'
+        })) throw new FieldError('shift-filter-to', 'Đến ngày phải sau hoặc cùng ngày bắt đầu.');
         return { keyword: value('shift-search'), fromDate: value('shift-filter-from'), toDate: value('shift-filter-to'), status: statuses.indexOf(status) + 1 || '', employeeId: value('shift-employee-filter'), kioskId: value('shift-kiosk-filter') };
     }
 
@@ -186,8 +190,16 @@
 
     get('hr-new').addEventListener('click', () => run(() => editShift(null, 'create')));
     get('hr-cancel').addEventListener('click', () => { if (!dirty || window.confirm('Bỏ thay đổi phân công chưa lưu?')) { get('hr-editor').hidden = true; dirty = false; } });
-    get('hr-load').addEventListener('click', () => shiftPager.reset(listFilters()));
-    get('shift-filter-clear').addEventListener('click', () => { ['shift-search', 'shift-filter-from', 'shift-filter-to', 'shift-employee-filter', 'shift-kiosk-filter'].forEach(id => set(id, '')); set('shift-status', 'Tất cả'); shiftPager.reset(listFilters()); });
+    get('hr-load').addEventListener('click', event => run(() => shiftPager.reset(listFilters()), { button: event.currentTarget, statusId: 'hr-list-status' }));
+    get('shift-filter-clear').addEventListener('click', event => run(() => {
+        ['shift-search', 'shift-filter-from', 'shift-filter-to', 'shift-employee-filter', 'shift-kiosk-filter'].forEach(id => set(id, ''));
+        set('shift-status', 'Tất cả');
+        return shiftPager.reset(listFilters());
+    }, { button: event.currentTarget, statusId: 'hr-list-status' }));
+    ['shift-filter-from', 'shift-filter-to'].forEach(id => get(id).addEventListener('change', () =>
+        window.BookKioskValidation?.validateDateRange(get('shift-filter-from'), get('shift-filter-to'), {
+            owner: 'shift-filter-range', message: 'Đến ngày phải sau hoặc cùng ngày bắt đầu.'
+        })));
     ['shift-start', 'shift-end'].forEach(id => get(id).addEventListener('input', updateDuration));
     ['shift-hours', 'shift-minutes'].forEach(id => get(id).addEventListener('input', updateWorkedHoursSummary));
     get('assignment-clear-hours').addEventListener('click', () => setWorkedHours(null));

@@ -2,6 +2,14 @@
 @{
     ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Tài khoản người dùng - BookKiosk CMS";
+    var listQuery = Model.ListReturnUrl?.StartsWith("/Users", StringComparison.OrdinalIgnoreCase) == true
+        ? Model.ListReturnUrl["/Users".Length..]
+        : Context.Request.QueryString.Value;
+    var generalError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var usernameError = ViewData.ModelState["Username"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var fullNameError = (ViewData.ModelState["FullName"] ?? ViewData.ModelState["fullName"])?.Errors.FirstOrDefault()?.ErrorMessage;
+    var passwordError = (ViewData.ModelState["Password"] ?? ViewData.ModelState["newPassword"])?.Errors.FirstOrDefault()?.ErrorMessage;
+    var confirmationError = ViewData.ModelState["confirmPassword"]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
 
@@ -123,35 +131,42 @@
     <partial name="_Pagination" model="Model.Users" />
 }
 
-<div class="modal fade" id="createUserModal" tabindex="-1"><div class="modal-dialog"><form asp-action="Create" asp-route-listQuery="@Context.Request.QueryString.Value" method="post" class="modal-content">
+<div class="modal fade" id="createUserModal" tabindex="-1" data-user-modal data-reopen="@(Model.ActiveForm == "create" ? "true" : "false")"><div class="modal-dialog"><form asp-action="Create" asp-route-listQuery="@listQuery" method="post" class="modal-content" data-user-password-form>
     @Html.AntiForgeryToken()
     <div class="modal-header"><h5 class="modal-title">Thêm tài khoản</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
-        <label class="form-label">Tên đăng nhập</label><input name="Username" class="form-control mb-3" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9_]+" />
-        <label class="form-label">Họ tên</label><input name="FullName" class="form-control mb-3" required minlength="2" maxlength="100" />
-        <label class="form-label">Vai trò</label><select name="Role" class="form-select mb-3"><option>Staff</option><option>Manager</option><option>Admin</option></select>
-        <label class="form-label">Mật khẩu</label><input name="Password" type="password" class="form-control" required minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}" autocomplete="new-password" />
+        @if (Model.ActiveForm == "create" && !string.IsNullOrWhiteSpace(generalError)) { <div class="alert alert-danger">@generalError</div> }
+        <label class="form-label">Tên đăng nhập</label><input name="Username" value="@(Model.ActiveForm == "create" ? Model.FormUsername : "")" class="form-control" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9_]+" /><span class="text-danger small d-block mb-3">@(Model.ActiveForm == "create" ? usernameError : "")</span>
+        <label class="form-label">Họ tên</label><input name="FullName" value="@(Model.ActiveForm == "create" ? Model.FormFullName : "")" class="form-control" required minlength="2" maxlength="100" /><span class="text-danger small d-block mb-3">@(Model.ActiveForm == "create" ? fullNameError : "")</span>
+        <label class="form-label">Vai trò</label><select name="Role" class="form-select mb-3"><!option value="Staff" @(Model.ActiveForm != "create" || Model.FormRole == "Staff" ? "selected" : "")>Staff</!option><!option value="Manager" @(Model.ActiveForm == "create" && Model.FormRole == "Manager" ? "selected" : "")>Manager</!option><!option value="Admin" @(Model.ActiveForm == "create" && Model.FormRole == "Admin" ? "selected" : "")>Admin</!option></select>
+        <label class="form-label">Mật khẩu</label><input name="Password" type="password" class="form-control" required minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}" autocomplete="new-password" data-password /><span class="text-danger small" data-password-error>@(Model.ActiveForm == "create" ? passwordError : "")</span>
         <small class="text-muted d-block mt-1">Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa, 1 chữ thường và 1 chữ số.</small>
+        <label class="form-label mt-3">Xác nhận mật khẩu</label><input name="confirmPassword" type="password" class="form-control" required minlength="8" autocomplete="new-password" data-password-confirmation /><span class="text-danger small" data-password-confirmation-error>@(Model.ActiveForm == "create" ? confirmationError : "")</span>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary">Tạo tài khoản</button></div>
 </form></div></div>
 
 @foreach (var user in Model.Users.Items)
 {
-    <div class="modal fade" id="editUser-@user.UserId" tabindex="-1"><div class="modal-dialog"><form asp-action="Edit" asp-route-listQuery="@Context.Request.QueryString.Value" method="post" class="modal-content">
+    <div class="modal fade" id="editUser-@user.UserId" tabindex="-1" data-user-modal data-reopen="@(Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId ? "true" : "false")"><div class="modal-dialog"><form asp-action="Edit" asp-route-listQuery="@listQuery" method="post" class="modal-content">
         @Html.AntiForgeryToken()<input type="hidden" name="id" value="@user.UserId" />
         <div class="modal-header"><h5 class="modal-title">Sửa @user.Username</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-        <div class="modal-body"><label class="form-label">Họ tên</label><input name="fullName" value="@user.FullName" class="form-control mb-3" required minlength="2" maxlength="100" /><label class="form-label">Vai trò</label><select name="role" class="form-select"><!option value="Staff" @(user.Role.ToString() == "Staff" ? "selected" : "")>Staff</!option><!option value="Manager" @(user.Role.ToString() == "Manager" ? "selected" : "")>Manager</!option><!option value="Admin" @(user.Role.ToString() == "Admin" ? "selected" : "")>Admin</!option></select></div>
+        <div class="modal-body">@if (Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId && !string.IsNullOrWhiteSpace(generalError)) { <div class="alert alert-danger">@generalError</div> }<label class="form-label">Họ tên</label><input name="fullName" value="@(Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId ? Model.FormFullName : user.FullName)" class="form-control" required minlength="2" maxlength="100" /><span class="text-danger small d-block mb-3">@(Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId ? fullNameError : "")</span><label class="form-label">Vai trò</label><select name="role" class="form-select"><!option value="Staff" @((Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId ? Model.FormRole : user.Role.ToString()) == "Staff" ? "selected" : "")>Staff</!option><!option value="Manager" @((Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId ? Model.FormRole : user.Role.ToString()) == "Manager" ? "selected" : "")>Manager</!option><!option value="Admin" @((Model.ActiveForm == "edit" && Model.ActiveUserId == user.UserId ? Model.FormRole : user.Role.ToString()) == "Admin" ? "selected" : "")>Admin</!option></select></div>
         <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary">Lưu</button></div>
     </form></div></div>
-    <div class="modal fade" id="passwordUser-@user.UserId" tabindex="-1"><div class="modal-dialog"><form asp-action="ResetPassword" asp-route-listQuery="@Context.Request.QueryString.Value" method="post" class="modal-content">
+    <div class="modal fade" id="passwordUser-@user.UserId" tabindex="-1" data-user-modal data-reopen="@(Model.ActiveForm == "password" && Model.ActiveUserId == user.UserId ? "true" : "false")"><div class="modal-dialog"><form asp-action="ResetPassword" asp-route-listQuery="@listQuery" method="post" class="modal-content" data-user-password-form>
         @Html.AntiForgeryToken()<input type="hidden" name="id" value="@user.UserId" />
         <div class="modal-header"><h5 class="modal-title">Đặt lại mật khẩu @user.Username</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <div class="modal-body">
-            <label class="form-label">Mật khẩu mới</label><input name="newPassword" type="password" class="form-control" required minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}" autocomplete="new-password" />
+            @if (Model.ActiveForm == "password" && Model.ActiveUserId == user.UserId && !string.IsNullOrWhiteSpace(generalError)) { <div class="alert alert-danger">@generalError</div> }
+            <label class="form-label">Mật khẩu mới</label><input name="newPassword" type="password" class="form-control" required minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}" autocomplete="new-password" data-password /><span class="text-danger small" data-password-error>@(Model.ActiveForm == "password" && Model.ActiveUserId == user.UserId ? passwordError : "")</span>
             <small class="text-muted d-block mb-3 mt-1">Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa, 1 chữ thường và 1 chữ số.</small>
-            <label class="form-label">Xác nhận mật khẩu</label><input name="confirmPassword" type="password" class="form-control" required minlength="8" autocomplete="new-password" />
+            <label class="form-label">Xác nhận mật khẩu</label><input name="confirmPassword" type="password" class="form-control" required minlength="8" autocomplete="new-password" data-password-confirmation /><span class="text-danger small" data-password-confirmation-error>@(Model.ActiveForm == "password" && Model.ActiveUserId == user.UserId ? confirmationError : "")</span>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-warning">Đặt lại</button></div>
     </form></div></div>
+}
+
+@section Scripts {
+    <script src="~/js/user-forms.js" asp-append-version="true"></script>
 }

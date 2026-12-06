@@ -3,7 +3,14 @@
 <section class="card hr-card hr-editor" id="hr-editor" aria-labelledby="employee-editor-title">
     <div class="card-body">
         <div id="hr-form-status" class="alert" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
-        <fieldset disabled="@(!Model.IsLive)" class="row g-3">
+        <div id="employee-load-actions" class="alert alert-danger" hidden>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span>Không tải được hồ sơ nhân viên. Bạn có thể thử lại hoặc quay về danh sách.</span>
+                <button id="employee-load-retry" class="btn btn-sm btn-outline-danger" type="button">Thử lại</button>
+                <a href="@Model.ReturnUrl" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+            </div>
+        </div>
+        <fieldset id="employee-form-fields" disabled="@(!Model.IsLive)" class="row g-3">
             <div class="col-12"><h2 class="h6 border-bottom pb-2 mb-0">Thông tin cá nhân</h2></div>
             <div class="col-12 col-md-6"><label class="form-label" for="employee-code">Mã nhân viên</label><input id="employee-code" class="form-control" maxlength="50" autocomplete="off" /><span class="invalid-feedback" data-error-for="employeeCode"></span></div>
             <div class="col-12 col-md-6"><label class="form-label" for="employee-name">Họ tên</label><input id="employee-name" class="form-control" maxlength="255" autocomplete="name" /><span class="invalid-feedback" data-error-for="fullName"></span></div>

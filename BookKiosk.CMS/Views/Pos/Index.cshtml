@@ -76,8 +76,8 @@
                     </div>
                         <div class="advanced-search-panel pos-advanced-search-panel" id="posAdvancedSearch" data-advanced-search-panel hidden><div class="row g-2">
                             <div class="col-md-3"><select id="posSearchArea" class="form-select form-select-sm"><option value="">-- Tất cả khu vực --</option>@foreach(var area in Model.Areas){<option value="@area.AreaId">@area.Name</option>}</select></div>
-                            <div class="col-md-3"><input id="posPriceMin" class="form-control form-control-sm" data-money-input inputmode="numeric" placeholder="Giá bán từ" /></div>
-                            <div class="col-md-3"><input id="posPriceMax" class="form-control form-control-sm" data-money-input inputmode="numeric" placeholder="Giá bán đến" /></div>
+                            <div class="col-md-3"><input id="posPriceMin" class="form-control form-control-sm" data-money-input data-money-exact="true" inputmode="numeric" placeholder="Giá bán từ" /></div>
+                            <div class="col-md-3"><input id="posPriceMax" class="form-control form-control-sm" data-money-input data-money-exact="true" inputmode="numeric" placeholder="Giá bán đến" /></div>
                             <div class="col-md-3"><div class="form-check form-switch"><input id="posAvailableOnly" class="form-check-input" type="checkbox" checked /><label class="form-check-label small" for="posAvailableOnly">Chỉ sách còn bán được</label></div></div>
                         </div></div>
                     </div>

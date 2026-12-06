@@ -111,6 +111,18 @@
         if (get('analytics-product-filter')) get('analytics-product-filter').hidden = section !== 'products';
     }
 
+    function validateFilters() {
+        const year = get('analytics-year');
+        if (!year) return true;
+        const valid = /^\d{4}$/.test(year.value) && Number(year.value) >= 2000 && Number(year.value) <= 2100;
+        window.BookKioskValidation?.setOwnedValidity(year, 'analytics-filter', valid ? '' : 'Năm phải từ 2000 đến 2100.');
+        if (!valid) {
+            year.reportValidity();
+            year.focus();
+        }
+        return valid;
+    }
+
     function restoreControls(queryString) {
         const saved = new URLSearchParams(queryString);
         for (const [id, key] of [['analytics-period', 'period'], ['analytics-year', 'year'], ['analytics-month', 'month'], ['analytics-quarter', 'quarter'], ['analytics-group', 'groupBy'], ['analytics-metric', 'metric'], ['analytics-product', 'bookId']]) {
@@ -287,7 +299,7 @@
         if (get('analytics-group')) get('analytics-group').value = params.get('groupBy') || 'month';
         document.querySelectorAll('[data-report-tab]').forEach(button => { button.classList.toggle('active', button.dataset.reportTab === section); button.addEventListener('click', async () => { section = button.dataset.reportTab; page = 1; document.querySelectorAll('[data-report-tab]').forEach(tab => tab.classList.toggle('active', tab === button)); syncFilterVisibility(); if (section === 'products') await loadProductOptions(); await load(); }); });
         get('analytics-period')?.addEventListener('change', syncFilterVisibility);
-        get('analytics-apply')?.addEventListener('click', async () => { page = 1; await load(); });
+        get('analytics-apply')?.addEventListener('click', async () => { if (!validateFilters()) return; page = 1; await load(); });
         get('analytics-metric')?.addEventListener('change', () => { renderChart(currentData?.series || []); renderRankings(currentData?.rankings || []); updateUrl(); });
         get('analytics-prev')?.addEventListener('click', async () => { page--; await load(); });
         get('analytics-next')?.addEventListener('click', async () => { page++; await load(); });
@@ -300,5 +312,5 @@
     }
 
     bind();
-    (async () => { if (section === 'products') await loadProductOptions(); await load(); })();
+    (async () => { if (!validateFilters()) return; if (section === 'products') await loadProductOptions(); await load(); })();
 })();

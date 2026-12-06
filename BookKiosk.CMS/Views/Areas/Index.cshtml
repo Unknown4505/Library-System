@@ -3,7 +3,9 @@
     ViewData["CmsListPage"] = true;
     ViewData["Title"] = "Quản lý Khu vực & Kệ sách";
     bool isAdmin = User.IsInRole("Admin");
-    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var returnUrl = Model.ListReturnUrl ?? (Context.Request.Path + Context.Request.QueryString);
+    var formError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var nameError = ViewData.ModelState["Name"]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
 <!-- Page Header -->
@@ -130,11 +132,13 @@
 @if (isAdmin)
 {
     <!-- MODAL 1: THÊM MỚI KHU VỰC -->
-    <div class="modal fade" id="createAreaModal" tabindex="-1" aria-labelledby="createAreaModalLabel" aria-hidden="true">
+    <div class="modal fade" id="createAreaModal" tabindex="-1" aria-labelledby="createAreaModalLabel" aria-hidden="true"
+         data-catalog-modal data-reopen="@(Model.ActiveForm == "create" ? "true" : "false")">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content shadow-lg border-0" style="border-radius: var(--bk-radius);">
-                <form asp-controller="Areas" asp-action="Create" method="post">
+                <form asp-controller="Areas" asp-action="Create" method="post" data-catalog-form>
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
                     <div class="modal-header border-bottom-0 pb-0">
                         <h5 class="modal-title fw-bold text-dark" id="createAreaModalLabel">
                             <i class="fas fa-plus-circle text-primary me-2"></i>Thêm khu vực / kệ sách mới
@@ -142,9 +146,14 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body py-4">
+                        @if (Model.ActiveForm == "create" && !string.IsNullOrWhiteSpace(formError))
+                        {
+                            <div class="alert alert-danger" role="alert">@formError</div>
+                        }
                         <div class="mb-0">
                             <label class="form-label fw-semibold text-secondary">Tên khu vực / kệ sách <span class="text-danger">*</span></label>
-                            <input type="text" name="Name" class="form-control" placeholder="Ví dụ: Kệ A1 - Tầng 1, Khu Khoa học đời sống..." required maxlength="255" />
+                            <input type="text" name="Name" value="@(Model.ActiveForm == "create" ? Model.FormName : "")" class="form-control" placeholder="Ví dụ: Kệ A1 - Tầng 1, Khu Khoa học đời sống..." required maxlength="255" />
+                            <span class="text-danger small" data-field-error="Name">@(Model.ActiveForm == "create" ? nameError : "")</span>
                         </div>
                     </div>
                     <div class="modal-footer border-top-0 pt-0">
@@ -159,11 +168,13 @@
     </div>
 
     <!-- MODAL 2: CẬP NHẬT KHU VỰC -->
-    <div class="modal fade" id="editAreaModal" tabindex="-1" aria-labelledby="editAreaModalLabel" aria-hidden="true">
+    <div class="modal fade" id="editAreaModal" tabindex="-1" aria-labelledby="editAreaModalLabel" aria-hidden="true"
+         data-catalog-modal data-reopen="@(Model.ActiveForm == "edit" ? "true" : "false")">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content shadow-lg border-0" style="border-radius: var(--bk-radius);">
-                <form id="editAreaForm" method="post" action="">
+                <form id="editAreaForm" method="post" action="@(Model.EditId.HasValue ? Url.Action("Edit", "Areas", new { id = Model.EditId }) : "")" data-catalog-form>
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
                     <div class="modal-header border-bottom-0 pb-0">
                         <h5 class="modal-title fw-bold text-dark" id="editAreaModalLabel">
                             <i class="fas fa-edit text-primary me-2"></i>Cập nhật khu vực / kệ sách
@@ -171,9 +182,14 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body py-4">
+                        @if (Model.ActiveForm == "edit" && !string.IsNullOrWhiteSpace(formError))
+                        {
+                            <div class="alert alert-danger" role="alert">@formError</div>
+                        }
                         <div class="mb-0">
                             <label class="form-label fw-semibold text-secondary">Tên khu vực / kệ sách <span class="text-danger">*</span></label>
-                            <input type="text" id="editAreaName" name="Name" class="form-control" required maxlength="255" />
+                            <input type="text" id="editAreaName" name="Name" value="@(Model.ActiveForm == "edit" ? Model.FormName : "")" class="form-control" required maxlength="255" />
+                            <span class="text-danger small" data-field-error="Name">@(Model.ActiveForm == "edit" ? nameError : "")</span>
                         </div>
                     </div>
                     <div class="modal-footer border-top-0 pt-0">
@@ -189,6 +205,7 @@
 }
 
 @section Scripts {
+    <script src="~/js/catalog-forms.js" asp-append-version="true"></script>
     <script>
         // Mở Modal Sửa khu vực và gán dữ liệu
         function openEditAreaModal(id, name) {
