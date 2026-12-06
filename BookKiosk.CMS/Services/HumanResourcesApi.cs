@@ -16,6 +16,30 @@ public sealed class HumanResourcesApi(HttpClient client)
     public Task<HumanResourcesApiResult> GetEmployeesAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
     public Task<HumanResourcesApiResult> WriteEmployeeAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendRequiredPayloadAsync(method, route, body, token);
     public Task<HumanResourcesApiResult> GetWorkShiftsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
+    public async Task<HumanResourcesApiResult> GetWorkShiftByIdAsync(int id, CancellationToken token)
+    {
+        const int pageSize = 100;
+        for (var page = 1; ; page++)
+        {
+            // The API exposes list/search reads, but no GET /api/work-shifts/{id}.
+            // Numeric keyword search includes WorkShiftId and returns assignments.
+            var result = await GetWorkShiftsAsync(
+                $"/api/management/search/work-shifts?keyword={id}&page={page}&pageSize={pageSize}", token);
+            if (result.Status != 200) return result;
+            if (result.Data is not JsonObject data || data["items"] is not JsonArray items ||
+                data["page"] is not JsonValue pageValue || !pageValue.TryGetValue<int>(out var actualPage) || actualPage != page ||
+                data["totalPages"] is not JsonValue pagesValue || !pagesValue.TryGetValue<int>(out var totalPages) ||
+                totalPages < 0 || items.Count > pageSize)
+                return new(502, null, "API nhân sự trả danh sách ca không đúng định dạng.");
+
+            foreach (var item in items)
+                if (item is JsonObject shift && shift["workShiftId"] is JsonValue key &&
+                    key.TryGetValue<int>(out var foundId) && foundId == id)
+                    return new(200, shift.DeepClone(), null);
+
+            if (page >= totalPages) return new(404, null, "Không tìm thấy ca làm.");
+        }
+    }
     public Task<HumanResourcesApiResult> WriteWorkShiftAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendAsync(method, route, body, token);
     public Task<HumanResourcesApiResult> GetSalaryPaymentsAsync(string route, CancellationToken token) => SendAsync(HttpMethod.Get, route, null, token);
     public Task<HumanResourcesApiResult> WriteSalaryPaymentAsync(HttpMethod method, string route, JsonElement? body, CancellationToken token) => SendRequiredPayloadAsync(method, route, body, token);

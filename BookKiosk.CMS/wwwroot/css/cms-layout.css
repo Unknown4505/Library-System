@@ -24,7 +24,11 @@
     .cms-app-shell .sidebar-nav {
         min-height: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
     }
+
+    .cms-app-shell .sidebar-nav::-webkit-scrollbar { display: none; }
 
     .cms-app-shell .sidebar .nav-link {
         min-width: 0;
@@ -55,6 +59,9 @@
         padding-top: 1.25rem;
         padding-bottom: 1.25rem;
     }
+
+    .cms-main.cms-list-main:has(.hr-page, .members-list-card) { scrollbar-width: none; }
+    .cms-main.cms-list-main:has(.hr-page, .members-list-card)::-webkit-scrollbar { display: none; }
 
     .cms-app-shell .sticky-footer {
         flex-shrink: 0;

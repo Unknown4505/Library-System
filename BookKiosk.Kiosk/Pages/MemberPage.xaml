@@ -3,6 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:controls="clr-namespace:BookKiosk.Kiosk.Controls"
       mc:Ignorable="d" d:DesignHeight="1080" d:DesignWidth="1920"
       Title="MemberPage" Background="#f0f2f5">
     <Page.Resources>
@@ -26,7 +27,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid Margin="40,28,40,32">
+    <Grid Margin="40,28,40,32" PreviewMouseDown="Page_PreviewMouseDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
             <RowDefinition Height="100"/><RowDefinition Height="Auto"/>
@@ -43,9 +44,9 @@
                             <TextBlock Text="THÔNG TIN THÀNH VIÊN" FontSize="25" FontWeight="Bold" Foreground="#2c3e50" Margin="0,0,0,18"/>
                             <TextBlock Text="Số điện thoại" FontSize="20" Foreground="#607080" Margin="0,0,0,8"/>
                             <TextBox x:Name="PhoneTextBox" Text="{Binding PhoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource MemberInput}" MaxLength="15" InputMethod.IsInputMethodEnabled="False"
+                                     Style="{StaticResource MemberInput}" MaxLength="10" InputMethod.IsInputMethodEnabled="False" GotFocus="NumericTextBox_GotFocus"
                                      AutomationProperties.Name="Số điện thoại thành viên"/>
-                            <TextBlock Text="Nhập số điện thoại bằng bàn phím vật lý để tra cứu thành viên."
+                            <TextBlock Text="Chạm vào ô để mở bàn phím số hoặc nhập bằng bàn phím vật lý."
                                        FontSize="17" Foreground="#7f8c8d" TextWrapping="Wrap" Margin="0,10,0,0"/>
                         </StackPanel>
                     </Border>
@@ -59,7 +60,7 @@
                                 <TextBox x:Name="PointsTextBox" Grid.Column="0"
                                          Text="{Binding PointsUsedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          Style="{StaticResource MemberInput}" TextAlignment="Center"
-                                         InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="Số điểm muốn sử dụng"/>
+                                         InputMethod.IsInputMethodEnabled="False" GotFocus="NumericTextBox_GotFocus" AutomationProperties.Name="Số điểm muốn sử dụng"/>
                                 <Button Grid.Column="2" Content="DÙNG TỐI ĐA" Command="{Binding UseMaxPointsCommand}"
                                         Height="58" MinWidth="190" Padding="20,0" FontSize="20" FontWeight="Bold"
                                         Background="#f1c40f" Foreground="#4d3c00" Focusable="False"/>
@@ -75,8 +76,9 @@
                         <StackPanel>
                             <TextBlock Text="VOUCHER" FontSize="25" FontWeight="Bold" Foreground="#2c3e50" Margin="0,0,0,18"/>
                             <TextBlock Text="Mã voucher (nếu có)" FontSize="20" Foreground="#607080" Margin="0,0,0,8"/>
-                            <TextBox Text="{Binding VoucherCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBox x:Name="VoucherTextBox" Text="{Binding VoucherCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource MemberInput}" MaxLength="32" CharacterCasing="Upper"
+                                     GotFocus="VoucherTextBox_GotFocus"
                                      AutomationProperties.Name="Mã voucher"/>
                             <Button Content="KIỂM TRA ƯU ĐÃI" Command="{Binding PreviewPromotionCommand}"
                                     Height="58" Margin="0,14,0,0" FontSize="20" FontWeight="SemiBold"
@@ -85,7 +87,7 @@
                     </Border>
                     <Border Style="{StaticResource MemberCard}">
                         <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Text="TÓM TẮT THANH TOÁN" FontSize="25" FontWeight="Bold" Foreground="#2c3e50" Margin="0,0,0,18"/>
                             <Grid Grid.Row="1" Margin="0,0,0,12">
                                 <TextBlock Text="Tổng tiền hàng:" FontSize="21" Foreground="#607080"/>
@@ -96,9 +98,11 @@
                                 <TextBlock Text="{Binding Discount, StringFormat='{}- {0:N0} ₫'}" FontSize="22" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Grid.Row="3" Margin="0,16,0,0">
-                                <TextBlock Text="Cần thanh toán:" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Tạm tính sau điểm:" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding TotalAmount, StringFormat='{}{0:N0} ₫'}" FontSize="32" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
                             </Grid>
+                            <TextBlock Grid.Row="4" Text="Ưu đãi voucher và số tiền thực trả sẽ được Backend xác nhận khi kiểm tra ưu đãi."
+                                       FontSize="16" Foreground="#607080" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -128,5 +132,25 @@
             <Button Grid.Column="2" HorizontalAlignment="Right" Content="XÁC NHẬN"
                     Command="{Binding ConfirmCommand}" Style="{StaticResource PrimaryAction}" Background="#3498db"/>
         </Grid>
+
+        <Popup x:Name="NumericKeyboardPopup" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Slide"
+               Placement="Bottom" VerticalOffset="8">
+            <Border Background="White" CornerRadius="12" Padding="5" BorderBrush="#bdc3c7" BorderThickness="1">
+                <controls:VirtualKeyboardControl x:Name="Numpad" EnterClicked="Keyboard_EnterClicked"/>
+            </Border>
+        </Popup>
+        <Popup x:Name="VoucherKeyboardPopup" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Slide"
+               Placement="Bottom" VerticalOffset="8">
+            <Border Background="White" CornerRadius="12" Padding="5" BorderBrush="#bdc3c7" BorderThickness="1">
+                <StackPanel>
+                    <controls:VirtualKeyboardQWERTYControl x:Name="VoucherKeyboard" MaxLength="32"
+                        EnterClicked="Keyboard_EnterClicked"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Content="-" Tag="-" Click="VoucherSymbol_Click" Width="90" Height="54" FontSize="28" Focusable="False"/>
+                        <Button Content="_" Tag="_" Click="VoucherSymbol_Click" Width="90" Height="54" FontSize="28" Focusable="False" Margin="12,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
     </Grid>
 </Page>

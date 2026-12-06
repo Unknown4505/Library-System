@@ -33,7 +33,8 @@ public sealed class WorkShiftsController(IConfiguration configuration, HumanReso
     {
         if (IsMock) return NotFound();
         if (id is <= 0) return BadRequest();
-        var route = id.HasValue ? $"/api/work-shifts/{id.Value}" : PagedRoute("/api/management/search/work-shifts",
+        if (id.HasValue) return Forward(await api.GetWorkShiftByIdAsync(id.Value, cancellationToken));
+        var route = PagedRoute("/api/management/search/work-shifts",
             "keyword", "fromDate", "toDate", "status", "employeeId", "kioskId", "assignmentActive");
         return Forward(await api.GetWorkShiftsAsync(route, cancellationToken));
     }

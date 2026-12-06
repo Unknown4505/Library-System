@@ -1,9 +1,10 @@
 @model BookKiosk.CMS.ViewModels.Members.MemberIndexViewModel
 @{
     ViewData["Title"] = "Thẻ Thành viên & Điểm thưởng";
+    ViewData["CmsListPage"] = User.IsInRole("Admin");
 }
 
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 @(User.IsInRole("Admin") ? "cms-list-page" : "")">
     <!-- Header Page -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
@@ -23,7 +24,7 @@
 
     @if (User.IsInRole("Admin"))
     {
-        <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white members-list-card">
+        <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white members-list-card cms-list-panel">
             <div class="card-body">
                 <form method="get" asp-action="Index" data-advanced-search>
                     <input type="hidden" name="page" value="1" />
@@ -45,7 +46,7 @@
                 </form>
             </div>
             <div class="card-header bg-white d-flex justify-content-between"><strong>Danh sách thành viên</strong><span class="badge bg-primary">@Model.Members.TotalCount kết quả</span></div>
-            <div class="table-responsive members-list-scroll">
+            <div class="table-responsive members-list-scroll cms-table-region" tabindex="0" role="region" aria-label="Danh sách thành viên">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light"><tr><th class="ps-3">Mã</th><th>Họ tên</th><th>Số điện thoại</th><th>Điểm</th><th>Giao dịch</th><th>Đơn hàng</th><th>Ngày đăng ký</th><th></th></tr></thead>
                     <tbody>

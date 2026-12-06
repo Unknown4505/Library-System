@@ -49,6 +49,8 @@ function loadHr() {
     const root = {
         querySelector(selector) { return findMessage(employeeMessages, selector); },
         querySelectorAll() { return []; },
+        setAttribute() {},
+        removeAttribute() {},
         addEventListener(type, handler) { if (type === 'input') rootInputHandler = handler; }
     };
     const accountModal = {
@@ -107,6 +109,14 @@ test('employee field errors map by data-error-for and clear only when that input
     dispatchRootInput(employeeCode);
     assert.equal(employeeCode.classList.contains('is-invalid'), false);
     assert.equal(employeeMessages['data-error-for:employeeCode'].textContent, '');
+});
+
+test('HR action keeps a business-disabled button disabled after completion', async () => {
+    const { hr } = loadHr();
+    const button = { disabled: false };
+    let locked = false;
+    await hr.run(async () => { locked = true; }, { button, isDisabled: () => locked });
+    assert.equal(button.disabled, true);
 });
 
 test('account errors resolve in the sibling modal and clear only from the matching modal input', () => {

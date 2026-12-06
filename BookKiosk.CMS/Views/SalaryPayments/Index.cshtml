@@ -1,10 +1,10 @@
 @model BookKiosk.CMS.ViewModels.HR.SalaryPaymentsPageViewModel
-@{ ViewData["Title"] = Model.IsAdmin ? "Quản lý bảng lương" : "Phiếu lương của tôi"; }
+@{ ViewData["Title"] = Model.IsAdmin ? "Quản lý bảng lương" : "Phiếu lương của tôi"; ViewData["CmsListPage"] = true; }
 @section Styles { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
-<div class="hr-page" data-hr-page="salary" data-hr-mode="list" data-hr-admin="@(Model.IsAdmin ? "true" : "false")">
-    <header class="hr-page-header"><div><h1>@ViewData["Title"]</h1><p>@(Model.IsAdmin ? "Quản lý phiếu nháp và lịch sử ghi nhận trả lương." : "Xem các phiếu lương đã trả của tài khoản hiện tại.")</p></div>@if (Model.IsLive && Model.IsAdmin) { <a asp-action="CreatePage" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phiếu nháp</a> }</header>
+<div class="hr-page cms-list-page" data-hr-page="salary" data-hr-mode="list" data-hr-admin="@(Model.IsAdmin ? "true" : "false")">
+    <header class="hr-page-header"><div><h1>@ViewData["Title"]</h1><p>@(Model.IsAdmin ? "Quản lý phiếu nháp và lịch sử ghi nhận trả lương." : "Xem các phiếu lương đã trả của tài khoản hiện tại.")</p></div>@if (Model.IsLive && Model.IsAdmin) { <a asp-action="CreatePage" id="salary-create-link" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Tạo phiếu nháp</a> }</header>
     @if (Model.IsLive) { @Html.AntiForgeryToken() } else { <div class="alert alert-info"><strong>Chưa kết nối API.</strong> Phiếu lương chưa khả dụng.</div> }
-    <section class="card hr-card" aria-labelledby="salary-list"><div class="card-body">
+    <section class="card hr-card cms-list-panel" aria-labelledby="salary-list"><div class="card-body cms-list-body">
         <div class="hr-section-heading"><div><h2 id="salary-list">@(Model.IsAdmin ? "Danh sách phiếu lương" : "Lịch sử phiếu đã trả")</h2><p>Dữ liệu thực nhận do Backend tính và giữ nguyên độ chính xác VNĐ.</p></div></div>
         <div data-advanced-search-container>
             <fieldset disabled="@(!Model.IsLive)" class="cms-search-toolbar">

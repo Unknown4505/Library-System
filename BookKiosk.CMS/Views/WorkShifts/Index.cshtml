@@ -1,11 +1,11 @@
 @model BookKiosk.CMS.ViewModels.HR.WorkShiftsPageViewModel
-@{ ViewData["Title"] = "Quản lý ca làm"; }
+@{ ViewData["Title"] = "Quản lý ca làm"; ViewData["CmsListPage"] = true; }
 @section Styles { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
 
-<div class="hr-page" data-hr-page="shifts" data-hr-mode="list">
+<div class="hr-page cms-list-page" data-hr-page="shifts" data-hr-mode="list">
     <header class="hr-page-header">
         <div><h1>Quản lý ca làm</h1><p>Lập lịch, phân công nhân viên và ghi nhận giờ làm thực tế.</p></div>
-        @if (Model.IsLive) { <a asp-action="CreatePage" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo ca</a> }
+        @if (Model.IsLive) { <a asp-action="CreatePage" id="shift-create-link" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Tạo ca</a> }
     </header>
     @if (Model.IsLive) { @Html.AntiForgeryToken() } else { <div class="alert alert-info"><strong>Chưa kết nối API.</strong> Lịch ca chưa khả dụng.</div> }
 
@@ -16,8 +16,8 @@
         <article><span>Chưa đủ giờ trên trang</span><strong id="shift-incomplete-count">—</strong></article>
     </section>
 
-    <section class="card hr-card" aria-labelledby="shifts-list">
-        <div class="card-body">
+    <section class="card hr-card cms-list-panel" aria-labelledby="shifts-list">
+        <div class="card-body cms-list-body">
             <div class="hr-section-heading"><div><h2 id="shifts-list">Danh sách ca</h2><p>Tìm kiếm và mở đúng ca cần quản lý.</p></div></div>
             <div data-advanced-search-container>
                 <fieldset disabled="@(!Model.IsLive)" class="cms-search-toolbar">

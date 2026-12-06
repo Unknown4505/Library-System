@@ -151,7 +151,7 @@
             notice(options.statusId ?? 'hr-form-status', error.message || 'Không thể hoàn tất thao tác.', true, 0);
             if (!focused) get(options.statusId ?? 'hr-form-status')?.focus();
         } finally {
-            if (target) target.disabled = false;
+            if (target) target.disabled = options.isDisabled?.() ?? false;
             root.removeAttribute('aria-busy');
         }
     }
@@ -160,7 +160,7 @@
         target.replaceChildren();
         if (!rows.length) { target.textContent = 'Không có mục phù hợp.'; return; }
         const region = document.createElement('div');
-        region.className = 'table-responsive';
+        region.className = 'table-responsive hr-list-scroll cms-table-region';
         region.tabIndex = 0;
         region.setAttribute('role', 'region');
         region.setAttribute('aria-label', 'Bảng dữ liệu nhân sự');
