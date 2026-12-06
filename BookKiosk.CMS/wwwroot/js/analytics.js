@@ -71,6 +71,8 @@
     let chart = null;
     let requestSequence = 0;
     let activeController = null;
+    let appliedExport = null;
+    let exportInProgress = false;
 
     function format(value, unit) {
         if (value == null) return 'N/A';
@@ -150,6 +152,8 @@
 
     async function load() {
         const sequence = ++requestSequence;
+        const requestedSection = section;
+        const requestedQuery = stateFromControls(page);
         activeController?.abort();
         activeController = new AbortController();
         const loading = get('analytics-loading');
@@ -162,6 +166,12 @@
             currentData = data;
             lastGood.set(section, { data, query: stateFromControls().toString() });
             render(data);
+            const exportQuery = new URLSearchParams(requestedQuery);
+            exportQuery.set('page', '1');
+            exportQuery.set('pageSize', '10');
+            const metric = get('analytics-metric')?.value;
+            if (metric) exportQuery.set('metric', metric); else exportQuery.delete('metric');
+            appliedExport = { section: requestedSection, query: exportQuery.toString() };
             updateUrl();
         } catch (error) {
             if (error.name === 'AbortError') return;
@@ -276,18 +286,39 @@
         }
     }
 
-    async function exportCsv() {
-        if (!currentData) return;
-        const all = [];
-        const pages = Math.max(currentData.details?.totalPages || 1, 1);
-        for (let current = 1; current <= pages; current++) {
-            const data = current === page ? currentData : await request(dataUrl(section, current), new AbortController().signal);
-            all.push(...(data.details?.items || []));
+    async function exportReport(format) {
+        if (!appliedExport || exportInProgress) return;
+        exportInProgress = true;
+        const buttons = [...document.querySelectorAll('[data-export-format]')];
+        const status = get('analytics-export-status');
+        buttons.forEach(button => button.disabled = true);
+        if (get('analytics-export')) get('analytics-export').disabled = true;
+        if (status) status.textContent = 'Đang tạo tệp...';
+        try {
+            const snapshot = { section: appliedExport.section, query: appliedExport.query };
+            const response = await fetch(`/Reports/Export/${encodeURIComponent(format)}?section=${encodeURIComponent(snapshot.section)}&${snapshot.query}`, { headers: { Accept: '*/*' } });
+            if (!response.ok) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload.message || `Không thể xuất báo cáo (${response.status}).`);
+            }
+            const blob = await response.blob();
+            const disposition = response.headers.get('Content-Disposition') || '';
+            const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+            const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+            const fileName = encodedName ? decodeURIComponent(encodedName) : (plainName || `bookkiosk-${snapshot.section}.${format === 'excel' ? 'xlsx' : format}`);
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a'); link.href = url; link.download = fileName; link.click();
+            URL.revokeObjectURL(url);
+            if (status) status.textContent = 'Đã tạo tệp.';
+        } catch (error) {
+            if (status) status.textContent = '';
+            const alert = get('analytics-alert');
+            if (alert) { alert.textContent = error.message || 'Không thể xuất báo cáo. Vui lòng thử lại.'; alert.hidden = false; }
+        } finally {
+            exportInProgress = false;
+            buttons.forEach(button => button.disabled = false);
+            if (get('analytics-export')) get('analytics-export').disabled = false;
         }
-        const columns = [...new Set(all.flatMap(item => Object.keys(item.values || {})))];
-        const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
-        const csv = '\uFEFF' + [columns.map(column => quote(detailLabel(column))).join(','), ...all.map(item => columns.map(column => quote(item.values?.[column])).join(','))].join('\r\n');
-        const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); link.download = `bookkiosk-${section}-${Date.now()}.csv`; link.click(); URL.revokeObjectURL(link.href);
     }
 
     function bind() {
@@ -300,14 +331,14 @@
         document.querySelectorAll('[data-report-tab]').forEach(button => { button.classList.toggle('active', button.dataset.reportTab === section); button.addEventListener('click', async () => { section = button.dataset.reportTab; page = 1; document.querySelectorAll('[data-report-tab]').forEach(tab => tab.classList.toggle('active', tab === button)); syncFilterVisibility(); if (section === 'products') await loadProductOptions(); await load(); }); });
         get('analytics-period')?.addEventListener('change', syncFilterVisibility);
         get('analytics-apply')?.addEventListener('click', async () => { if (!validateFilters()) return; page = 1; await load(); });
-        get('analytics-metric')?.addEventListener('change', () => { renderChart(currentData?.series || []); renderRankings(currentData?.rankings || []); updateUrl(); });
+        get('analytics-metric')?.addEventListener('change', () => { renderChart(currentData?.series || []); renderRankings(currentData?.rankings || []); if (appliedExport?.section === section) { const query = new URLSearchParams(appliedExport.query); query.set('metric', get('analytics-metric').value); appliedExport.query = query.toString(); } updateUrl(); });
         get('analytics-prev')?.addEventListener('click', async () => { page--; await load(); });
         get('analytics-next')?.addEventListener('click', async () => { page++; await load(); });
         get('analytics-product')?.addEventListener('change', async () => { page = 1; await load(); });
         let searchTimer; get('analytics-product-search')?.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(async () => { productPage = 1; await loadProductOptions(); }, 300); });
         get('analytics-product-prev')?.addEventListener('click', async () => { productPage--; await loadProductOptions(); });
         get('analytics-product-next')?.addEventListener('click', async () => { productPage++; await loadProductOptions(); });
-        get('analytics-export')?.addEventListener('click', exportCsv);
+        document.querySelectorAll('[data-export-format]').forEach(button => button.addEventListener('click', () => exportReport(button.dataset.exportFormat)));
         syncFilterVisibility();
     }
 

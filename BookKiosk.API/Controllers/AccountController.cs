@@ -40,4 +40,7 @@ public sealed class AccountController(IAccountService accounts) : ControllerBase
         // Do not log provider exceptions here: they can contain credential parameters.
         catch (Exception) { return StatusCode(500, ApiResponseDto<object>.Error("INTERNAL_ERROR", "Không thể xử lý tài khoản. Vui lòng thử lại sau.")); }
     }
+    
 }
+
+

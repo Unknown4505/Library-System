@@ -90,5 +90,8 @@ namespace BookKiosk.CMS.Services
 
         public Task<ApiResult<AnalyticsReportResponseDto>> GetAnalyticsAsync(string section, string queryString) =>
             Task.FromResult(ApiResult<AnalyticsReportResponseDto>.Fail("Analytics không sử dụng dữ liệu mock. Hãy kết nối Backend thật.", 503));
+
+        public Task<ApiResult<ReportDownloadDto>> ExportAsync(string section, string format, string queryString) =>
+            Task.FromResult(ApiResult<ReportDownloadDto>.Fail("Xuất báo cáo không sử dụng dữ liệu mock. Hãy kết nối Backend thật.", 503));
     }
 }

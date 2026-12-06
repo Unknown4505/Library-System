@@ -62,6 +62,49 @@ namespace BookKiosk.CMS.Services
             return ExecuteGetAsync<AnalyticsReportResponseDto>($"/api/reports/{safeSection}{suffix}");
         }
 
+        public async Task<ApiResult<ReportDownloadDto>> ExportAsync(string section, string format, string queryString)
+        {
+            var safeSection = section?.Trim().ToLowerInvariant() ?? string.Empty;
+            var safeFormat = format?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (safeSection is not ("overview" or "sales" or "products" or "inventory" or "members" or "promotions" or "hr") ||
+                safeFormat is not ("csv" or "excel" or "pdf"))
+                return ApiResult<ReportDownloadDto>.Fail("Yêu cầu xuất báo cáo không hợp lệ.", 400);
+
+            var suffix = string.IsNullOrWhiteSpace(queryString) ? string.Empty : $"?{queryString.TrimStart('?')}";
+            var endpoint = $"/api/reports/{safeSection}/export/{safeFormat}{suffix}";
+            try
+            {
+                using var response = await _httpClient.GetAsync(endpoint, HttpCompletionOption.ResponseHeadersRead);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var message = "Không thể xuất báo cáo. Vui lòng thử lại.";
+                    var content = await response.Content.ReadAsStringAsync();
+                    try
+                    {
+                        using var document = JsonDocument.Parse(content);
+                        if (document.RootElement.TryGetProperty("message", out var direct)) message = direct.GetString() ?? message;
+                        else if (document.RootElement.TryGetProperty("data", out var data) && data.TryGetProperty("message", out var nested)) message = nested.GetString() ?? message;
+                    }
+                    catch { }
+                    return ApiResult<ReportDownloadDto>.Fail(message, (int)response.StatusCode);
+                }
+
+                var disposition = response.Content.Headers.ContentDisposition;
+                var fileName = disposition?.FileNameStar ?? disposition?.FileName?.Trim('"') ?? $"bookkiosk-{safeSection}.{(safeFormat == "excel" ? "xlsx" : safeFormat)}";
+                return ApiResult<ReportDownloadDto>.Ok(new ReportDownloadDto
+                {
+                    Content = await response.Content.ReadAsByteArrayAsync(),
+                    ContentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream",
+                    FileName = fileName
+                });
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "Lỗi mạng khi xuất báo cáo: GET {Endpoint}", endpoint);
+                return ApiResult<ReportDownloadDto>.Fail("Không thể kết nối đến máy chủ Backend để xuất báo cáo.", 503);
+            }
+        }
+
         private async Task<ApiResult<T>> ExecuteGetAsync<T>(string endpoint)
         {
             try

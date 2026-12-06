@@ -7,7 +7,7 @@ namespace BookKiosk.Infrastructure.Repositories;
 
 public partial class ReportRepository
 {
-    public async Task<AnalyticsReportDto> GetAnalyticsAsync(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null)
+    public async Task<AnalyticsReportDto> GetAnalyticsAsync(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null, bool includeDetails = true)
     {
         var report = new AnalyticsReportDto
         {
@@ -22,22 +22,22 @@ public partial class ReportRepository
                 await AddCurrentInventoryMetricsAsync(report);
                 break;
             case "sales":
-                await AddSalesAsync(report, period, filter, includeDetails: true);
+                await AddSalesAsync(report, period, filter, includeDetails);
                 break;
             case "products":
-                await AddProductsAsync(report, period, filter, bookId);
+                await AddProductsAsync(report, period, filter, bookId, includeDetails);
                 break;
             case "inventory":
-                await AddInventoryAsync(report, period, filter);
+                await AddInventoryAsync(report, period, filter, includeDetails);
                 break;
             case "members":
-                await AddMembersAsync(report, period, filter);
+                await AddMembersAsync(report, period, filter, includeDetails);
                 break;
             case "promotions":
-                await AddPromotionsAsync(report, period, filter);
+                await AddPromotionsAsync(report, period, filter, includeDetails);
                 break;
             case "hr":
-                await AddHrAsync(report, period, filter);
+                await AddHrAsync(report, period, filter, includeDetails);
                 break;
         }
         return report;
@@ -163,7 +163,7 @@ public partial class ReportRepository
         return monthly.ToDictionary(x => x.Key.ToString("00"), x => x.Quantity);
     }
 
-    private async Task AddProductsAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, int? bookId)
+    private async Task AddProductsAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, int? bookId, bool includeDetails)
     {
         var details = _context.OrderDetails.AsNoTracking().Where(d => d.Order != null && d.Order.OrderStatus == OrderStatus.Paid && d.Order.CompletedAt >= period.FromUtc && d.Order.CompletedAt < period.ToUtcExclusive);
         if (bookId.HasValue) details = details.Where(d => d.BookId == bookId.Value);
@@ -224,6 +224,7 @@ public partial class ReportRepository
             .OrderByDescending(x => filter.Metric == "sales.gross" ? x.Gross : x.Quantity).ThenBy(x => x.BookId).Take(5).ToListAsync();
         report.Rankings.AddRange(ranking.Select(x => Ranking(x.BookId.ToString(), x.Title, null, ("books.sold", x.Quantity), ("sales.gross", x.Gross))));
 
+        if (!includeDetails) return;
         var books = _context.Books.AsNoTracking().AsQueryable();
         if (bookId.HasValue) books = books.Where(b => b.BookId == bookId.Value);
         if (filter.CategoryId.HasValue) books = books.Where(b => b.CategoryId == filter.CategoryId.Value);
@@ -288,7 +289,7 @@ public partial class ReportRepository
         return monthly.ToDictionary(x => x.Key.ToString("00"), x => x.Quantity);
     }
 
-    private async Task AddInventoryAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter)
+    private async Task AddInventoryAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, bool includeDetails)
     {
         var receipts = _context.ImportReceipts.AsNoTracking().Where(r => r.CreatedAt >= period.FromUtc && r.CreatedAt < period.ToUtcExclusive);
         if (filter.SupplierId.HasValue) receipts = receipts.Where(r => r.SupplierId == filter.SupplierId.Value);
@@ -321,6 +322,7 @@ public partial class ReportRepository
         else
             report.Rankings.AddRange(suppliers.Select(x => Ranking(x.SupplierId.ToString(), x.Name, "Nhà cung cấp", ("inventory.import_value", x.Value))));
         report.Breakdowns.AddRange(importedBooks.Select(x => Breakdown($"imported-book.{x.BookId}", x.Title, ("books.imported", x.Quantity), ("inventory.import_value", x.Value))));
+        if (!includeDetails) return;
         var books = _context.Books.AsNoTracking();
         report.Details.TotalCount = await books.CountAsync();
         var rows = await books.OrderBy(b => b.BookId).Skip((filter.Page - 1) * 10).Take(10).Select(b => new { b.BookId, b.Title, b.IsActive, b.StockQuantity, b.ReservedQuantity, b.CostPrice }).ToListAsync();
@@ -346,7 +348,7 @@ public partial class ReportRepository
             ("inventory.estimated_value", estimatedValue)));
     }
 
-    private async Task AddMembersAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter)
+    private async Task AddMembersAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, bool includeDetails)
     {
         var members = _context.Members.AsNoTracking().Where(m => m.CreatedAt >= period.FromUtc && m.CreatedAt < period.ToUtcExclusive);
         var orders = PaidOrders(period, filter).Where(o => o.MemberId.HasValue);
@@ -363,9 +365,12 @@ public partial class ReportRepository
             ("points.earned", pointsEarned), ("points.redeemed", pointsRedeemed)));
         var ranking = await orders.GroupBy(o => o.MemberId!.Value).Select(g => new { MemberId = g.Key, Revenue = g.Sum(x => x.TotalAmount), Orders = g.Count() }).OrderByDescending(x => x.Revenue).ThenBy(x => x.MemberId).Take(5).ToListAsync();
         report.Rankings.AddRange(ranking.Select(x => Ranking(x.MemberId.ToString(), $"Thành viên #{x.MemberId}", null, ("members.revenue", x.Revenue), ("members.orders", x.Orders))));
-        report.Details.TotalCount = await orders.CountAsync();
-        var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.MemberId, o.OrderCode, o.TotalAmount, o.CompletedAt }).ToListAsync();
-        report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("member", $"Thành viên #{o.MemberId}"), ("orderCode", o.OrderCode), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+        if (includeDetails)
+        {
+            report.Details.TotalCount = await orders.CountAsync();
+            var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.MemberId, o.OrderCode, o.TotalAmount, o.CompletedAt }).ToListAsync();
+            report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("member", $"Thành viên #{o.MemberId}"), ("orderCode", o.OrderCode), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+        }
         await AddMemberSeriesAsync(report, period, members, orders);
     }
 
@@ -385,7 +390,7 @@ public partial class ReportRepository
         }
     }
 
-    private async Task AddPromotionsAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter)
+    private async Task AddPromotionsAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, bool includeDetails)
     {
         var allOrders = PaidOrders(period, filter);
         var orders = allOrders.Where(o => o.PromotionId.HasValue || o.PromotionNameAtTime != null);
@@ -440,12 +445,15 @@ public partial class ReportRepository
             buckets.TryGetValue(bucket.Key, out var value);
             report.Series.Add(new ReportSeriesPointDto { BucketKey = bucket.Key, Label = bucket.Label, Metrics = new() { ["promotions.revenue"] = value.Revenue, ["promotions.orders"] = value.Orders } });
         }
-        report.Details.TotalCount = uses;
-        var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt }).ToListAsync();
-        report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode), ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"), ("promotionType", o.PromotionTypeAtTime?.ToString()), ("tier", o.PromotionTierLevelAtTime?.ToString()), ("voucherCode", o.VoucherCodeAtTime), ("discount", o.DiscountAmount.ToString()), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+        if (includeDetails)
+        {
+            report.Details.TotalCount = uses;
+            var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt }).ToListAsync();
+            report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode), ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"), ("promotionType", o.PromotionTypeAtTime?.ToString()), ("tier", o.PromotionTierLevelAtTime?.ToString()), ("voucherCode", o.VoucherCodeAtTime), ("discount", o.DiscountAmount.ToString()), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+        }
     }
 
-    private async Task AddHrAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter)
+    private async Task AddHrAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, bool includeDetails)
     {
         var fromLocalDate = DateOnly.FromDateTime(period.FromUtc.AddHours(7));
         var toLocalDate = DateOnly.FromDateTime(period.ToUtcExclusive.AddHours(7));
@@ -482,15 +490,113 @@ public partial class ReportRepository
             .Select(g => new { g.Key.EmployeeId, g.Key.Code, g.Key.Name, Orders = g.Count(), Revenue = g.Sum(x => x.TotalAmount) })
             .OrderByDescending(x => filter.Metric == "hr.orders" ? x.Orders : x.Revenue).ThenBy(x => x.EmployeeId ?? int.MaxValue).Take(5).ToListAsync();
         report.Rankings.AddRange(ranking.Select(x => Ranking(x.EmployeeId?.ToString() ?? "unknown", x.Name ?? "Chưa xác định", x.Code, ("hr.orders", x.Orders), ("hr.revenue", x.Revenue))));
-        report.Details.TotalCount = await salaries.CountAsync();
-        var rows = await salaries.OrderByDescending(s => s.PaidAt).ThenBy(s => s.SalaryPaymentId).Skip((filter.Page - 1) * 10).Take(10).Select(s => new { s.SalaryPaymentId, s.EmployeeId, EmployeeName = s.Employee != null ? s.Employee.FullName : "Nhân viên lịch sử", s.PayMonth, s.PayYear, s.NetSalary, s.AllowanceAmount, s.DeductionAmount, s.PaidAt }).ToListAsync();
-        report.Details.Items = rows.Select(s => Detail(s.SalaryPaymentId.ToString(), ("employee", s.EmployeeName), ("payPeriod", $"{s.PayMonth:00}/{s.PayYear}"), ("netSalary", s.NetSalary.ToString()), ("allowance", s.AllowanceAmount.ToString()), ("deduction", s.DeductionAmount.ToString()), ("paidAtUtc", s.PaidAt?.ToString("O")))).ToList();
+        if (includeDetails)
+        {
+            report.Details.TotalCount = await salaries.CountAsync();
+            var rows = await salaries.OrderByDescending(s => s.PaidAt).ThenBy(s => s.SalaryPaymentId).Skip((filter.Page - 1) * 10).Take(10).Select(s => new { s.SalaryPaymentId, s.EmployeeId, EmployeeName = s.Employee != null ? s.Employee.FullName : "Nhân viên lịch sử", s.PayMonth, s.PayYear, s.NetSalary, s.AllowanceAmount, s.DeductionAmount, s.PaidAt }).ToListAsync();
+            report.Details.Items = rows.Select(s => Detail(s.SalaryPaymentId.ToString(), ("employee", s.EmployeeName), ("payPeriod", $"{s.PayMonth:00}/{s.PayYear}"), ("netSalary", s.NetSalary.ToString()), ("allowance", s.AllowanceAmount.ToString()), ("deduction", s.DeductionAmount.ToString()), ("paidAtUtc", s.PaidAt?.ToString("O")))).ToList();
+        }
         var buckets = await GroupOrdersAsync(orders, period);
         foreach (var bucket in Buckets(period))
         {
             buckets.TryGetValue(bucket.Key, out var sales);
             report.Series.Add(new ReportSeriesPointDto { BucketKey = bucket.Key, Label = bucket.Label, Metrics = new() { ["hr.revenue"] = sales.Revenue, ["hr.orders"] = sales.Orders } });
         }
+    }
+
+    public async Task<ReportDetailsDto> GetAnalyticsExportDetailsAsync(
+        string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null)
+    {
+        var result = new ReportDetailsDto { Page = 1, PageSize = 0 };
+        var bookId = routeBookId ?? filter.BookId;
+
+        switch (section)
+        {
+            case "overview":
+                return result;
+            case "sales":
+            {
+                var orders = PaidOrders(period, filter);
+                var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId)
+                    .Select(o => new { o.OrderId, o.OrderCode, o.CompletedAt, o.TotalAmount, o.SubTotal, o.DiscountAmount, o.PointsUsedAmountAtTime, o.SaleChannel, o.PaymentMethod })
+                    .ToListAsync();
+                result.Items = rows.Select(o => Detail(o.OrderId.ToString(),
+                    ("orderCode", o.OrderCode), ("completedAtUtc", o.CompletedAt?.ToString("O")),
+                    ("netRevenue", Invariant(o.TotalAmount)), ("grossSales", Invariant(o.SubTotal)),
+                    ("discount", Invariant(o.DiscountAmount)), ("pointsValue", Invariant(o.PointsUsedAmountAtTime ?? 0)),
+                    ("channel", o.SaleChannel.ToString()), ("payment", o.PaymentMethod.ToString()))).ToList();
+                break;
+            }
+            case "products":
+            {
+                var books = _context.Books.AsNoTracking().AsQueryable();
+                if (bookId.HasValue) books = books.Where(b => b.BookId == bookId.Value);
+                if (filter.CategoryId.HasValue) books = books.Where(b => b.CategoryId == filter.CategoryId.Value);
+                if (!string.IsNullOrWhiteSpace(filter.Keyword))
+                {
+                    var keyword = filter.Keyword.Trim();
+                    books = books.Where(b => b.Title.Contains(keyword) || b.Barcode.Contains(keyword));
+                }
+                var rows = await books.OrderBy(b => b.BookId)
+                    .Select(b => new { b.BookId, b.Title, b.Barcode, b.IsActive, b.CategoryId, b.StockQuantity, b.ReservedQuantity })
+                    .ToListAsync();
+                result.Items = rows.Select(b => Detail(b.BookId.ToString(), ("title", b.Title), ("barcode", b.Barcode),
+                    ("status", b.IsActive ? "active" : "inactive"), ("categoryId", b.CategoryId.ToString()),
+                    ("stock", b.StockQuantity.ToString()), ("availableStock", (b.StockQuantity - b.ReservedQuantity).ToString()))).ToList();
+                break;
+            }
+            case "inventory":
+            {
+                var rows = await _context.Books.AsNoTracking().OrderBy(b => b.BookId)
+                    .Select(b => new { b.BookId, b.Title, b.IsActive, b.StockQuantity, b.ReservedQuantity, b.CostPrice })
+                    .ToListAsync();
+                result.Items = rows.Select(b => Detail(b.BookId.ToString(), ("title", b.Title),
+                    ("status", b.IsActive ? "active" : "inactive"), ("stock", b.StockQuantity.ToString()),
+                    ("availableStock", (b.StockQuantity - b.ReservedQuantity).ToString()),
+                    ("estimatedValue", Invariant(b.StockQuantity * b.CostPrice)))).ToList();
+                break;
+            }
+            case "members":
+            {
+                var orders = PaidOrders(period, filter).Where(o => o.MemberId.HasValue);
+                var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId)
+                    .Select(o => new { o.OrderId, o.MemberId, o.OrderCode, o.TotalAmount, o.CompletedAt }).ToListAsync();
+                result.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("member", $"Thành viên #{o.MemberId}"),
+                    ("orderCode", o.OrderCode), ("revenue", Invariant(o.TotalAmount)),
+                    ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+                break;
+            }
+            case "promotions":
+            {
+                var orders = PaidOrders(period, filter).Where(o => o.PromotionId.HasValue || o.PromotionNameAtTime != null);
+                var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId)
+                    .Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt })
+                    .ToListAsync();
+                result.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode),
+                    ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"),
+                    ("promotionType", o.PromotionTypeAtTime?.ToString()), ("tier", o.PromotionTierLevelAtTime?.ToString()),
+                    ("voucherCode", o.VoucherCodeAtTime), ("discount", Invariant(o.DiscountAmount)),
+                    ("revenue", Invariant(o.TotalAmount)), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+                break;
+            }
+            case "hr":
+            {
+                var salaries = _context.SalaryPayments.AsNoTracking()
+                    .Where(s => s.Status == SalaryPaymentStatus.Paid && s.PaidAt >= period.FromUtc && s.PaidAt < period.ToUtcExclusive);
+                if (filter.EmployeeId.HasValue) salaries = salaries.Where(s => s.EmployeeId == filter.EmployeeId.Value);
+                var rows = await salaries.OrderByDescending(s => s.PaidAt).ThenBy(s => s.SalaryPaymentId)
+                    .Select(s => new { s.SalaryPaymentId, EmployeeName = s.Employee != null ? s.Employee.FullName : "Nhân viên lịch sử", s.PayMonth, s.PayYear, s.NetSalary, s.AllowanceAmount, s.DeductionAmount, s.PaidAt })
+                    .ToListAsync();
+                result.Items = rows.Select(s => Detail(s.SalaryPaymentId.ToString(), ("employee", s.EmployeeName),
+                    ("payPeriod", $"{s.PayMonth:00}/{s.PayYear}"), ("netSalary", Invariant(s.NetSalary)),
+                    ("allowance", Invariant(s.AllowanceAmount)), ("deduction", Invariant(s.DeductionAmount)),
+                    ("paidAtUtc", s.PaidAt?.ToString("O")))).ToList();
+                break;
+            }
+        }
+
+        result.TotalCount = result.Items.Count;
+        return result;
     }
 
     private static IEnumerable<(string Key, string Label)> Buckets(ResolvedReportPeriod period)
@@ -510,4 +616,5 @@ public partial class ReportRepository
     private static ReportBreakdownDto Breakdown(string key, string label, params (string Key, decimal Value)[] metrics) => new() { Key = key, Label = label, Metrics = metrics.ToDictionary(x => x.Key, x => x.Value) };
     private static ReportRankingDto Ranking(string id, string label, string? secondary, params (string Key, decimal Value)[] metrics) => new() { Id = id, Label = label, SecondaryLabel = secondary, Metrics = metrics.ToDictionary(x => x.Key, x => x.Value) };
     private static ReportDetailRowDto Detail(string id, params (string Key, string? Value)[] values) => new() { Id = id, Values = values.ToDictionary(x => x.Key, x => x.Value) };
+    private static string Invariant(decimal value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
