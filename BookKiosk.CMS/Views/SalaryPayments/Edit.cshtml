@@ -1,9 +1,0 @@
-@model BookKiosk.CMS.ViewModels.HR.SalaryPaymentsPageViewModel
-@{ ViewData["Title"] = "Thông tin phiếu lương"; }
-@section Styles { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
-<div class="hr-page" data-hr-page="salary" data-hr-mode="edit" data-hr-admin="true" data-salary-payment-id="@Model.SalaryPaymentId" data-return-url="@Model.ReturnUrl">
-    <header class="hr-page-header"><div><nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a asp-action="Index">Phiếu lương</a></li><li class="breadcrumb-item active">Thông tin phiếu</li></ol></nav><h1>Thông tin phiếu lương</h1><p>Phiếu nháp có thể sửa; phiếu đã trả chỉ đọc.</p></div></header>
-    @if (Model.IsLive) { @Html.AntiForgeryToken() } else { <div class="alert alert-info">API lương chưa khả dụng.</div> }
-    <partial name="_SalaryPaymentForm" model="Model" />
-</div>
-@section Scripts { @if (Model.IsLive) { <script src="~/js/hr-common.js" asp-append-version="true" defer></script><script src="~/js/salary-payments.js" asp-append-version="true" defer></script> } }

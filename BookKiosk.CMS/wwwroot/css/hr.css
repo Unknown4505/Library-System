@@ -26,15 +26,6 @@
 .hr-page .table td { padding: .75rem; border-bottom-color: #eef2f7; vertical-align: middle; }
 .hr-page .table tbody tr:last-child td { border-bottom: 0; }
 .hr-page .table tbody tr:hover { background: #f8fbff; }
-.hr-action-icon {
-    align-items: center;
-    display: inline-flex;
-    height: 2.25rem;
-    justify-content: center;
-    padding: 0;
-    width: 2.25rem;
-}
-.hr-action-icon:focus-visible { box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .25); }
 .hr-pagination { justify-content: flex-end; margin-top: 1rem; }
 .hr-summary { display: grid; gap: .75rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hr-summary article { background: var(--hr-surface); border: 1px solid var(--hr-border); border-radius: .75rem; padding: 1rem; }

@@ -41,8 +41,6 @@
     overflow-wrap: anywhere;
 }
 
-.inventory-page-hidden { display: none; }
-
 @media (max-width: 991.98px) {
     .inventory-draft-scroll {
         height: auto;
@@ -106,10 +104,6 @@
     body.inventory-document-print #inventoryPrintArea tr,
     body.inventory-document-print #inventoryPrintArea .inventory-signature-block {
         break-inside: avoid;
-    }
-
-    body.inventory-document-print #inventoryPrintArea .inventory-page-hidden {
-        display: table-row !important;
     }
 
     body.inventory-document-print #inventoryPrintArea img {

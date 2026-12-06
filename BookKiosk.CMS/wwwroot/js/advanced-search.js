@@ -123,9 +123,7 @@
         button.setAttribute("aria-haspopup", "dialog");
         panel.setAttribute("role", "region");
         panel.setAttribute("aria-label", "Bộ lọc nâng cao");
-        // Trạng thái đóng/mở là presentation state, không được suy ra từ giá trị
-        // filter đã áp dụng hoặc business default (ví dụ checkbox checked).
-        setExpanded(button, panel, false, false, owner);
+        setExpanded(button, panel, hasAdvancedValue(panel), false, owner);
 
         button.addEventListener("click", () => {
             setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true", false, owner);

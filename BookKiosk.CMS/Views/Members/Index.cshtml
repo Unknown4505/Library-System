@@ -51,7 +51,7 @@
                     <tbody>
                     @foreach (var member in Model.Members.Items)
                     {
-                        <tr><td class="ps-3">#@member.MemberId</td><td class="fw-semibold">@member.FullName</td><td>@member.PhoneNumber</td><td>@member.Points.ToString("N0")</td><td>@member.TransactionCount</td><td>@member.OrderCount</td><td>@member.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td><td class="text-end pe-3"><a asp-action="Details" asp-route-phone="@member.PhoneNumber" class="btn btn-sm btn-outline-primary cms-action-icon" title="Xem chi tiết thành viên" aria-label="Xem chi tiết thành viên"><i class="fas fa-eye" aria-hidden="true"></i></a></td></tr>
+                        <tr><td class="ps-3">#@member.MemberId</td><td class="fw-semibold">@member.FullName</td><td>@member.PhoneNumber</td><td>@member.Points.ToString("N0")</td><td>@member.TransactionCount</td><td>@member.OrderCount</td><td>@member.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td><td class="text-end pe-3"><a asp-action="Details" asp-route-phone="@member.PhoneNumber" class="btn btn-sm btn-outline-primary">Chi tiết</a></td></tr>
                     }
                     </tbody>
                 </table>
