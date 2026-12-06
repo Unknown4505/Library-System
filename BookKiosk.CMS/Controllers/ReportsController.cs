@@ -41,5 +41,20 @@ namespace BookKiosk.CMS.Controllers
             return StatusCode(result.StatusCode is >= 400 and <= 599 ? result.StatusCode : 503,
                 new { success = false, message = result.Message ?? "Dữ liệu báo cáo không khả dụng." });
         }
+
+        [HttpGet("Export/{format}")]
+        public async Task<IActionResult> Export(string format, [FromQuery] string section = "overview")
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(string.Empty,
+                Request.Query.Where(item => !string.Equals(item.Key, "section", StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(item => item.Value.Select(value => new KeyValuePair<string, string?>(item.Key, value))));
+            var result = await _reportApi.ExportAsync(section, format, query.TrimStart('?'));
+            if (result.Success && result.Data != null)
+                return File(result.Data.Content, result.Data.ContentType, result.Data.FileName);
+
+            _logger.LogWarning("Export {Section}/{Format} unavailable: {Message} ({StatusCode})", section, format, result.Message, result.StatusCode);
+            return StatusCode(result.StatusCode is >= 400 and <= 599 ? result.StatusCode : 503,
+                new { success = false, message = result.Message ?? "Không thể xuất báo cáo." });
+        }
     }
 }

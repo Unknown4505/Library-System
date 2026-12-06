@@ -77,7 +77,8 @@ public interface IReportRepository
 {
     Task<object> GetRevenueByMonthAsync(int year);
     Task<object> GetTopSellingBooksAsync(int top);
-    Task<AnalyticsReportDto> GetAnalyticsAsync(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null);
+    Task<AnalyticsReportDto> GetAnalyticsAsync(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null, bool includeDetails = true);
+    Task<ReportDetailsDto> GetAnalyticsExportDetailsAsync(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, int? routeBookId = null);
 }
 
 public interface IInventoryRepository

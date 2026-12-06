@@ -104,6 +104,20 @@ public sealed class AnalyticsReportDto
     public ReportDetailsDto Details { get; set; } = new();
 }
 
+public sealed class ReportExportFileDto
+{
+    public byte[] Content { get; init; } = [];
+    public string ContentType { get; init; } = "application/octet-stream";
+    public string FileName { get; init; } = string.Empty;
+}
+
+public interface IReportExportWriter
+{
+    ReportExportFileDto WriteCsv(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, ReportDetailsDto details);
+    ReportExportFileDto WriteExcel(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, AnalyticsReportDto report);
+    ReportExportFileDto WritePdf(string section, ResolvedReportPeriod period, ReportPeriodFilter filter, AnalyticsReportDto report);
+}
+
 public static class ReportPeriodResolver
 {
     private static readonly TimeZoneInfo VietnamTimeZone = ResolveVietnamTimeZone();

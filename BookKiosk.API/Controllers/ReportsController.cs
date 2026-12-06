@@ -53,6 +53,15 @@ public class ReportsController : ControllerBase
     [HttpGet("hr")]
     public Task<IActionResult> GetHr([FromQuery] ReportPeriodFilter filter) => Analytics("hr", filter);
 
+    [HttpGet("{section}/export/{format}")]
+    public async Task<IActionResult> Export(string section, string format, [FromQuery] ReportPeriodFilter filter)
+    {
+        var response = await _reportService.ExportAsync(section, format, filter);
+        return response.Success && response.Data != null
+            ? File(response.Data.Content, response.Data.ContentType, response.Data.FileName)
+            : BadRequest(response);
+    }
+
     private async Task<IActionResult> Analytics(string section, ReportPeriodFilter filter, int? routeBookId = null)
     {
         var response = await _reportService.GetAnalyticsAsync(section, filter, routeBookId);

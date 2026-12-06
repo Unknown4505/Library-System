@@ -301,38 +301,34 @@
             setScannerStatus(true, 'Đang tra cứu mã ' + barcode + '...');
 
             try {
-                // Gọi API tra cứu sách theo mã vạch
-                const response = await fetch('/api/books/barcode/' + encodeURIComponent(barcode));
-                
-                if (response.ok) {
-                    const result = await response.json();
-                    const book = result.data || result;
+                const response = await fetch('/Inventory/ScanBarcode?barcode=' + encodeURIComponent(barcode));
+                const result = await response.json();
+                const book = result.data;
 
-                    if (book && (book.bookId || book.BookId)) {
-                        const normalizedBook = {
-                            bookId: book.bookId || book.BookId,
-                            barcode: book.barcode || book.Barcode || barcode,
-                            title: book.title || book.Title || 'Ấn phẩm #' + (book.bookId || book.BookId),
-                            author: book.author || book.Author || '',
-                            imageUrl: book.imageUrl || book.ImageUrl || '',
-                            stockQuantity: book.stockQuantity ?? book.StockQuantity ?? 0,
-                            costPrice: book.costPrice ?? book.CostPrice ?? 0
-                        };
+                if (result.success && book && book.bookId) {
+                    const normalizedBook = {
+                        bookId: book.bookId,
+                        barcode: book.barcode || barcode,
+                        title: book.title || 'Ấn phẩm #' + book.bookId,
+                        author: book.author || '',
+                        imageUrl: book.imageUrl || '',
+                        stockQuantity: book.stockQuantity ?? 0,
+                        costPrice: book.costPrice ?? 0
+                    };
 
-                        const quantityUpdated = addOrIncrementItem(normalizedBook);
-                        scannerInput.value = '';
-                        if (quantityUpdated) {
-                            setScannerStatus(false, 'Đã thêm: ' + normalizedBook.title);
-                        }
-                    } else {
-                        showBarcodeNotFound(barcode);
+                    const quantityUpdated = addOrIncrementItem(normalizedBook);
+                    scannerInput.value = '';
+                    if (quantityUpdated) {
+                        setScannerStatus(false, 'Đã thêm: ' + normalizedBook.title);
                     }
-                } else {
+                } else if (/không tìm thấy|\b404\b/i.test(result.message || '')) {
                     showBarcodeNotFound(barcode);
+                } else {
+                    showBarcodeLookupError(result.message);
                 }
             } catch (err) {
                 console.error(err);
-                showBarcodeNotFound(barcode);
+                showBarcodeLookupError('Không thể kết nối để tra cứu mã vạch. Vui lòng thử lại.');
             } finally {
                 scannerInput.focus();
             }
@@ -630,6 +626,10 @@
         function showBarcodeNotFound(barcode) {
             setScannerStatus(false, '<span class="text-danger"><i class="fas fa-exclamation-circle me-1"></i>Không tìm thấy mã: ' + barcode + '</span>');
             alert('Không tìm thấy sách với mã vạch "' + barcode + '". Vui lòng tạo sách mới trong menu Quản lý Sách trước khi nhập kho.');
+        }
+
+        function showBarcodeLookupError(message) {
+            setScannerStatus(false, '<span class="text-danger"><i class="fas fa-exclamation-circle me-1"></i>' + escapeHtml(message || 'Không thể tra cứu mã vạch.') + '</span>');
         }
 
         function setScannerStatus(isLoading, message) {

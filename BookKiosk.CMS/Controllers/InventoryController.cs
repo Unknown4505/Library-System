@@ -137,6 +137,19 @@ namespace BookKiosk.CMS.Controllers
             });
         }
 
+        [HttpGet("ScanBarcode")]
+        public async Task<IActionResult> ScanBarcode(string barcode)
+        {
+            if (string.IsNullOrWhiteSpace(barcode))
+                return Json(new { success = false, data = (object?)null, message = "Vui lòng nhập hoặc quét mã vạch hợp lệ." });
+
+            var result = await _apiClient.GetBookByBarcodeAsync(barcode.Trim());
+            if (!result.Success || result.Data == null)
+                return Json(new { success = false, data = (object?)null, message = result.Message ?? "Không thể tra cứu mã vạch." });
+
+            return Json(new { success = true, data = result.Data, message = result.Message });
+        }
+
         /// <summary>
         /// Xử lý lưu phiếu nhập kho
         /// </summary>

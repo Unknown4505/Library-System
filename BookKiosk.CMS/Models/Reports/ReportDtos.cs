@@ -3,6 +3,13 @@ using System.Text.Json.Serialization;
 
 namespace BookKiosk.CMS.Models.Reports
 {
+    public class ReportDownloadDto
+    {
+        public byte[] Content { get; set; } = Array.Empty<byte>();
+        public string ContentType { get; set; } = "application/octet-stream";
+        public string FileName { get; set; } = "bookkiosk-report";
+    }
+
     public class RevenueReportResponseDto
     {
         [JsonPropertyName("year")]
