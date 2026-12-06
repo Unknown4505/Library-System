@@ -14,6 +14,20 @@ namespace BookKiosk.CMS.ViewModels.Inventory
         [Display(Name = "Ghi chú nhập kho")]
         public string? Notes { get; set; }
 
+        public List<ReceiptDraftItemViewModel> DraftItems { get; set; } = new();
+
         public List<SelectListItem> SupplierOptions { get; set; } = new();
+    }
+
+    public class ReceiptDraftItemViewModel
+    {
+        public int BookId { get; set; }
+        public string Barcode { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
+        public int StockQuantity { get; set; }
+        public int Quantity { get; set; }
+        public decimal ImportPrice { get; set; }
     }
 }

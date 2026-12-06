@@ -110,6 +110,7 @@ namespace BookKiosk.CMS.Models.Inventory
     public class CreateImportReceiptItemDto
     {
         [Required(ErrorMessage = "Mã sách không được để trống")]
+        [Range(1, int.MaxValue, ErrorMessage = "Mã sách không hợp lệ")]
         public int BookId { get; set; }
 
         [Range(1, int.MaxValue, ErrorMessage = "Số lượng nhập phải lớn hơn 0")]

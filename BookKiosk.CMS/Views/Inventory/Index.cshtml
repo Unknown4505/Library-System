@@ -61,8 +61,8 @@
             </div>
 
             <div class="col-md-2"><label class="form-label">Mã người lập</label><input type="number" min="1" name="createdByUserId" value="@Model.CreatedByUserId" class="form-control" /></div>
-            <div class="col-md-3"><label class="form-label">Tổng tiền từ</label><input name="totalAmountMin" value="@Model.TotalAmountMin" data-money-input class="form-control" /></div>
-            <div class="col-md-3"><label class="form-label">Tổng tiền đến</label><input name="totalAmountMax" value="@Model.TotalAmountMax" data-money-input class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label">Tổng tiền từ</label><input name="totalAmountMin" value="@Model.TotalAmountMin" data-money-input data-money-exact="true" class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label">Tổng tiền đến</label><input name="totalAmountMax" value="@Model.TotalAmountMax" data-money-input data-money-exact="true" class="form-control" /></div>
             <div class="col-md-3"><label class="form-label">Tổng số lượng từ</label><input type="number" min="0" name="totalQuantityMin" value="@Model.TotalQuantityMin" class="form-control" /></div>
             <div class="col-md-3"><label class="form-label">Tổng số lượng đến</label><input type="number" min="0" name="totalQuantityMax" value="@Model.TotalQuantityMax" class="form-control" /></div>
             </div><div class="text-end mt-3"><button class="btn btn-primary">Áp dụng bộ lọc</button></div></div>

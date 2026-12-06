@@ -7,6 +7,8 @@
     const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
     const searchResults = document.getElementById('book-search-results');
     const searchPaging = document.getElementById('book-search-paging');
+    const validation = window.BookKioskValidation;
+    const businessMoneyErrors = new WeakMap();
     const type = () => Number(form.querySelector('[name="PromotionType"]:checked')?.value || 1);
     const money = input => window.BookKioskMoneyInput?.getValue(input)?.value ?? 0;
     const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
@@ -92,6 +94,17 @@
         const priceMax = window.BookKioskMoneyInput?.getValue(priceMaxInput);
         if (priceMin && !priceMin.valid) return priceMinInput.reportValidity();
         if (priceMax && !priceMax.valid) return priceMaxInput.reportValidity();
+        const comparison = priceMin?.value != null && priceMax?.value != null
+            ? validation?.compareCanonicalIntegers(priceMin.value, priceMax.value)
+            : null;
+        validation?.setOwnedValidity(priceMaxInput, 'promotion-book-search-range', comparison > 0
+            ? 'Giá đến phải lớn hơn hoặc bằng giá từ.'
+            : '');
+        if (comparison > 0) {
+            priceMaxInput.reportValidity();
+            priceMaxInput.focus();
+            return;
+        }
         return bookPagination.reset({
             keyword: document.getElementById('book-search-keyword').value.trim(),
             categoryId: document.getElementById('book-search-category').value,
@@ -113,7 +126,12 @@
     }
 
     function clearMoneyErrors() {
-        form.querySelectorAll('[data-money-input]').forEach(input => window.BookKioskMoneyInput?.setError(input, ''));
+        form.querySelectorAll('[data-money-input]').forEach(input => {
+            const ownedMessage = businessMoneyErrors.get(input);
+            if (ownedMessage && input.validationMessage === ownedMessage)
+                window.BookKioskMoneyInput?.setError(input, '');
+            businessMoneyErrors.delete(input);
+        });
     }
 
     function validateBusinessRules(event) {
@@ -121,8 +139,32 @@
         let invalid = null;
         const reject = (input, message) => {
             window.BookKioskMoneyInput?.setError(input, message);
+            businessMoneyErrors.set(input, message);
             invalid ||= input;
         };
+        const rejectField = (input, message) => {
+            if (!input) return;
+            const visibleInput = validation?.visibleField(input) ?? input;
+            validation?.setOwnedFieldValidity(input, 'promotion-form', message);
+            const target = form.querySelector(`[data-valmsg-for="${CSS.escape(input.name)}"]`);
+            if (target) {
+                target.textContent = message;
+                target.dataset.clientValidationOwner = message ? 'promotion-form' : '';
+            }
+            if (message) invalid ||= visibleInput;
+        };
+
+        const nameInput = form.querySelector('[name="Name"]');
+        const name = nameInput.value.trim();
+        rejectField(nameInput, !name ? 'Tên chương trình không được để trống hoặc chỉ chứa khoảng trắng.'
+            : nameInput.value.length > 255 ? 'Tên chương trình tối đa 255 ký tự.' : '');
+
+        const startInput = form.querySelector('[name="StartDate"]');
+        const endInput = form.querySelector('[name="EndDate"]');
+        rejectField(startInput, startInput.value ? '' : 'Vui lòng chọn ngày bắt đầu.');
+        rejectField(endInput, !endInput.value ? 'Vui lòng chọn ngày kết thúc.'
+            : startInput.value && endInput.value < startInput.value
+                ? 'Ngày kết thúc phải sau hoặc cùng ngày bắt đầu.' : '');
 
         if (type() === 1) {
             const tierRows = [...form.querySelectorAll('[data-promotion-section="1"] tbody tr')];
@@ -137,28 +179,63 @@
                 if (tiers[index].discount <= tiers[index - 1].discount) reject(tiers[index].row.querySelector('.tier-discount'), 'Tiền giảm phải tăng dần theo mức.');
             }
         } else if (type() === 2) {
+            if (!rows.children.length) {
+                const empty = document.getElementById('product-empty');
+                empty.hidden = false;
+                empty.classList.add('text-danger');
+                empty.textContent = 'Vui lòng chọn ít nhất một sách.';
+                invalid ||= document.getElementById('open-book-search');
+            }
             form.querySelectorAll('.product-discount').forEach(input => {
                 if (money(input) <= 0) reject(input, 'Tiền giảm phải lớn hơn 0.');
             });
         } else {
+            const codeInput = form.querySelector('[name="VoucherCode"]');
+            const code = codeInput.value.trim().toUpperCase();
+            rejectField(codeInput, /^[A-Z0-9_-]{4,32}$/.test(code) ? ''
+                : 'Mã voucher dài 4–32 ký tự, chỉ gồm A-Z, 0-9, - hoặc _.');
             const minInput = form.querySelector('[name="VoucherMinOrderValue__display"]');
             const discountInput = form.querySelector('[name="VoucherDiscountAmount__display"]');
             const min = money(minInput), discount = money(discountInput);
             if (min <= 0) reject(minInput, 'Đơn tối thiểu phải lớn hơn 0.');
             if (discount <= 0) reject(discountInput, 'Tiền giảm phải lớn hơn 0.');
             else if (discount >= min) reject(discountInput, 'Tiền giảm phải nhỏ hơn đơn tối thiểu.');
+
+            const usageInput = form.querySelector('[name="VoucherUsageLimit"]');
+            const memberLimitInput = form.querySelector('[name="VoucherPerMemberLimit"]');
+            const memberOnlyInput = form.querySelector('[name="VoucherMemberOnly"]');
+            const positiveIntegerOrEmpty = input => input.value === '' || /^\d+$/.test(input.value) && Number(input.value) >= 1;
+            rejectField(usageInput, positiveIntegerOrEmpty(usageInput) ? '' : 'Tổng lượt nếu nhập phải là số nguyên từ 1 trở lên.');
+            rejectField(memberLimitInput, positiveIntegerOrEmpty(memberLimitInput) ? '' : 'Lượt/thành viên nếu nhập phải là số nguyên từ 1 trở lên.');
+            rejectField(memberOnlyInput, memberLimitInput.value !== '' && !memberOnlyInput.checked
+                ? 'Giới hạn theo thành viên yêu cầu bật Chỉ dành cho thành viên.' : '');
         }
 
         if (invalid) {
             event.preventDefault();
-            invalid.reportValidity();
+            invalid.reportValidity?.();
             invalid.focus();
-            invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            invalid.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
         }
     }
 
     form.querySelectorAll('.promotion-type').forEach(input => input.addEventListener('change', toggle));
-    form.addEventListener('input', preview);
+    const clearEditedFieldError = event => {
+        const input = event.target.closest('input, textarea, select');
+        if (input) {
+            validation?.setOwnedFieldValidity(input, 'promotion-form', '');
+            const visibleInput = validation?.visibleField(input) ?? input;
+            if (visibleInput.validationMessage === '') visibleInput.classList.remove('is-invalid');
+            const target = input.name ? form.querySelector(`[data-valmsg-for="${CSS.escape(input.name)}"]`) : null;
+            if (target?.dataset.clientValidationOwner === 'promotion-form') {
+                target.textContent = '';
+                delete target.dataset.clientValidationOwner;
+            }
+        }
+        preview();
+    };
+    form.addEventListener('input', clearEditedFieldError);
+    form.addEventListener('change', clearEditedFieldError);
     form.addEventListener('submit', validateBusinessRules);
     rows.addEventListener('click', event => { if (event.target.closest('.remove-book')) { event.target.closest('tr').remove(); reindex(); } });
     document.getElementById('open-book-search').addEventListener('click', () => {

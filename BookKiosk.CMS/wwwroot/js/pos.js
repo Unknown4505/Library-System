@@ -534,6 +534,20 @@
             }
             const priceMin = priceMinResult?.value;
             const priceMax = priceMaxResult?.value;
+            const priceComparison = priceMin != null && priceMax != null
+                ? window.BookKioskValidation?.compareCanonicalIntegers(priceMin, priceMax)
+                : null;
+            const priceMaxInput = document.getElementById('posPriceMax');
+            window.BookKioskValidation?.setOwnedValidity(
+                priceMaxInput,
+                'pos-search-range',
+                priceComparison > 0 ? 'Giá bán đến phải lớn hơn hoặc bằng giá bán từ.' : ''
+            );
+            if (priceComparison > 0) {
+                priceMaxInput?.reportValidity();
+                priceMaxInput?.focus();
+                return;
+            }
 
             if (!keyword && !categoryId && !areaId && priceMin == null && priceMax == null) {
                 if (typeof showToast === 'function') {
@@ -687,6 +701,9 @@
 
             if (btnLookup && phoneInput) {
                 btnLookup.addEventListener('click', lookupMember);
+                phoneInput.addEventListener('input', function () {
+                    this.value = window.BookKioskValidation?.normalizeMemberPhone(this.value) ?? this.value.replace(/\s+/g, '');
+                });
                 phoneInput.addEventListener('keydown', function (e) {
                     if (e.key === 'Enter') {
                         e.preventDefault();
@@ -721,7 +738,7 @@
                     if (modalEl) {
                         const alertBox = document.getElementById('quickMemberErrorAlert');
                         if (alertBox) alertBox.classList.add('d-none');
-                        document.getElementById('quickMemberPhone').value = phoneInput.value.trim();
+                        document.getElementById('quickMemberPhone').value = window.BookKioskValidation?.normalizeMemberPhone(phoneInput.value) ?? phoneInput.value.replace(/\s+/g, '');
                         document.getElementById('quickMemberName').value = '';
                         const modal = new bootstrap.Modal(modalEl);
                         modal.show();
@@ -736,9 +753,9 @@
 
         async function lookupMember() {
             const phoneInput = document.getElementById('posMemberPhoneInput');
-            const phone = phoneInput ? phoneInput.value.trim() : '';
+            const phone = window.BookKioskValidation?.normalizeMemberPhone(phoneInput?.value) ?? (phoneInput?.value ?? '').replace(/\s+/g, '');
 
-            if (!phone || !/^(03|05|07|08|09)\d{8}$/.test(phone)) {
+            if (!(window.BookKioskValidation?.isMemberPhone(phone) ?? /^(03|05|07|08|09)\d{8}$/.test(phone))) {
                 if (typeof showToast === 'function') {
                     showToast('Vui lòng nhập số điện thoại di động hợp lệ (10 số, bắt đầu bằng 03, 05, 07, 08, 09).', 'warning');
                 }
@@ -841,11 +858,13 @@
         }
 
         async function submitQuickRegister() {
-            const phone = document.getElementById('quickMemberPhone').value.trim();
+            const phoneInput = document.getElementById('quickMemberPhone');
+            const phone = window.BookKioskValidation?.normalizeMemberPhone(phoneInput.value) ?? phoneInput.value.replace(/\s+/g, '');
+            phoneInput.value = phone;
             const name = document.getElementById('quickMemberName').value.trim();
             const alertBox = document.getElementById('quickMemberErrorAlert');
 
-            if (!phone || !/^(03|05|07|08|09)\d{8}$/.test(phone)) {
+            if (!(window.BookKioskValidation?.isMemberPhone(phone) ?? /^(03|05|07|08|09)\d{8}$/.test(phone))) {
                 if (alertBox) {
                     alertBox.textContent = 'Số điện thoại không đúng định dạng di động 10 số!';
                     alertBox.classList.remove('d-none');

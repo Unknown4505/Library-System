@@ -13,6 +13,8 @@ public sealed class CreateEmployeeAccountRequest
     public string FullName { get; set; } = string.Empty;
 
     [Required, MinLength(8)]
+    [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
+        ErrorMessage = "Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.")]
     public string Password { get; set; } = string.Empty;
 
     [Required, Compare(nameof(Password))]

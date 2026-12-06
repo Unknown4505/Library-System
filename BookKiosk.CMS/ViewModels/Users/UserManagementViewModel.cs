@@ -19,5 +19,11 @@ namespace BookKiosk.CMS.ViewModels.Users
         public string? SelectedRole { get; set; }
         public bool? SelectedStatus { get; set; }
         public string StatusMessage { get; set; } = string.Empty;
+        public string? ActiveForm { get; set; }
+        public int? ActiveUserId { get; set; }
+        public string FormUsername { get; set; } = string.Empty;
+        public string FormFullName { get; set; } = string.Empty;
+        public string FormRole { get; set; } = "Staff";
+        public string? ListReturnUrl { get; set; }
     }
 }
