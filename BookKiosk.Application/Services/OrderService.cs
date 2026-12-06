@@ -850,7 +850,7 @@ public class OrderService : IOrderService
         // Idempotency: nếu đơn đã Paid, trả về hóa đơn hiện tại
         if (order.OrderStatus == OrderStatus.Paid && order.CompletedAt.HasValue)
         {
-            return BuildPosReceipt(order);
+            return await BuildPaidPosReceiptAsync(order);
         }
 
         // Chặn thẳng đơn QR tại luồng thanh toán tiền mặt
@@ -860,7 +860,7 @@ public class OrderService : IOrderService
             {
                 throw new InvalidOperationException("Đơn hàng thanh toán bằng mã QR chưa hoàn tất thanh toán qua hệ thống. Không thể chốt thanh toán tiền mặt tại quầy.");
             }
-            return BuildPosReceipt(order);
+            return await BuildPaidPosReceiptAsync(order);
         }
 
         if (order.OrderStatus == OrderStatus.Cancelled)
@@ -869,13 +869,15 @@ public class OrderService : IOrderService
         await _unitOfWork.BeginTransactionAsync();
         try
         {
-            var transitioned = await _orderRepository.TryPayOrderAsync(orderId, order.TotalAmount, DateTime.UtcNow);
+            var completedAt = DateTime.UtcNow;
+            var transitioned = await _orderRepository.TryPayOrderAsync(orderId, order.TotalAmount, completedAt);
             if (!transitioned)
             {
-                var checkOrder = await _orderRepository.GetOrderByCodeNoTrackingAsync(order.OrderCode);
+                await _unitOfWork.RollbackAsync();
+                var checkOrder = await _orderRepository.GetOrderDetailWithRelationsAsync(orderId);
                 if (checkOrder?.OrderStatus == OrderStatus.Paid)
                 {
-                    return BuildPosReceipt(order);
+                    return await BuildPaidPosReceiptAsync(checkOrder);
                 }
                 throw new InvalidOperationException("Xác nhận thanh toán thất bại do trạng thái đơn hàng đã thay đổi.");
             }
@@ -888,10 +890,9 @@ public class OrderService : IOrderService
                 await _orderRepository.DecreaseStockAndReservedQuantityAsync(item.BookId, item.Quantity);
             }
 
-            int pointsEarned = 0;
             if (order.MemberId.HasValue && order.TotalAmount >= 10000)
             {
-                pointsEarned = (int)(order.TotalAmount / 10000);
+                var pointsEarned = (int)(order.TotalAmount / 10000);
                 if (pointsEarned > 0)
                 {
                     await _memberRepository.AddPointsAsync(order.MemberId.Value, pointsEarned);
@@ -920,11 +921,9 @@ public class OrderService : IOrderService
             await _unitOfWork.CommitAsync();
 
             order.OrderStatus = OrderStatus.Paid;
-            order.CompletedAt = DateTime.UtcNow;
+            order.CompletedAt = completedAt;
 
-            var receipt = BuildPosReceipt(order);
-            receipt.PointsEarned = pointsEarned > 0 ? pointsEarned : null;
-            return receipt;
+            return await BuildPaidPosReceiptAsync(order);
         }
         catch (Exception)
         {
@@ -1101,6 +1100,17 @@ public class OrderService : IOrderService
             Page = page,
             PageSize = pageSize
         };
+    }
+
+    private async Task<PosReceiptDto> BuildPaidPosReceiptAsync(Order order)
+    {
+        var receipt = BuildPosReceipt(order);
+        if (order.OrderStatus == OrderStatus.Paid && order.MemberId.HasValue)
+        {
+            var pointsEarned = await _memberRepository.GetEarnedPointsForOrderAsync(order.OrderId);
+            receipt.PointsEarned = pointsEarned > 0 ? pointsEarned : null;
+        }
+        return receipt;
     }
 
     private static PosReceiptDto BuildPosReceipt(Order order)
