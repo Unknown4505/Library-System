@@ -144,6 +144,10 @@ namespace BookKiosk.CMS.Services
             return await ExecuteRequestAsync<OrderPaymentStatusDto>(HttpMethod.Get, endpoint);
         }
 
+        public Task<ApiResult<OrderPaymentStatusDto>> SimulateQrPaymentAsync(int orderId) =>
+            ExecuteRequestAsync<OrderPaymentStatusDto>(HttpMethod.Post,
+                $"/api/orders/counter/{orderId}/dev-simulate-payment");
+
         #endregion
 
         #region Core Request Execution with EndpointUnavailable Detection

@@ -1,7 +1,11 @@
 using BookKiosk.Application.DTOs.Common;
 using BookKiosk.Application.DTOs.Order;
 using BookKiosk.Application.Services;
+using BookKiosk.Application.Interfaces.Repositories;
+using BookKiosk.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Hosting;
 
 namespace BookKiosk.API.Controllers;
 
@@ -168,6 +172,35 @@ public class OrdersController : ControllerBase
         {
             return Conflict(ApiResponseDto<object>.Error("CONFLICT", ex.Message));
         }
+    }
+
+    [HttpPost("counter/{orderId}/dev-simulate-payment")]
+    [Authorize(Roles = "Admin,Staff")]
+    [ServiceFilter(typeof(BookKiosk.API.Filters.ActiveAccountFilter))]
+    public async Task<IActionResult> SimulateCounterPayment(
+        int orderId,
+        [FromServices] IWebHostEnvironment environment,
+        [FromServices] IOrderRepository orders,
+        [FromServices] IPaymentService payments)
+    {
+        if (!environment.IsDevelopment()) return NotFound();
+        if (orderId <= 0) return BadRequest(ApiResponseDto<object>.Error("BAD_REQUEST", "Mã đơn hàng không hợp lệ."));
+
+        var order = await orders.GetOrderByIdAsync(orderId);
+        if (order == null) return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", "Không tìm thấy đơn hàng."));
+        if (order.SaleChannel != SaleChannel.Counter || order.PaymentMethod != PaymentMethod.QR)
+            return Conflict(ApiResponseDto<object>.Error("CONFLICT", "Chỉ có thể mô phỏng thanh toán cho đơn QR tại quầy."));
+
+        var (success, status, message, paidOrder) = await payments.SimulateDevSuccessAsync(order.OrderCode);
+        if (!success || status != "Paid" || paidOrder == null)
+            return Conflict(ApiResponseDto<object>.Error("CONFLICT", message ?? "Không thể thanh toán đơn hàng."));
+
+        return Ok(ApiResponseDto<PaymentStatusDto>.Ok(new PaymentStatusDto
+        {
+            OrderId = paidOrder.OrderId,
+            OrderCode = paidOrder.OrderCode,
+            Status = paidOrder.OrderStatus.ToString()
+        }, message ?? "Thanh toán mô phỏng thành công."));
     }
 
     [HttpPost("counter/{orderId}/cancel")]

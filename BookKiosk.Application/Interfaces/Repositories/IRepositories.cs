@@ -47,6 +47,7 @@ public interface IMemberRepository
     Task<IEnumerable<PointTransaction>> GetPointHistoryAsync(int memberId);
     Task<(IEnumerable<PointTransaction> Items, int TotalCount)> GetPointHistoryPagedAsync(int memberId, int page, int pageSize);
     Task AddPointTransactionAsync(PointTransaction transaction);
+    Task<int> GetEarnedPointsForOrderAsync(int orderId);
     Task<bool> TryDeductPointsAsync(int memberId, int points);
     Task AddPointsAsync(int memberId, int points);
 }

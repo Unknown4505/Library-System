@@ -113,11 +113,11 @@ namespace BookKiosk.CMS.Services
             }
 
             var showMemberName = _configuration.GetValue<bool>("Pos:ShowMemberNameOnReceipt", false);
-            var memberDisplayName = "Thành viên";
-            if (showMemberName && !string.IsNullOrWhiteSpace(order.MemberName))
-            {
-                memberDisplayName = order.MemberName;
-            }
+            var memberDisplayName = !order.MemberId.HasValue
+                ? "Khách vãng lai"
+                : showMemberName && !string.IsNullOrWhiteSpace(order.MemberName)
+                    ? order.MemberName
+                    : "Thành viên";
 
             var receipt = new PosReceiptDto
             {

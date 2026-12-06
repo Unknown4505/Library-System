@@ -112,7 +112,12 @@
             return;
         }
         const exact = isExactInput(input);
-        const result = parse(String(value), { nullable: false, exact });
+        // Razor renders decimal VND from existing records as "175000.00".
+        // Accept only a zero fractional suffix from that source; typing and
+        // pasting still go through parse(), which rejects fractional money.
+        const source = String(value).trim();
+        const normalized = /^\d{1,18}\.00$/.test(source) ? source.slice(0, -3) : source;
+        const result = parse(normalized, { nullable: false, exact });
         if (!result.valid) {
             input.value = String(value);
             setValidity(input, result);

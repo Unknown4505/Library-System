@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BookKiosk.Application\BookKiosk.Application.csproj" />
+    <PackageReference Include="ZXing.Net" Version="0.16.10" />
   </ItemGroup>
 
   <PropertyGroup>

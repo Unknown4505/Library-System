@@ -6,7 +6,7 @@
 
 @Html.AntiForgeryToken()
 
-<div class="pos-wrapper container-fluid px-0 py-1" id="posWrapper" data-allow-mock-qr="@((Model.IsDevelopment && Model.UseMockApi).ToString().ToLowerInvariant())">
+<div class="pos-wrapper container-fluid px-0 py-1" id="posWrapper" data-cart-scope="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value" data-allow-mock-qr="@((Model.IsDevelopment && Model.UseMockApi).ToString().ToLowerInvariant())">
     <!-- Banner cảnh báo Mock Data nếu bật -->
     @if (Model.UseMockApi)
     {
@@ -290,7 +290,16 @@
                             </div>
                         </div>
 
-                        <!-- Nút Tạo đơn hàng; phím F9 vẫn là phím tắt không hiển thị -->
+                        <!-- Chọn phương thức trước khi tạo đơn; phím F9 vẫn là phím tắt không hiển thị -->
+                        <fieldset class="mb-3">
+                            <legend class="form-label small fw-bold mb-2">Phương thức thanh toán</legend>
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="draftPaymentMethod" id="draftPayCash" value="Cash" checked autocomplete="off" />
+                                <label class="btn btn-outline-primary" for="draftPayCash">Tiền mặt</label>
+                                <input type="radio" class="btn-check" name="draftPaymentMethod" id="draftPayQR" value="QR" autocomplete="off" />
+                                <label class="btn btn-outline-primary" for="draftPayQR">Chuyển khoản QR</label>
+                            </div>
+                        </fieldset>
                         <button type="button" class="btn btn-primary w-100 btn-checkout-primary d-flex justify-content-center align-items-center" 
                                 id="btnCheckoutOrder" disabled>
                             <span id="btnCheckoutText">TẠO ĐƠN HÀNG</span>
@@ -311,15 +320,15 @@
                         </span>
                     </div>
                     <div class="card-body p-3">
-                        <!-- Chọn phương thức thanh toán -->
-                        <label class="form-label small fw-bold text-dark mb-2">Phương thức thanh toán:</label>
+                        <!-- Phương thức đã được cố định khi tạo đơn ở Backend. -->
+                        <label class="form-label small fw-bold text-dark mb-2">Phương thức thanh toán của đơn:</label>
                         <div class="btn-group w-100 mb-3" role="group">
-                            <input type="radio" class="btn-check" name="pendingPaymentMethod" id="payMethodCash" value="Cash" checked autocomplete="off" />
+                            <input type="radio" class="btn-check" name="pendingPaymentMethod" id="payMethodCash" value="Cash" checked disabled autocomplete="off" />
                             <label class="btn btn-outline-primary fw-semibold" for="payMethodCash">
                                 <i class="fas fa-money-bill-wave me-1"></i>Tiền mặt
                             </label>
 
-                            <input type="radio" class="btn-check" name="pendingPaymentMethod" id="payMethodQR" value="QR" autocomplete="off" />
+                            <input type="radio" class="btn-check" name="pendingPaymentMethod" id="payMethodQR" value="QR" disabled autocomplete="off" />
                             <label class="btn btn-outline-primary fw-semibold" for="payMethodQR">
                                 <i class="fas fa-qrcode me-1"></i>Chuyển khoản QR
                             </label>
@@ -376,12 +385,17 @@
                                 <div class="mb-2">
                                     <img id="pendingQrImage" src="" alt="Mã VietQR" class="img-fluid border p-1 rounded" style="max-height: 220px;" />
                                 </div>
-                                <div class="small fw-semibold text-dark">Quét mã bằng App Ngân hàng để thanh toán</div>
+                                <div class="small fw-semibold text-dark" id="pendingQrInstruction">Quét mã bằng App Ngân hàng để thanh toán</div>
                                 <div class="small text-muted font-monospace mt-1">Nội dung: <strong id="pendingQrDes">--</strong></div>
-                                <div class="mt-2 text-primary small d-flex justify-content-center align-items-center">
+                                <div class="mt-2 text-primary small d-flex justify-content-center align-items-center" id="pendingQrPollingNote">
                                     <span class="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
                                     <span>Hệ thống đang tự động kiểm tra thanh toán (3s/lần)...</span>
                                 </div>
+                                @if (Model.IsDevelopment)
+                                {
+                                    <button type="button" class="btn btn-success w-100 mt-3" id="btnSimulateQrPayment">Thanh toán mô phỏng</button>
+                                    <div class="small text-muted mt-1">Chỉ dùng để thử nghiệm; không chuyển tiền thật.</div>
+                                }
                             </div>
 
                             <!-- Khung cảnh báo lỗi khi Backend không cung cấp URL QR hợp lệ (CMS-POS-01) -->
@@ -433,7 +447,8 @@
 @section Scripts {
     <script>
         window.POS_CONFIG = {
-            allowMockQr: @((Model.IsDevelopment && Model.UseMockApi) ? "true" : "false")
+            allowMockQr: @((Model.IsDevelopment && Model.UseMockApi) ? "true" : "false"),
+            allowDemoPayment: @(Model.IsDevelopment ? "true" : "false")
         };
     </script>
     <script src="~/js/pos.js" asp-append-version="true"></script>
