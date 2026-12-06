@@ -60,9 +60,31 @@ namespace BookKiosk.Tests.Cms
             // Assert
             result.Success.Should().BeTrue();
             result.Data.Should().NotBeNull();
-            result.Data!.MemberDisplayName.Should().Be("Thành viên");
+            result.Data!.MemberDisplayName.Should().Be("Khách vãng lai");
+            result.Data.PointsEarned.Should().BeNull();
             // Không lộ SĐT
             typeof(PosReceiptDto).GetProperty("MemberPhone").Should().BeNull();
+        }
+
+        [Fact]
+        public async Task Pos_MemberCashReceipt_ShowsMemberAndEarnedPoints()
+        {
+            var create = await _mockPosApi.CheckoutCounterAsync(new CounterCheckoutRequestDto
+            {
+                MemberId = 9101,
+                PaymentMethod = "Cash",
+                Items = new List<CounterCheckoutItemDto>
+                {
+                    new() { BookId = 9301, Quantity = 1 }
+                }
+            });
+            create.Success.Should().BeTrue();
+
+            var paid = await _mockPosApi.ConfirmPaymentAsync(create.Data!.OrderId);
+
+            paid.Success.Should().BeTrue();
+            paid.Data!.MemberDisplayName.Should().Be("Thành viên");
+            paid.Data.PointsEarned.Should().BeGreaterThan(0);
         }
 
         [Fact]

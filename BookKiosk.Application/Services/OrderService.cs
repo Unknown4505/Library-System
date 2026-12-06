@@ -588,6 +588,16 @@ public class OrderService : IOrderService
         await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
+            Member? member = null;
+            if (request.MemberId.HasValue)
+            {
+                if (request.MemberId.Value <= 0)
+                    throw new ArgumentException("Mã thành viên không hợp lệ.");
+                member = await _memberRepository.GetByIdAsync(request.MemberId.Value);
+                if (member == null)
+                    throw new System.Collections.Generic.KeyNotFoundException("Không tìm thấy thông tin thành viên.");
+            }
+
             var responsibility = _employeeResponsibilityService is null
                 ? null
                 : await _employeeResponsibilityService.ResolvePosAsync(request.AssignmentId);
@@ -663,11 +673,7 @@ public class OrderService : IOrderService
             decimal pointsUsedAmount = 0m;
             if (request.PointsToUse > 0 && request.MemberId.HasValue)
             {
-                var member = await _memberRepository.GetByIdAsync(request.MemberId.Value);
-                if (member == null)
-                    throw new System.Collections.Generic.KeyNotFoundException("Không tìm thấy thông tin thành viên.");
-
-                if (member.Points < request.PointsToUse)
+                if (member!.Points < request.PointsToUse)
                     throw new InvalidOperationException("Thành viên không đủ số điểm để sử dụng.");
 
                 decimal requestedPointsDiscount = request.PointsToUse * 1000m;
@@ -892,6 +898,7 @@ public class OrderService : IOrderService
                     await _memberRepository.AddPointTransactionAsync(new PointTransaction
                     {
                         MemberId = order.MemberId.Value,
+                        OrderId = order.OrderId,
                         Points = pointsEarned,
                         Type = PointTransactionType.Earned,
                         CreatedAt = DateTime.UtcNow
@@ -991,6 +998,10 @@ public class OrderService : IOrderService
         if (order == null)
             throw new System.Collections.Generic.KeyNotFoundException("Không tìm thấy thông tin đơn hàng.");
 
+        var pointsEarned = order.OrderStatus == OrderStatus.Paid && order.MemberId.HasValue
+            ? await _memberRepository.GetEarnedPointsForOrderAsync(orderId)
+            : 0;
+
         string? promotionName = null;
         if (!string.IsNullOrWhiteSpace(order.PromotionNameAtTime))
         {
@@ -1023,8 +1034,10 @@ public class OrderService : IOrderService
             CashierName = order.EmployeeNameAtTime ?? order.CreatedByUser?.FullName,
             EmployeeCode = order.EmployeeCodeAtTime,
             EmployeeName = order.EmployeeNameAtTime,
+            MemberId = order.MemberId,
             MemberName = order.Member?.FullName,
             MemberPhone = order.Member?.PhoneNumber,
+            PointsEarned = pointsEarned > 0 ? pointsEarned : null,
             ServerTime = DateTime.UtcNow,
             Items = order.OrderDetails.Select(od => new OrderDetailItemDto
             {
@@ -1116,7 +1129,7 @@ public class OrderService : IOrderService
             CashierName = order.EmployeeNameAtTime ?? order.CreatedByUser?.FullName ?? "Thu ngân",
             EmployeeCode = order.EmployeeCodeAtTime,
             EmployeeName = order.EmployeeNameAtTime,
-            MemberDisplayName = !string.IsNullOrWhiteSpace(order.Member?.FullName) ? order.Member.FullName : "Thành viên",
+            MemberDisplayName = order.MemberId.HasValue ? "Thành viên" : "Khách vãng lai",
             SubTotal = order.SubTotal,
             PromotionId = order.PromotionId,
             PromotionName = promotionName,

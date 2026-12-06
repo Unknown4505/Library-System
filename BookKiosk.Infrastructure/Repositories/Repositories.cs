@@ -100,6 +100,10 @@ public class MemberRepository : IMemberRepository
         return (items, totalCount);
     }
     public async Task AddPointTransactionAsync(PointTransaction transaction) => await _context.PointTransactions.AddAsync(transaction);
+    public async Task<int> GetEarnedPointsForOrderAsync(int orderId) =>
+        await _context.PointTransactions.AsNoTracking()
+            .Where(p => p.OrderId == orderId && p.Type == PointTransactionType.Earned)
+            .SumAsync(p => (int?)p.Points) ?? 0;
     public async Task<bool> TryDeductPointsAsync(int memberId, int points)
     {
         var affected = await _context.Members

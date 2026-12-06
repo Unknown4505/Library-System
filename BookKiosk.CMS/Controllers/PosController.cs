@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -11,6 +13,8 @@ using Microsoft.Extensions.Logging;
 using BookKiosk.CMS.Models.Api.Pos;
 using BookKiosk.CMS.Services;
 using BookKiosk.CMS.ViewModels.Pos;
+using ZXing;
+using ZXing.QrCode;
 
 namespace BookKiosk.CMS.Controllers
 {
@@ -223,7 +227,7 @@ namespace BookKiosk.CMS.Controllers
 
                 // Quy tắc bảo mật: Mặc định không in tên thành viên trừ khi cấu hình cho phép
                 var showMemberName = _configuration.GetValue<bool>("Pos:ShowMemberNameOnReceipt", false);
-                if (!showMemberName)
+                if (!showMemberName && result.Data.MemberDisplayName != "Khách vãng lai")
                 {
                     result.Data.MemberDisplayName = "Thành viên";
                 }
@@ -261,6 +265,39 @@ namespace BookKiosk.CMS.Controllers
 
             var result = await _posApi.GetOrderStatusAsync(orderId);
             return FormatApiResponse(result);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SimulateQrPayment(int orderId)
+        {
+            if (!_environment.IsDevelopment()) return NotFound();
+            if (orderId <= 0)
+                return Json(new { success = false, message = "Mã đơn hàng không hợp lệ." });
+            return FormatApiResponse(await _posApi.SimulateQrPaymentAsync(orderId));
+        }
+
+        [HttpGet]
+        public IActionResult DemoQr(string orderCode)
+        {
+            if (!_environment.IsDevelopment()) return NotFound();
+            if (string.IsNullOrWhiteSpace(orderCode) ||
+                !Regex.IsMatch(orderCode, @"^ORD-[A-Za-z0-9-]{1,48}$")) return BadRequest();
+
+            // QR hợp lệ để quét thử, nhưng nội dung không phải lệnh chuyển khoản ngân hàng.
+            var matrix = new QRCodeWriter().encode(
+                $"BOOKKIOSK DEMO | {orderCode} | NO PAYMENT REQUIRED", BarcodeFormat.QR_CODE, 1, 1);
+            var svg = new StringBuilder($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {matrix.Width} {matrix.Height}\" width=\"256\" height=\"256\" shape-rendering=\"crispEdges\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/><path fill=\"black\" d=\"");
+            for (var y = 0; y < matrix.Height; y++)
+            {
+                for (var x = 0; x < matrix.Width; x++)
+                {
+                    if (matrix[x, y]) svg.Append($"M{x} {y}h1v1h-1z");
+                }
+            }
+            svg.Append("\"/></svg>");
+            Response.Headers.CacheControl = "no-store";
+            return Content(svg.ToString(), "image/svg+xml");
         }
 
         // ==========================================

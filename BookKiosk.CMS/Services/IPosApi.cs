@@ -40,5 +40,6 @@ namespace BookKiosk.CMS.Services
 
         // 10. Tra cứu trạng thái đơn JWT (Backend CHƯA CÓ - Contract docs/04)
         Task<ApiResult<OrderPaymentStatusDto>> GetOrderStatusAsync(int orderId);
+        Task<ApiResult<OrderPaymentStatusDto>> SimulateQrPaymentAsync(int orderId);
     }
 }
