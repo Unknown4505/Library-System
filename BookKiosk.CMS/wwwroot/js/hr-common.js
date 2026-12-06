@@ -156,7 +156,7 @@
         }
     }
 
-    function table(target, headings, rows, cells, action, actionText = 'Xem / sửa') {
+    function table(target, headings, rows, cells, action, actionText = 'Xem / sửa', actionPresentation = null) {
         target.replaceChildren();
         if (!rows.length) { target.textContent = 'Không có mục phù hợp.'; return; }
         const region = document.createElement('div');
@@ -174,8 +174,22 @@
             cells(record).forEach(cell => { row.insertCell().textContent = cell ?? '—'; });
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'btn btn-sm btn-outline-primary';
-            button.textContent = typeof actionText === 'function' ? actionText(record) : actionText;
+            const text = typeof actionText === 'function' ? actionText(record) : actionText;
+            const presentation = typeof actionPresentation === 'function'
+                ? actionPresentation(record)
+                : actionPresentation;
+            button.className = presentation?.className ?? 'btn btn-sm btn-outline-primary';
+            if (presentation?.icon) {
+                button.classList.add('hr-action-icon');
+                button.title = presentation.title ?? text;
+                button.setAttribute('aria-label', presentation.ariaLabel ?? presentation.title ?? text);
+                const icon = document.createElement('i');
+                icon.className = presentation.icon;
+                icon.setAttribute('aria-hidden', 'true');
+                button.append(icon);
+            } else {
+                button.textContent = text;
+            }
             button.addEventListener('click', () => action(record, button));
             row.insertCell().append(button);
         });

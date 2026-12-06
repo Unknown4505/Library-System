@@ -1,27 +1,13 @@
 @model BookKiosk.CMS.ViewModels.HR.WorkShiftsPageViewModel
-@{
-    var live = Model.IsLive;
-    ViewData["Title"] = "Quản lý ca làm";
-}
+@{ ViewData["Title"] = "Quản lý ca làm"; }
+@section Styles { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" />
-}
-
-<div class="hr-page" data-hr-page="shifts">
+<div class="hr-page" data-hr-page="shifts" data-hr-mode="list">
     <header class="hr-page-header">
-        <div>
-            <h1>Quản lý ca làm</h1>
-            <p>Lập lịch, phân công nhân viên và ghi nhận giờ làm thực tế.</p>
-        </div>
-        @if (live)
-        {
-            <button id="hr-new" class="btn btn-primary" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo ca</button>
-        }
+        <div><h1>Quản lý ca làm</h1><p>Lập lịch, phân công nhân viên và ghi nhận giờ làm thực tế.</p></div>
+        @if (Model.IsLive) { <a asp-action="CreatePage" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo ca</a> }
     </header>
-
-    @if (live) { @Html.AntiForgeryToken() }
-    else { <div class="alert alert-info" role="status"><strong>Chưa kết nối API.</strong> Lịch ca, phân công và thao tác chốt ca sẽ mở khi API ca làm sẵn sàng.</div> }
+    @if (Model.IsLive) { @Html.AntiForgeryToken() } else { <div class="alert alert-info"><strong>Chưa kết nối API.</strong> Lịch ca chưa khả dụng.</div> }
 
     <section class="hr-summary" aria-label="Tổng quan danh sách ca">
         <article><span>Kết quả phù hợp</span><strong id="shift-total-count">—</strong></article>
@@ -30,91 +16,28 @@
         <article><span>Chưa đủ giờ trên trang</span><strong id="shift-incomplete-count">—</strong></article>
     </section>
 
-    <section class="card hr-card" aria-labelledby="shift-filter-heading">
-        <div class="card-body">
-            <div class="hr-section-heading"><div><h2 id="shift-filter-heading">Bộ lọc</h2><p>Lọc không làm thay đổi hoặc xóa dữ liệu ca.</p></div></div>
-            <fieldset disabled="@(!live)" class="row g-3 align-items-end">
-                <div class="col-12 col-md-4"><label class="form-label" for="shift-search">Từ khóa</label><input id="shift-search" class="form-control" maxlength="200" placeholder="Tên/mã ca, mã/tên nhân viên" /></div>
-                <div class="col-6 col-md-2"><label class="form-label" for="shift-filter-from">Từ ngày</label><input id="shift-filter-from" class="form-control" type="date" /></div>
-                <div class="col-6 col-md-2"><label class="form-label" for="shift-filter-to">Đến ngày</label><input id="shift-filter-to" class="form-control" type="date" /></div>
-                <div class="col-12 col-md-2"><label class="form-label" for="shift-status">Trạng thái</label><select id="shift-status" class="form-select"><option>Tất cả</option><option>Đang mở</option><option>Đã chốt</option><option>Đã hủy</option></select></div>
-                <div class="col-12 col-md-3"><label class="form-label" for="shift-employee-filter-search">Tìm nhân viên</label><input id="shift-employee-filter-search" class="form-control mb-1" placeholder="Mã hoặc tên" /><select id="shift-employee-filter" class="form-select"><option value="">Tất cả</option></select></div>
-                <div class="col-12 col-md-3"><label class="form-label" for="shift-kiosk-filter">Kiosk</label><select id="shift-kiosk-filter" class="form-select"><option value="">Tất cả</option></select></div>
-                @if (live)
-                {
-                    <div class="col-12 col-md-3 d-flex gap-2"><button id="hr-load" class="btn btn-primary flex-grow-1" type="button">Tìm kiếm</button><button id="shift-filter-clear" class="btn btn-outline-secondary" type="button">Đặt lại</button></div>
-                }
-            </fieldset>
-        </div>
-    </section>
-
     <section class="card hr-card" aria-labelledby="shifts-list">
         <div class="card-body">
-            <div class="hr-section-heading"><div><h2 id="shifts-list">Danh sách ca</h2><p>Chọn một ca để xem, chỉnh sửa hoặc quản lý phân công.</p></div></div>
-            @if (live)
-            {
-                <div id="hr-list-status" class="alert mb-3" role="status" aria-live="polite" tabindex="-1">Đang tải danh sách ca…</div>
-                <div id="hr-list"></div>
-                <div id="hr-paging" class="hr-pagination"></div>
-            }
-        </div>
-    </section>
-
-    <section class="card hr-card hr-editor" id="hr-editor" hidden aria-labelledby="shift-editor-title">
-        <div class="card-body">
-            <div class="hr-section-heading hr-editor-heading">
-                <div><div class="d-flex align-items-center gap-2 flex-wrap"><h2 id="shift-editor-title">Chi tiết ca</h2><span id="shift-editor-mode" class="badge text-bg-secondary">Chỉ xem</span></div><p id="shift-editor-subtitle">Thông tin ca và dữ liệu phân công.</p></div>
-                <button id="hr-cancel" class="btn btn-sm btn-outline-secondary" type="button">Đóng</button>
-            </div>
-            <div id="hr-form-status" class="alert" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
-
-            <fieldset disabled="@(!live)" class="row g-3" id="shift-form-fields">
-                <div class="col-12 col-md-6"><label class="form-label" for="shift-name">Tên ca</label><input id="shift-name" class="form-control" maxlength="100" autocomplete="off" /></div>
-                <div class="col-12 col-md-6"><label class="form-label" for="shift-date">Ngày làm việc</label><input id="shift-date" class="form-control" type="date" /></div>
-                <div class="col-6 col-md-3"><label class="form-label" for="shift-start">Bắt đầu</label><input id="shift-start" class="form-control" type="time" step="60" /></div>
-                <div class="col-6 col-md-3"><label class="form-label" for="shift-end">Kết thúc</label><input id="shift-end" class="form-control" type="time" step="60" /></div>
-                <div class="col-12 col-md-3"><span class="form-label d-block">Thời lượng</span><strong id="shift-duration" class="hr-readonly-value">—</strong></div>
-                <div class="col-12 col-md-3 d-flex align-items-end"><button id="shift-save" class="btn btn-primary w-100" type="button">Lưu thay đổi</button></div>
-            </fieldset>
-
-            <hr class="my-4" />
-            <div class="hr-section-heading"><div><h2>Phân công nhân viên</h2><p>Chọn nhân viên, đưa vào danh sách tạm, sau đó lưu toàn bộ danh sách vào ca. Kiosk là tùy chọn.</p></div><span id="assignment-dirty-state" class="badge text-bg-light">Đã đồng bộ</span></div>
-            @if (live) { <div id="hr-assignments" class="mb-3"></div> }
-
-            <fieldset disabled="@(!live)" class="row g-3" id="assignment-form-fields">
-                <div class="col-12 col-lg-4"><label class="form-label" for="shift-employee-search">Nhân viên</label><input id="shift-employee-search" class="form-control mb-1" placeholder="Tìm mã hoặc tên nhân viên" /><select id="shift-employee" class="form-select"><option value="">Chọn nhân viên</option></select></div>
-                <div class="col-12 col-lg-4">
-                    <label class="form-label" for="shift-kiosk">Kiosk phụ trách <span class="text-muted">(tùy chọn)</span></label>
-                    <select id="shift-kiosk" class="form-select" aria-describedby="shift-kiosk-status" disabled><option value="">Không phân công Kiosk</option></select>
-                    <div class="d-flex align-items-center gap-2 mt-1"><p id="shift-kiosk-status" class="form-text mb-0 flex-grow-1" role="status"></p><button id="shift-kiosk-retry" class="btn btn-sm btn-link p-0" type="button" hidden>Tải lại</button></div>
-                </div>
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Giờ thực tế <span class="text-muted">(có thể để trống)</span></label>
-                    <div class="hr-duration-input" aria-describedby="shift-hours-summary shift-hours-help">
-                        <input id="shift-hours" class="form-control" type="number" min="0" max="744" step="1" inputmode="numeric" aria-label="Số giờ thực tế" placeholder="Giờ" /><span>giờ</span>
-                        <input id="shift-minutes" class="form-control" type="number" min="0" max="59" step="3" inputmode="numeric" aria-label="Số phút thực tế" placeholder="Phút" /><span>phút</span>
+            <div class="hr-section-heading"><div><h2 id="shifts-list">Danh sách ca</h2><p>Tìm kiếm và mở đúng ca cần quản lý.</p></div></div>
+            <div data-advanced-search-container>
+                <fieldset disabled="@(!Model.IsLive)" class="cms-search-toolbar">
+                    <div class="cms-search-keyword"><label class="form-label" for="shift-search">Từ khóa</label><input id="shift-search" class="form-control" maxlength="200" placeholder="Tên/mã ca, mã/tên nhân viên" /></div>
+                    <div><label class="form-label" for="shift-status">Trạng thái</label><select id="shift-status" class="form-select"><option>Tất cả</option><option>Đang mở</option><option>Đã chốt</option><option>Đã hủy</option></select></div>
+                    <button id="hr-load" class="btn btn-primary align-self-end" type="button">Tìm kiếm</button>
+                    <button class="btn btn-outline-primary align-self-end" type="button" data-advanced-search-toggle aria-expanded="false">Bộ lọc</button>
+                    <button id="shift-filter-clear" class="btn btn-outline-secondary align-self-end" type="button">Đặt lại</button>
+                </fieldset>
+                <div class="advanced-search-panel" data-advanced-search-panel hidden>
+                    <div class="row g-3">
+                        <div class="col-6"><label class="form-label" for="shift-filter-from">Từ ngày</label><input id="shift-filter-from" class="form-control" type="date" /></div>
+                        <div class="col-6"><label class="form-label" for="shift-filter-to">Đến ngày</label><input id="shift-filter-to" class="form-control" type="date" /></div>
+                        <div class="col-12"><label class="form-label" for="shift-employee-filter-search">Tìm nhân viên</label><input id="shift-employee-filter-search" class="form-control mb-1" placeholder="Mã hoặc tên" /><select id="shift-employee-filter" class="form-select"><option value="">Tất cả</option></select></div>
+                        <div class="col-12"><label class="form-label" for="shift-kiosk-filter">Kiosk</label><select id="shift-kiosk-filter" class="form-select"><option value="">Tất cả</option></select></div>
                     </div>
-                    <p id="shift-hours-summary" class="form-text mb-0">Chưa ghi nhận giờ thực tế.</p>
-                    <p id="shift-hours-help" class="form-text mb-0">Phút nhập theo bước 3 để khớp chính xác contract 0,01 giờ; 30 phút = 0,50 giờ.</p>
-                    <button id="assignment-clear-hours" class="btn btn-sm btn-link px-0" type="button">Để trống giờ thực tế</button>
                 </div>
-                <div class="col-12 col-lg-8"><label class="form-label" for="assignment-note">Ghi chú</label><textarea id="assignment-note" class="form-control" maxlength="1000" rows="2"></textarea></div>
-                <div class="col-12 col-lg-4 d-flex align-items-end"><div class="form-check mb-2"><input id="assignment-active" class="form-check-input" type="checkbox" checked /><label class="form-check-label" for="assignment-active">Phân công đang hoạt động</label></div></div>
-                <div class="col-12"><p id="assignment-history-status" class="form-text mb-2" role="status"></p><button id="assignment-add" class="btn btn-outline-primary" type="button">Đưa vào danh sách chưa lưu</button><p class="form-text mb-0 mt-1">Nút này chưa ghi xuống hệ thống. Sau khi dòng xuất hiện trong bảng, bấm “Lưu phân công vào ca”.</p></div>
-            </fieldset>
-
-            <div class="hr-editor-footer">
-                <div><p id="assignment-save-reason" class="mb-1 small text-muted">Chưa có thay đổi phân công.</p><p id="shift-finalize-reason" class="mb-0 small text-muted">Chọn ca đang mở để kiểm tra điều kiện chốt.</p></div>
-                <div class="d-flex flex-wrap gap-2 justify-content-end"><button id="assignment-save" class="btn btn-primary" type="button">Lưu phân công vào ca</button><button id="shift-finalize" class="btn btn-dark" type="button">Chốt ca</button></div>
             </div>
+            @if (Model.IsLive) { <div id="hr-list-status" class="alert mt-3" role="status" aria-live="polite" tabindex="-1">Đang tải danh sách ca…</div><div id="hr-list"></div><div id="hr-paging" class="hr-pagination"></div> }
         </div>
     </section>
 </div>
-
-@section Scripts {
-    @if (live)
-    {
-        <script src="~/js/hr-common.js" asp-append-version="true" defer></script>
-        <script src="~/js/work-shifts.js" asp-append-version="true" defer></script>
-    }
-}
+@section Scripts { @if (Model.IsLive) { <script src="~/js/hr-common.js" asp-append-version="true" defer></script><script src="~/js/work-shifts.js" asp-append-version="true" defer></script> } }

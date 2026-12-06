@@ -14,7 +14,19 @@ public sealed class WorkShiftsController(IConfiguration configuration, HumanReso
     private bool IsMock => configuration.GetValue<bool>("Cms:UseMockApi");
 
     [HttpGet("/WorkShifts")]
-    public IActionResult Index() => View(new WorkShiftsPageViewModel { IsLive = !IsMock });
+    public IActionResult Index() => View(new WorkShiftsPageViewModel { IsLive = !IsMock, Mode = "list" });
+
+    [HttpGet("/WorkShifts/Create")]
+    public IActionResult CreatePage(string? returnUrl = null) => View("Create", new WorkShiftsPageViewModel
+    {
+        IsLive = !IsMock, Mode = "create", ReturnUrl = SafeReturnUrl(returnUrl)
+    });
+
+    [HttpGet("/WorkShifts/Edit/{id:int:min(1)}")]
+    public IActionResult EditPage(int id, string? returnUrl = null) => View("Edit", new WorkShiftsPageViewModel
+    {
+        IsLive = !IsMock, Mode = "edit", WorkShiftId = id, ReturnUrl = SafeReturnUrl(returnUrl)
+    });
 
     [HttpGet("/WorkShifts/Data/{id:int?}")]
     public async Task<IActionResult> Data(int? id, CancellationToken cancellationToken)
@@ -61,5 +73,7 @@ public sealed class WorkShiftsController(IConfiguration configuration, HumanReso
     }
     private IActionResult Forward(HumanResourcesApiResult result) =>
         StatusCode(result.Status, new { data = result.Data, message = result.Error, fieldErrors = result.FieldErrors });
+    private string SafeReturnUrl(string? returnUrl) =>
+        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/WorkShifts";
 }
 
