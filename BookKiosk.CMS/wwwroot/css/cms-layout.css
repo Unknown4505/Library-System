@@ -8,7 +8,7 @@
         overflow-y: hidden;
     }
 
-    body.cms-app-shell > #sidebar {
+    body.cms-app-shell>#sidebar {
         flex: 0 0 250px;
         width: 250px;
         height: 100%;
@@ -16,12 +16,23 @@
         max-height: none;
     }
 
-    .cms-app-shell .sidebar > .brand,
-    .cms-app-shell .sidebar > :last-child { flex-shrink: 0; }
-    .cms-app-shell .sidebar-nav { min-height: 0; overflow-y: auto; }
-    .cms-app-shell .sidebar .nav-link { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .cms-app-shell .sidebar>.brand,
+    .cms-app-shell .sidebar> :last-child {
+        flex-shrink: 0;
+    }
 
-    body.cms-app-shell > .content-wrapper {
+    .cms-app-shell .sidebar-nav {
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .cms-app-shell .sidebar .nav-link {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    body.cms-app-shell>.content-wrapper {
         flex: 1 1 0;
         width: auto;
         height: 100%;
@@ -30,38 +41,111 @@
         overflow: visible;
     }
 
-    .cms-app-shell .topbar { flex: 0 0 4.25rem; min-width: 0; }
-    .cms-main { flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; overflow-wrap: anywhere; padding-top: 1.25rem; padding-bottom: 1.25rem; }
-    .cms-app-shell .sticky-footer { flex-shrink: 0; }
-    .cms-app-shell .sticky-footer .d-flex { flex-wrap: wrap; gap: .25rem; }
-    .cms-app-shell .sticky-footer span { min-width: 0; overflow-wrap: anywhere; }
+    .cms-app-shell .topbar {
+        flex: 0 0 4.25rem;
+        min-width: 0;
+    }
 
-    .cms-main > *, .cms-main .row > *, .cms-main .card, .cms-main .card-body,
-    .cms-main .input-group, .cms-main .d-flex > * { min-width: 0; }
-    .cms-main .form-control, .cms-main .form-select { min-width: 0; max-width: 100%; }
-    .cms-main .form-label, .cms-main .text-danger, .cms-main .badge { white-space: normal; overflow-wrap: anywhere; }
-    .cms-main .badge { max-width: 100%; }
-    .cms-main .btn { white-space: normal; overflow-wrap: anywhere; }
-    .cms-main .btn-group { flex-wrap: wrap; gap: .2rem; }
-    .cms-main .btn-group > .btn { flex: 0 1 auto; }
-    .cms-main .d-flex:not(.flex-column) { flex-wrap: wrap; }
-    .cms-main .table-responsive { min-width: 0; max-width: 100%; overflow: visible; }
-    .cms-main .card:has(.cms-data-table) { overflow: visible; }
+    .cms-main {
+        flex: 1 1 0;
+        min-height: 0;
+        min-width: 0;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+        padding-top: 1.25rem;
+        padding-bottom: 1.25rem;
+    }
 
-    .cms-main .cms-data-table { width: 100%; min-width: 0; max-width: 100%; table-layout: fixed; }
-    .cms-main .cms-data-table > :not(caption) > * > * {
+    .cms-app-shell .sticky-footer {
+        flex-shrink: 0;
+    }
+
+    .cms-app-shell .sticky-footer .d-flex {
+        flex-wrap: wrap;
+        gap: .25rem;
+    }
+
+    .cms-app-shell .sticky-footer span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .cms-main>*,
+    .cms-main .row>*,
+    .cms-main .card,
+    .cms-main .card-body,
+    .cms-main .input-group,
+    .cms-main .d-flex>* {
+        min-width: 0;
+    }
+
+    .cms-main .form-control,
+    .cms-main .form-select {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .cms-main .form-label,
+    .cms-main .text-danger,
+    .cms-main .badge {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .cms-main .badge {
+        max-width: 100%;
+    }
+
+    .cms-main .btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .cms-main .btn-group {
+        flex-wrap: wrap;
+        gap: .2rem;
+    }
+
+    .cms-main .btn-group>.btn {
+        flex: 0 1 auto;
+    }
+
+    .cms-main .d-flex:not(.flex-column) {
+        flex-wrap: wrap;
+    }
+
+    .cms-main .table-responsive {
+        min-width: 0;
+        max-width: 100%;
+        overflow: visible;
+    }
+
+    .cms-main .card:has(.cms-data-table) {
+        overflow: visible;
+    }
+
+    .cms-main .cms-data-table {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        table-layout: fixed;
+    }
+
+    .cms-main .cms-data-table> :not(caption)>*>* {
         width: auto !important;
         min-width: 0 !important;
         white-space: normal;
         overflow-wrap: anywhere;
     }
-    .cms-main .cms-data-table > thead > tr > th {
+
+    .cms-main .cms-data-table>thead>tr>th {
         position: sticky;
         top: 0;
         z-index: 2;
         background: var(--bs-table-bg, #f8f9fa);
         box-shadow: inset 0 -1px var(--bs-border-color, #dee2e6);
     }
+
     .cms-main .text-truncate {
         white-space: normal !important;
         overflow: visible !important;
@@ -69,50 +153,151 @@
         max-width: 100% !important;
         overflow-wrap: anywhere;
     }
-    .cms-main .analytics-tabs { flex-wrap: wrap; overflow: visible; }
-    .cms-main .analytics-tabs button { white-space: normal; }
-    .cms-main .analytics-ranking-item { grid-template-columns: 2rem minmax(0, 1fr) minmax(0, auto); }
-    .cms-main .analytics-ranking-label strong,
-    .cms-main .analytics-ranking-label small { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
-    .cms-main .analytics-ranking-value { overflow-wrap: anywhere; }
 
-    .cms-list-panel, .cms-list-body, .cms-table-region, .cms-list-page { min-height: 0; min-width: 0; }
-    .cms-main .pos-wrapper { min-height: 0; }
-    .cms-main .pos-cart-container { max-height: clamp(14rem, 42dvh, 32rem); overflow-y: auto; }
-    .cms-main .pos-search-results { max-height: clamp(10rem, 28dvh, 22rem); overflow-y: auto; }
-    .cms-sidebar-backdrop { display: none; }
+    .cms-main .analytics-tabs {
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+
+    .cms-main .analytics-tabs button {
+        white-space: normal;
+    }
+
+    .cms-main .analytics-ranking-item {
+        grid-template-columns: 2rem minmax(0, 1fr) minmax(0, auto);
+    }
+
+    .cms-main .analytics-ranking-label strong,
+    .cms-main .analytics-ranking-label small {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .cms-main .analytics-ranking-value {
+        overflow-wrap: anywhere;
+    }
+
+    .cms-list-panel,
+    .cms-list-body,
+    .cms-table-region,
+    .cms-list-page {
+        min-height: 0;
+        min-width: 0;
+    }
+
+    .cms-main .pos-wrapper {
+        min-height: 0;
+    }
+
+    .cms-main .pos-cart-container {
+        max-height: clamp(14rem, 42dvh, 32rem);
+        overflow-y: auto;
+    }
+
+    .cms-main .pos-search-results {
+        max-height: clamp(10rem, 28dvh, 22rem);
+        overflow-y: auto;
+    }
+
+    .cms-sidebar-backdrop {
+        display: none;
+    }
 
     /* One row-scroller on spacious list pages. Short screens use main scrolling. */
-    @media (min-width: 992px) and (min-height: 800px) {
-        .cms-list-main { display: flex; flex-direction: column; }
-        .cms-list-main:has(.cms-table-region):not(.cms-list-fallback) { overflow-y: clip; }
-        .cms-list-main > *, .cms-list-page > * { flex-shrink: 0; }
-        .cms-list-main > .cms-list-page { flex: 1 1 0; width: 100%; display: flex; flex-direction: column; }
-        .cms-list-main > .cms-list-panel,
-        .cms-list-main .cms-list-page > .cms-list-panel { flex: 1 1 0; display: flex; flex-direction: column; }
-        .cms-list-panel > .cms-list-body { flex: 1 1 0; display: flex; flex-direction: column; }
-        .cms-list-panel .cms-table-region { flex: 1 1 0; overflow-y: auto; }
-        .cms-list-panel .cms-list-body > :not(.cms-table-region) { flex-shrink: 0; }
-        .cms-list-panel > .cms-table-region { flex: 1 1 0; overflow-y: auto; }
-        .cms-list-main:has(.mini-hr-editor:not([hidden])) { display: block; overflow-y: auto; }
+    @media (min-width: 992px) and (min-height: 600px) {
+        .cms-list-main {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cms-list-main:has(.cms-table-region):not(.cms-list-fallback) {
+            overflow-y: clip;
+        }
+
+        .cms-list-main>*,
+        .cms-list-page>* {
+            flex-shrink: 0;
+        }
+
+        .cms-list-main>.cms-list-page {
+            flex: 1 1 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cms-list-main>.cms-list-panel,
+        .cms-list-main .cms-list-page>.cms-list-panel {
+            flex: 1 1 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cms-list-panel>.cms-list-body {
+            flex: 1 1 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cms-list-panel .cms-table-region {
+            flex: 1 1 0;
+            overflow-y: auto;
+        }
+
+        .cms-list-panel .cms-list-body> :not(.cms-table-region) {
+            flex-shrink: 0;
+        }
+
+        .cms-list-panel>.cms-table-region {
+            flex: 1 1 0;
+            overflow-y: auto;
+        }
+
+        .cms-list-main:has(.mini-hr-editor:not([hidden])) {
+            display: block;
+            overflow-y: auto;
+        }
+
         .cms-list-page:has(.mini-hr-editor:not([hidden])),
         .cms-list-page:has(.mini-hr-editor:not([hidden])) .cms-list-panel,
-        .cms-list-page:has(.mini-hr-editor:not([hidden])) .cms-list-body { display: block; }
-        .cms-list-page:has(.mini-hr-editor:not([hidden])) .cms-table-region { overflow: visible; }
-        .cms-list-main.cms-list-fallback { display: block; overflow-y: auto; }
+        .cms-list-page:has(.mini-hr-editor:not([hidden])) .cms-list-body {
+            display: block;
+        }
+
+        .cms-list-page:has(.mini-hr-editor:not([hidden])) .cms-table-region {
+            overflow: visible;
+        }
+
+        .cms-list-main.cms-list-fallback {
+            display: block;
+            overflow-y: auto;
+        }
+
         .cms-list-main.cms-list-fallback .cms-list-page,
         .cms-list-main.cms-list-fallback .cms-list-panel,
-        .cms-list-main.cms-list-fallback .cms-list-body { display: block; }
-        .cms-list-main.cms-list-fallback .cms-table-region { overflow: visible; }
+        .cms-list-main.cms-list-fallback .cms-list-body {
+            display: block;
+        }
+
+        .cms-list-main.cms-list-fallback .cms-table-region {
+            overflow: visible;
+        }
     }
 
     @media (min-width: 992px) {
-        .cms-sidebar-collapsed > #sidebar { display: none !important; }
-        .cms-sidebar-collapsed .cms-workspace-brand { display: inline !important; }
+        .cms-sidebar-collapsed>#sidebar {
+            display: none !important;
+        }
+
+        .cms-sidebar-collapsed .cms-workspace-brand {
+            display: inline !important;
+        }
     }
 
     @media (max-width: 991.98px) {
-        body.cms-app-shell > #sidebar {
+        body.cms-app-shell>#sidebar {
             display: none !important;
             position: fixed;
             top: 4.25rem;
@@ -123,8 +308,12 @@
             z-index: 1030;
             box-shadow: var(--bk-shadow);
         }
-        body.cms-app-shell.cms-sidebar-open > #sidebar { display: flex !important; }
-        .cms-sidebar-open > .cms-sidebar-backdrop {
+
+        body.cms-app-shell.cms-sidebar-open>#sidebar {
+            display: flex !important;
+        }
+
+        .cms-sidebar-open>.cms-sidebar-backdrop {
             display: block;
             position: fixed;
             inset: 4.25rem 0 0;
@@ -132,34 +321,69 @@
             background: rgba(0, 0, 0, .3);
             z-index: 1020;
         }
-        .cms-app-shell .topbar { padding-left: 1rem !important; padding-right: 1rem !important; }
-        .cms-main { padding-left: 1rem !important; padding-right: 1rem !important; }
-        .cms-main > .container-fluid, .cms-main .cms-list-page.container-fluid { padding-left: 0 !important; padding-right: 0 !important; }
-        .cms-main .card-header.d-flex, .cms-main > .d-flex { flex-wrap: wrap; gap: .5rem; }
+
+        .cms-app-shell .topbar {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+
+        .cms-main {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+
+        .cms-main>.container-fluid,
+        .cms-main .cms-list-page.container-fluid {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+
+        .cms-main .card-header.d-flex,
+        .cms-main>.d-flex {
+            flex-wrap: wrap;
+            gap: .5rem;
+        }
     }
 
     /* Repeat every column label on stacked rows; no business cell is hidden. */
     @media (max-width: 767.98px) {
+
         .cms-main .cms-data-table.cms-stack-table,
-        .cms-main .cms-stack-table > tbody,
-        .cms-main .cms-stack-table > tfoot { display: block; }
-        .cms-main .cms-stack-table > thead {
+        .cms-main .cms-stack-table>tbody,
+        .cms-main .cms-stack-table>tfoot {
+            display: block;
+        }
+
+        .cms-main .cms-stack-table>thead {
             position: absolute;
             width: 1px;
             height: 1px;
             clip-path: inset(50%);
         }
-        .cms-main .cms-stack-table > tbody > tr,
-        .cms-main .cms-stack-table > tfoot > tr { display: block; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
-        .cms-main .cms-stack-table > tbody > tr > :is(td, th),
-        .cms-main .cms-stack-table > tfoot > tr > :is(td, th) { display: block; width: 100% !important; text-align: left !important; }
-        .cms-main .cms-stack-table > tbody > tr > :is(td, th)[data-label]::before {
+
+        .cms-main .cms-stack-table>tbody>tr,
+        .cms-main .cms-stack-table>tfoot>tr {
+            display: block;
+            border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+        }
+
+        .cms-main .cms-stack-table>tbody>tr> :is(td, th),
+        .cms-main .cms-stack-table>tfoot>tr> :is(td, th) {
+            display: block;
+            width: 100% !important;
+            text-align: left !important;
+        }
+
+        .cms-main .cms-stack-table>tbody>tr> :is(td, th)[data-label]::before {
             content: attr(data-label);
             display: block;
             font-weight: 600;
             color: var(--bs-secondary-color, #6c757d);
             margin-bottom: .25rem;
         }
-        .cms-main .cms-stack-table .input-group { max-width: 100%; }
+
+        .cms-main .cms-stack-table .input-group {
+            max-width: 100%;
+        }
     }
 }
