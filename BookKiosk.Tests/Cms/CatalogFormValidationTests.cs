@@ -103,6 +103,9 @@ public sealed class CatalogFormValidationTests
         advanced.Should().Contain("form[data-advanced-search-form]");
         advanced.Should().Contain("[data-advanced-search-toggle]");
         advanced.Should().Contain("[\"fromDate\", \"toDate\"]");
+        advanced.Should().Contain("bookkiosk:advanced-search-applied");
+        advanced.Should().Contain("activePanel.owner?.contains(target)");
+        advanced.Should().Contain("target.closest?.(\".flatpickr-calendar\")");
         pos.Should().Contain("pos-search-range");
         pos.Should().Contain("compareCanonicalIntegers");
         salary.Should().Contain("compareCanonicalIntegers(netSalaryMin, netSalaryMax)");

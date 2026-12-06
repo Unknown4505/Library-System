@@ -1,0 +1,9 @@
+@model BookKiosk.CMS.ViewModels.HR.EmployeesPageViewModel
+@{ ViewData["Title"] = "Thêm nhân viên"; }
+@section Styles { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+<div class="hr-page" data-hr-page="employees" data-hr-mode="create" data-return-url="@Model.ReturnUrl">
+    <header class="hr-page-header"><div><nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a asp-action="Index">Nhân viên</a></li><li class="breadcrumb-item active">Thêm mới</li></ol></nav><h1>Thêm nhân viên mới</h1><p>Tạo hồ sơ và liên kết tài khoản khi cần.</p></div></header>
+    @if (Model.IsLive) { @Html.AntiForgeryToken() } else { <div class="alert alert-info">API nhân viên chưa khả dụng.</div> }
+    <partial name="_EmployeeForm" model="Model" />
+</div>
+@section Scripts { @if (Model.IsLive) { <script src="~/js/hr-common.js" asp-append-version="true" defer></script><script src="~/js/employees.js" asp-append-version="true" defer></script> } }

@@ -107,7 +107,7 @@
 @media print {
     html,
     body {
-        width: 80mm !important;
+        width: 100% !important;
         min-width: 0 !important;
         height: auto !important;
         min-height: 0 !important;
@@ -142,16 +142,17 @@
     #receiptPrintArea {
         display: block !important;
         position: static !important;
-        width: 80mm !important;
-        max-width: 80mm !important;
+        width: 100% !important;
+        max-width: 180mm !important;
         height: auto !important;
         min-height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
+        margin: 0 auto !important;
+        padding: clamp(3mm, 2vw, 8mm) !important;
         overflow: visible !important;
         transform: none !important;
         border: 0 !important;
         box-shadow: none !important;
+        box-sizing: border-box !important;
         background: #ffffff !important;
     }
 
@@ -202,7 +203,7 @@
     #receiptPrintArea:not([data-receipt-official="true"]) .receipt-unofficial-notice {
         display: block !important;
         visibility: visible !important;
-        width: 80mm !important;
+        width: 100% !important;
         font-family: 'Courier New', Courier, monospace, 'Segoe UI', Tahoma, sans-serif !important;
         font-size: 13px !important;
         font-weight: bold !important;
@@ -303,6 +304,85 @@
     }
 
     body.orders-direct-receipt-print .orders-direct-receipt .receipt-final-amount {
+        font-size: 18px !important;
+    }
+}
+
+/* Máy in nhiệt: giữ bố cục gọn trong vùng in thực tế của giấy K80. */
+@media print and (max-width: 100mm) {
+    #receiptPrintArea,
+    body.orders-direct-receipt-print .orders-direct-receipt {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 2mm 1.5mm !important;
+        font-size: 11px !important;
+        line-height: 1.35 !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-title {
+        font-size: 16px !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-subtitle,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-info-row,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table th,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-table td,
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-footer {
+        font-size: 10px !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-total-row {
+        font-size: 11px !important;
+    }
+
+    body.orders-direct-receipt-print .orders-direct-receipt .receipt-final-amount {
+        font-size: 14px !important;
+    }
+}
+
+/* Giấy lớn/A4/PDF: tận dụng chiều ngang trong lề in mà không kéo dãn chiều cao. */
+@media print and (min-width: 100.01mm) {
+    #receiptPrintArea .receipt-title {
+        font-size: 22px !important;
+    }
+
+    #receiptPrintArea .receipt-subtitle,
+    #receiptPrintArea .receipt-info-row,
+    #receiptPrintArea .receipt-table th,
+    #receiptPrintArea .receipt-table td,
+    #receiptPrintArea .receipt-footer {
+        font-size: 13px !important;
+    }
+
+    #receiptPrintArea .receipt-info-row,
+    #receiptPrintArea .receipt-total-row {
+        padding: 1mm 0;
+    }
+
+    #receiptPrintArea .receipt-table {
+        table-layout: fixed;
+    }
+
+    #receiptPrintArea .receipt-table th,
+    #receiptPrintArea .receipt-table td {
+        padding: 2mm 1mm;
+        overflow-wrap: anywhere;
+    }
+
+    #receiptPrintArea .receipt-table th:nth-child(2),
+    #receiptPrintArea .receipt-table td:nth-child(2) {
+        width: 10% !important;
+    }
+
+    #receiptPrintArea .receipt-table th:nth-child(3),
+    #receiptPrintArea .receipt-table td:nth-child(3),
+    #receiptPrintArea .receipt-table th:nth-child(4),
+    #receiptPrintArea .receipt-table td:nth-child(4) {
+        width: 18% !important;
+    }
+
+    #receiptPrintArea .receipt-final-amount {
         font-size: 18px !important;
     }
 }

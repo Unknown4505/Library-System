@@ -19,7 +19,24 @@ public sealed class EmployeesController(
     private bool IsMock => configuration.GetValue<bool>("Cms:UseMockApi");
 
     [HttpGet("/Employees")]
-    public IActionResult Index() => View(new EmployeesPageViewModel { IsLive = !IsMock });
+    public IActionResult Index() => View(new EmployeesPageViewModel { IsLive = !IsMock, Mode = "list" });
+
+    [HttpGet("/Employees/Create")]
+    public IActionResult Create(string? returnUrl = null) => View(new EmployeesPageViewModel
+    {
+        IsLive = !IsMock,
+        Mode = "create",
+        ReturnUrl = SafeReturnUrl(returnUrl)
+    });
+
+    [HttpGet("/Employees/Edit/{id:int:min(1)}")]
+    public IActionResult Edit(int id, string? returnUrl = null) => View(new EmployeesPageViewModel
+    {
+        IsLive = !IsMock,
+        Mode = "edit",
+        EmployeeId = id,
+        ReturnUrl = SafeReturnUrl(returnUrl)
+    });
 
     [HttpGet("/Employees/Data/{id:int?}")]
     public async Task<IActionResult> Data(int? id, CancellationToken cancellationToken)
@@ -99,6 +116,9 @@ public sealed class EmployeesController(
 
     private IActionResult Forward(HumanResourcesApiResult result) =>
         StatusCode(result.Status, new { data = result.Data, message = result.Error, fieldErrors = result.FieldErrors });
+
+    private string SafeReturnUrl(string? returnUrl) =>
+        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/Employees";
 
     private static string ToCamelCase(string key) => string.IsNullOrEmpty(key)
         ? key

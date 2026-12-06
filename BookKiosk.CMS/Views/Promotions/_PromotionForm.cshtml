@@ -91,14 +91,16 @@
 <div class="modal fade" id="book-search-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header"><h2 class="modal-title fs-5">Chọn sách</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
-        <div class="input-group mb-3"><input id="book-search-keyword" maxlength="200" class="form-control" placeholder="Tên, tác giả, barcode hoặc nhà xuất bản" /><button id="book-search-run" class="btn btn-primary" type="button">Tìm</button></div>
-        <button type="button" class="btn btn-link px-0" data-advanced-search-toggle>Bộ lọc nâng cao</button>
+        <div class="input-group mb-3"><input id="book-search-keyword" maxlength="200" class="form-control" placeholder="Tên, tác giả, barcode hoặc nhà xuất bản" /><button id="book-search-run" class="btn btn-primary" type="button">Tìm kiếm</button></div>
+        <div data-advanced-search-container>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-advanced-search-toggle>Bộ lọc</button>
         <div class="row g-2 mb-3" data-advanced-search-panel hidden>
             <div class="col-md-3"><input id="book-search-category" type="number" min="1" class="form-control" placeholder="ID thể loại" /></div>
             <div class="col-md-3"><input id="book-search-area" type="number" min="1" class="form-control" placeholder="ID khu vực" /></div>
             <div class="col-md-3"><input id="book-search-price-min" data-money-input data-money-exact="true" class="form-control" placeholder="Giá từ" /></div>
             <div class="col-md-3"><input id="book-search-price-max" data-money-input data-money-exact="true" class="form-control" placeholder="Giá đến" /></div>
             <div class="col-12 form-check ms-2"><input id="book-search-available" type="checkbox" class="form-check-input" checked /><label for="book-search-available" class="form-check-label">Chỉ sách còn khả dụng</label></div>
+        </div>
         </div>
         <div id="book-search-results"></div><div id="book-search-paging" class="mt-3"></div>
     </div>

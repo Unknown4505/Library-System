@@ -19,16 +19,35 @@
         ["createdFrom", "createdTo"], ["redeemedFrom", "redeemedTo"],
         ["releasedFrom", "releasedTo"], ["paidFrom", "paidTo"]
     ];
+    let activePanel = null;
+    let panelSequence = 0;
+
+    function getToggle(owner) {
+        return owner.querySelector("[data-advanced-toggle], [data-advanced-search-toggle]");
+    }
+
+    function getPanel(owner) {
+        return owner.querySelector("[data-advanced-panel], [data-advanced-search-panel]");
+    }
 
     function hasAdvancedValue(panel) {
         return Array.from(panel.querySelectorAll("input:not([type=hidden]), select"))
             .some(field => field.value !== "");
     }
 
-    function setExpanded(button, panel, expanded) {
+    function setExpanded(button, panel, expanded, returnFocus = false, owner = null) {
+        if (expanded && activePanel && activePanel.panel !== panel)
+            setExpanded(activePanel.button, activePanel.panel, false, false, activePanel.owner);
+
         button.setAttribute("aria-expanded", String(expanded));
         panel.hidden = !expanded;
         button.classList.toggle("active", expanded);
+        panel.classList.toggle("is-open", expanded);
+
+        if (expanded) activePanel = { owner: owner ?? button.closest("form") ?? button.parentElement, button, panel };
+        else if (activePanel?.panel === panel) activePanel = null;
+
+        if (!expanded && returnFocus) button.focus();
     }
 
     function fieldValue(field) {
@@ -44,7 +63,7 @@
 
     function rangeField(form, name) {
         const field = form.elements[name];
-        if (field?.dataset?.moneyCanonical === 'true')
+        if (field?.dataset?.moneyCanonical === "true")
             return form.elements[`${name}__display`] ?? form.querySelector(`[name="${CSS.escape(name)}__display"]`);
         return field;
     }
@@ -95,18 +114,31 @@
         return valuesValid && datesValid;
     }
 
+    function initPair(owner, button, panel) {
+        if (!owner || !button || !panel || initializedToggles.has(button)) return;
+        initializedToggles.add(button);
+
+        panel.id = panel.id || `advanced-search-panel-${++panelSequence}`;
+        button.setAttribute("aria-controls", panel.id);
+        button.setAttribute("aria-haspopup", "dialog");
+        panel.setAttribute("role", "region");
+        panel.setAttribute("aria-label", "Bộ lọc nâng cao");
+        setExpanded(button, panel, hasAdvancedValue(panel), false, owner);
+
+        button.addEventListener("click", () => {
+            setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true", false, owner);
+        });
+        owner.addEventListener("bookkiosk:advanced-search-applied", () => {
+            setExpanded(button, panel, false, false, owner);
+        });
+    }
+
     function initForm(form) {
         if (!form || initializedForms.has(form)) return;
         initializedForms.add(form);
-
-        const button = form.querySelector("[data-advanced-toggle], [data-advanced-search-toggle]");
-        const panel = form.querySelector("[data-advanced-panel], [data-advanced-search-panel]");
-        if (button && panel) {
-            setExpanded(button, panel, hasAdvancedValue(panel));
-            button.addEventListener("click", () => {
-                setExpanded(button, panel, button.getAttribute("aria-expanded") !== "true");
-            });
-        }
+        const button = getToggle(form);
+        const panel = getPanel(form);
+        initPair(form, button, panel);
 
         const revalidate = event => {
             if (event.target?.matches?.("input, select")) validateRanges(form);
@@ -116,6 +148,7 @@
         form.addEventListener("submit", event => {
             if (!validateRanges(form)) {
                 event.preventDefault();
+                if (button && panel) setExpanded(button, panel, true, false, form);
                 validation?.focusFirstInvalid(form);
                 return;
             }
@@ -125,15 +158,11 @@
     }
 
     function initStandaloneToggle(button) {
-        if (!button || initializedToggles.has(button) || button.closest('form')) return;
-        const container = button.closest('.modal-body') ?? button.parentElement;
-        const panel = container?.querySelector('[data-advanced-panel], [data-advanced-search-panel]');
-        if (!panel) return;
-        initializedToggles.add(button);
-        setExpanded(button, panel, hasAdvancedValue(panel));
-        button.addEventListener('click', () => {
-            setExpanded(button, panel, button.getAttribute('aria-expanded') !== 'true');
-        });
+        if (!button || button.closest("form")) return;
+        const owner = button.closest("[data-advanced-search-container]")
+            ?? button.closest(".modal-body")
+            ?? button.parentElement;
+        initPair(owner, button, getPanel(owner));
     }
 
     function createLatestRequest() {
@@ -168,12 +197,29 @@
         }
     });
 
+    document.addEventListener("click", event => {
+        if (!activePanel) return;
+        const target = event.target;
+        if (activePanel.owner?.contains(target) || activePanel.panel.contains(target) || activePanel.button.contains(target)) return;
+        if (target.closest?.(".flatpickr-calendar")) return;
+        setExpanded(activePanel.button, activePanel.panel, false, false, activePanel.owner);
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || !activePanel) return;
+        event.preventDefault();
+        setExpanded(activePanel.button, activePanel.panel, false, true, activePanel.owner);
+    });
+
     document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("form[data-advanced-search], form[data-advanced-search-form]").forEach(initForm);
         document.querySelectorAll("[data-advanced-search-toggle]").forEach(button => {
-            const form = button.closest('form');
+            const form = button.closest("form");
             if (form) initForm(form);
             else initStandaloneToggle(button);
+        });
+        document.querySelectorAll("[data-advanced-search-container]").forEach(owner => {
+            initPair(owner, getToggle(owner), getPanel(owner));
         });
     });
 })();

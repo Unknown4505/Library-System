@@ -51,6 +51,8 @@
             return result;
         },
         render(data) {
+            modalElement.querySelector('[data-advanced-search-container]')
+                ?.dispatchEvent(new CustomEvent('bookkiosk:advanced-search-applied'));
             searchResults.replaceChildren();
             if (!data.items.length) {
                 searchResults.className = 'text-muted py-3';

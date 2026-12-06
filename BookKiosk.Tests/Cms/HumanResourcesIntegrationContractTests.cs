@@ -30,7 +30,7 @@ public sealed class HumanResourcesIntegrationContractTests
     {
         var js=ReadCms("wwwroot","js","salary-payments.js");
         var salaryView=ReadCms("Views","SalaryPayments","Index.cshtml");
-        var employeeView=ReadCms("Views","Employees","Index.cshtml");
+        var employeeView=ReadCms("Views","Employees","_EmployeeForm.cshtml");
         var controller=ReadCms("Controllers","WorkShiftsController.cs");
         js.Should().Contain("confirmationRevision: selected.confirmationRevision");
         js.Should().Contain("if (error.status === 409)");
@@ -46,7 +46,7 @@ public sealed class HumanResourcesIntegrationContractTests
     public void Employee_onboarding_uses_safe_account_lookup_and_does_not_keep_password_in_employee_draft()
     {
         var js=ReadCms("wwwroot","js","employees.js");
-        var view=ReadCms("Views","Employees","Index.cshtml");
+        var view=ReadCms("Views","Employees","_EmployeeForm.cshtml");
         js.Should().Contain("/Employees/Accounts?");
         js.Should().Contain("/Employees/Accounts/Create");
         js.Should().Contain("userId: selectedAccount?.userId ?? null");
@@ -54,7 +54,12 @@ public sealed class HumanResourcesIntegrationContractTests
         js.Should().Contain("confirmPassword: rawValue('account-confirm-password')");
         js.Should().Contain("get('account-password').value = ''");
         js.Should().Contain("ảnh hưởng quyền xem phiếu lương cá nhân");
+        js.Should().Contain("mode === 'edit' ? `/Employees/Edit/${requestedEmployeeId}` : '/Employees/Create'");
+        js.Should().Contain("setEditorReady(false)");
+        js.Should().Contain("Number(item?.employeeId) !== requestedEmployeeId");
         view.Should().Contain("employee-account-modal");
+        view.Should().Contain("employee-load-retry");
+        view.Should().Contain("employee-form-fields");
         view.Should().Contain("data-error-for=\"userId\"");
         view.Should().NotContain("employee-account\" class=\"form-control\" type=\"number\"");
     }

@@ -25,15 +25,15 @@
 
 <!-- Alert Thông báo -->
 
-<form id="createReceiptForm" asp-action="Create" asp-route-listQuery="@Context.Request.Query["listQuery"]" method="post">
+<form id="createReceiptForm" class="inventory-create-form" asp-action="Create" asp-route-listQuery="@Context.Request.Query["listQuery"]" method="post">
     @Html.AntiForgeryToken()
 
-    <div class="row g-4">
+    <div class="row g-3 inventory-create-workspace">
         <!-- CỘT TRÁI: QUÉT MÃ VẠCH & BẢNG SÁCH NHẬP KHO -->
-        <div class="col-lg-8">
+        <div class="col-lg-8 inventory-items-column">
             <!-- Ô Quét Mã Vạch Chuyên Dụng (Barcode Scanner Box) -->
-            <div class="card border-0 shadow-sm mb-4 border-start border-4 border-primary" style="border-radius: var(--bk-radius);">
-                <div class="card-body p-4">
+            <div class="card border-0 shadow-sm mb-3 border-start border-4 border-primary inventory-scanner-card" style="border-radius: var(--bk-radius);">
+                <div class="card-body p-3">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <label for="barcodeScannerInput" class="form-label fw-bold text-dark mb-0 fs-6">
                             <i class="fas fa-barcode text-primary me-2"></i>Quét mã vạch (Barcode Scanner)
@@ -42,27 +42,27 @@
                             <i class="fas fa-circle text-success me-1 fa-xs"></i>Sẵn sàng quét
                         </span>
                     </div>
-                    <div class="input-group input-group-lg shadow-sm">
+                    <div class="input-group shadow-sm">
                         <span class="input-group-text bg-white border-end-0 text-primary">
-                            <i class="fas fa-qrcode fs-4"></i>
+                            <i class="fas fa-qrcode"></i>
                         </span>
                         <input type="text" id="barcodeScannerInput" class="form-control font-monospace border-start-0 border-end-0 fw-bold" 
-                               placeholder="Đặt con trỏ tại đây & quét mã vạch trên sách..." autofocus autocomplete="off" />
-                        <button type="button" class="btn btn-primary px-4 fw-semibold" id="btnManualAdd" onclick="handleScanBarcode()">
+                               placeholder="Quét hoặc nhập mã vạch..." autofocus autocomplete="off" />
+                        <button type="button" class="btn btn-primary px-3 fw-semibold" id="btnManualAdd" onclick="handleScanBarcode()">
                             <i class="fas fa-search me-1"></i> Tra mã
                         </button>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
-                        <span><i class="fas fa-info-circle me-1"></i>Hỗ trợ đầu đọc mã vạch USB hoặc gõ mã rồi nhấn <strong>Enter</strong>.</span>
+                    <div class="d-flex justify-content-between align-items-center mt-2 small text-muted gap-2">
+                        <span>Quét mã hoặc nhập mã rồi nhấn <strong>Enter</strong>.</span>
                         <span id="scanNotice" class="fw-semibold"></span>
                     </div>
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm mb-3 inventory-manual-search-card">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
-                        <div><h6 class="fw-bold mb-1"><i class="fas fa-book-open text-primary me-2"></i>Tìm sách thủ công</h6><small class="text-muted">Dùng khi không có hoặc không đọc được barcode. Danh sách đang nhập không bị xóa khi tìm kiếm.</small></div>
+                        <div><h6 class="fw-bold mb-1">Tìm sách thủ công</h6><small class="text-muted">Dùng khi sách không có hoặc không đọc được barcode.</small></div>
                         <button type="button" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#manualBookSearch">Mở tìm kiếm</button>
                     </div>
                     <div class="collapse mt-3" id="manualBookSearch">
@@ -70,7 +70,7 @@
                             <div class="col-md-8"><input id="manualBookKeyword" maxlength="200" class="form-control" placeholder="Tên sách, tác giả, barcode hoặc nhà xuất bản" /></div>
                             <div class="col-md-2"><input id="manualBookCategory" type="number" min="1" class="form-control" placeholder="ID thể loại" /></div>
                             <div class="col-md-2"><input id="manualBookArea" type="number" min="1" class="form-control" placeholder="ID khu vực" /></div>
-                            <div class="col-12 d-flex gap-2"><button type="button" id="manualBookSearchButton" class="btn btn-primary">Tìm sách</button><button type="button" id="manualBookSearchReset" class="btn btn-outline-secondary">Xóa lọc</button></div>
+                            <div class="col-12 d-flex gap-2"><button type="button" id="manualBookSearchButton" class="btn btn-primary">Tìm kiếm</button><button type="button" id="manualBookSearchReset" class="btn btn-outline-secondary">Đặt lại</button></div>
                         </div>
                         <div id="manualBookSearchMessage" class="small text-muted mt-2" aria-live="polite"></div>
                         <div id="manualBookSearchResults" class="list-group mt-2"></div>
@@ -80,7 +80,7 @@
             </div>
 
             <!-- Bảng Danh mục sách trong phiếu nhập -->
-            <div class="card border-0 shadow-sm" style="border-radius: var(--bk-radius);">
+            <div class="card border-0 shadow-sm inventory-draft-card" style="border-radius: var(--bk-radius);">
                 <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                     <div class="d-flex align-items-center gap-2">
                         <h6 class="mb-0 fw-bold text-dark">Danh sách ấn phẩm nhập kho</h6>
@@ -92,7 +92,7 @@
                 </div>
 
                 <div class="card-body p-0">
-                    <div class="table-responsive">
+                    <div class="table-responsive inventory-draft-scroll">
                         <table class="table table-hover align-middle mb-0" id="receiptDraftTable">
                             <thead class="table-light text-secondary small text-uppercase fw-semibold">
                                 <tr>
@@ -120,7 +120,8 @@
         </div>
 
         <!-- CỘT PHẢI: THÔNG TIN PHIẾU, NHÀ CUNG CẤP & TỔNG KẾT -->
-        <div class="col-lg-4">
+        <div class="col-lg-4 inventory-summary-column">
+            <div class="inventory-summary-sticky">
             <!-- Card Nhà cung cấp & Ghi chú -->
             <div class="card border-0 shadow-sm mb-4" style="border-radius: var(--bk-radius);">
                 <div class="card-header bg-white border-bottom py-3">
@@ -187,9 +188,14 @@
                     </div>
                 </div>
             </div>
+            </div>
         </div>
     </div>
 </form>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

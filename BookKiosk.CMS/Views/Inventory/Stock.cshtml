@@ -12,8 +12,11 @@
         </h1>
         <p class="text-muted small mb-0">Theo dõi tồn thực tế, hàng đang giữ chỗ tại quầy/Kiosk và thực hiện điều chỉnh kiểm kê.</p>
     </div>
-    <div>
-        <a href="/Inventory/Create" class="btn btn-primary px-3 shadow-sm">
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Index" class="btn btn-outline-secondary px-3">
+            <i class="fas fa-arrow-left me-1"></i> Phiếu nhập kho
+        </a>
+        <a asp-action="Create" class="btn btn-primary px-3 shadow-sm">
             <i class="fas fa-dolly-flatbed me-1"></i> Lập phiếu nhập kho
         </a>
     </div>
@@ -115,9 +118,9 @@
             <!-- Nút lọc & Reset -->
             <div class="col-md-3 d-flex gap-2">
                 <button type="submit" class="btn btn-primary px-3 flex-grow-1">
-                    <i class="fas fa-search me-1"></i> Tra cứu
+                    <i class="fas fa-search me-1"></i> Tìm kiếm
                 </button>
-                <button type="button" class="btn btn-outline-primary" data-advanced-toggle title="Tìm kiếm nâng cao"><i class="fas fa-sliders-h"></i></button>
+                <button type="button" class="btn btn-outline-primary" data-advanced-toggle title="Bộ lọc"><i class="fas fa-sliders-h me-1"></i>Bộ lọc</button>
                 <a asp-action="Stock" class="btn btn-outline-secondary px-3" title="Đặt lại bộ lọc"><i class="fas fa-redo"></i></a>
             </div>
             </div>
