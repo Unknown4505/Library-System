@@ -9,6 +9,37 @@ static class SeedRunner
     private const int RandomSeed = 4505;
     private static readonly string PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123", 11);
 
+    public static async Task<SeedReport> CreateNewDevAsync(string server)
+    {
+        const string name = "BookKiosk_Dev";
+        var master = $"Server={server};Database=master;Trusted_Connection=True;TrustServerCertificate=True";
+        await using var sql = new SqlConnection(master);
+        await sql.OpenAsync();
+        await using (var exists = new SqlCommand("SELECT DB_ID(@name)", sql))
+        {
+            exists.Parameters.AddWithValue("@name", name);
+            if (await exists.ExecuteScalarAsync() != DBNull.Value)
+                throw new InvalidOperationException("BookKiosk_Dev already exists; init-dev never replaces existing data.");
+        }
+
+        await using (var create = new SqlCommand($"CREATE DATABASE [{name}]", sql))
+            await create.ExecuteNonQueryAsync();
+        try
+        {
+            var connection = $"Server={server};Database={name};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options;
+            await using (var db = new ApplicationDbContext(options)) await db.Database.MigrateAsync();
+            return await ResetSeedValidateAsync(connection, name);
+        }
+        catch
+        {
+            SqlConnection.ClearAllPools();
+            await using var drop = new SqlCommand($"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]", sql);
+            await drop.ExecuteNonQueryAsync();
+            throw;
+        }
+    }
+
     public static async Task<SeedReport> RunDisposableQaAsync(string server)
     {
         var name = "BookKiosk_SeedQA_" + Guid.NewGuid().ToString("N");
@@ -35,6 +66,7 @@ static class SeedRunner
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options;
         await using var db = new ApplicationDbContext(options);
+        db.Database.SetCommandTimeout(300);
         var before = await Counts(db);
         await using var tx = await db.Database.BeginTransactionAsync();
         try
@@ -61,6 +93,7 @@ static class SeedRunner
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options;
         await using var db = new ApplicationDbContext(options);
+        db.Database.SetCommandTimeout(300);
         var counts = await Counts(db); var validation = await Validate(db); var aggregates = await Aggregates(db);
         var report = new SeedReport
         {

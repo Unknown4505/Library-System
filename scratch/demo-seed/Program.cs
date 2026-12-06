@@ -4,10 +4,14 @@ using BookKiosk.Infrastructure.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-const string Server = @"MSI\SQLEXPRESS02";
+var server = args.Skip(1).FirstOrDefault(a => a.StartsWith("--server=", StringComparison.OrdinalIgnoreCase))?[9..]
+    ?? @"MSI\SQLEXPRESS02";
+if (server != "." && !server.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+    && !server.StartsWith(Environment.MachineName + @"\", StringComparison.OrdinalIgnoreCase))
+    throw new InvalidOperationException("Demo seeding is limited to a local SQL Server instance.");
 const string DevDatabase = "BookKiosk_Dev";
 var command = args.FirstOrDefault()?.ToLowerInvariant() ?? "preflight";
-var connection = $"Server={Server};Database={DevDatabase};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+var connection = $"Server={server};Database={DevDatabase};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
 if (command == "preflight")
 {
@@ -18,7 +22,7 @@ if (command == "preflight")
 
 if (command == "seed-qa")
 {
-    var report = await SeedRunner.RunDisposableQaAsync(Server);
+    var report = await SeedRunner.RunDisposableQaAsync(server);
     Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
     return report.Success ? 0 : 3;
 }
@@ -32,6 +36,13 @@ if (command == "seed-dev")
     return report.Success ? 0 : 4;
 }
 
+if (command == "init-dev")
+{
+    var report = await SeedRunner.CreateNewDevAsync(server);
+    Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+    return report.Success ? 0 : 4;
+}
+
 if (command == "validate-dev")
 {
     var preflight = await Safety.PreflightAsync(connection, backup: false);
@@ -41,7 +52,7 @@ if (command == "validate-dev")
     return report.Success ? 0 : 5;
 }
 
-Console.Error.WriteLine("Supported commands: preflight [--backup], seed-qa, seed-dev, validate-dev");
+Console.Error.WriteLine("Supported commands: preflight [--backup], init-dev, seed-qa, seed-dev, validate-dev [--server=.] ");
 return 64;
 
 static class Safety
@@ -70,7 +81,8 @@ static class Safety
             result.Counts = await ReadCountsAsync(context);
         }
 
-        result.Safe = result.Server.EndsWith(@"\SQLEXPRESS02", StringComparison.OrdinalIgnoreCase)
+        result.Safe = (result.Server.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            || result.Server.StartsWith(Environment.MachineName + @"\", StringComparison.OrdinalIgnoreCase))
             && result.Database == "BookKiosk_Dev" && result.Status == "ONLINE" && result.PendingMigrations.Length == 0;
         if (!result.Safe || !backup) return result;
 

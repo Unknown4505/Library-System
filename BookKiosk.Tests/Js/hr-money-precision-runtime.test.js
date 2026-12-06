@@ -89,6 +89,35 @@ test('invalid exact amounts are rejected instead of rounded or clamped', () => {
         assert.equal(money.parse(value, { nullable: false, exact: true }).valid, false, value);
 });
 
+test('server-rendered decimal VND prefills normalize without accepting fractional user input', () => {
+    for (const value of ['0.00', '175000.00', '9007199254740993.00']) {
+        const field = input('', true);
+        money.setValue(field, value);
+        assert.equal(money.getValue(field, { nullable: false }).valid, true);
+        assert.equal(money.getValue(field, { nullable: false }).value, value.slice(0, -3));
+        assert.equal(field.validationMessage, '');
+    }
+    const bookPrice = input('', false);
+    money.setValue(bookPrice, '175000.00');
+    assert.equal(bookPrice.value, '175.000');
+    assert.equal(money.getValue(bookPrice, { nullable: false }).value, 175000);
+    money.setValue(bookPrice, '250000');
+    assert.equal(bookPrice.validationMessage, '');
+    assert.equal(money.getValue(bookPrice, { nullable: false }).value, 250000);
+
+    const edited = input('175000.00', false);
+    edited.listeners = {};
+    edited.addEventListener = (name, callback) => { edited.listeners[name] = callback; };
+    edited.setSelectionRange = () => {};
+    money.attach(edited);
+    assert.equal(edited.value, '175.000');
+    edited.value = '250000';
+    edited.listeners.input();
+    assert.equal(edited.value, '250.000');
+    assert.equal(edited.validationMessage, '');
+    assert.equal(money.parse('175000.50', { nullable: false }).valid, false);
+});
+
 test('non-HR shared inputs retain safe-number behavior', () => {
     const regular = money.parse('1000', { nullable: false });
     assert.equal(regular.valid, true);
