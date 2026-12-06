@@ -1021,6 +1021,7 @@ public class OrderService : IOrderService
             OrderStatus = order.OrderStatus,
             PaymentMethod = order.PaymentMethod,
             SubTotal = order.SubTotal,
+            PromotionId = order.PromotionId,
             DiscountAmount = order.DiscountAmount,
             PromotionName = promotionName,
             PromotionType = order.PromotionTypeAtTime ?? order.Promotion?.PromotionType,
@@ -1044,7 +1045,10 @@ public class OrderService : IOrderService
                 BookTitle = !string.IsNullOrWhiteSpace(od.BookTitleAtTime) ? od.BookTitleAtTime : (od.Book?.Title ?? $"Book #{od.BookId}"),
                 Quantity = od.Quantity,
                 UnitPriceAtTime = od.UnitPriceAtTime,
-                LineTotal = od.LineTotal
+                DiscountPerUnit = od.DiscountPerUnitAtTime,
+                LineTotal = od.LineTotal,
+                LineDiscountAmount = od.DiscountPerUnitAtTime * od.Quantity,
+                NetLineTotal = od.LineTotal - od.DiscountPerUnitAtTime * od.Quantity
             }).ToList(),
             Payments = order.PaymentTransactions.Select(pt => new OrderPaymentTransactionDto
             {
@@ -1116,17 +1120,15 @@ public class OrderService : IOrderService
     private static PosReceiptDto BuildPosReceipt(Order order)
     {
         string? promotionName = null;
-        PromotionType? promotionType = null;
+        var promotionType = order.PromotionTypeAtTime ?? order.Promotion?.PromotionType;
 
         if (!string.IsNullOrWhiteSpace(order.PromotionNameAtTime))
         {
             promotionName = order.PromotionNameAtTime;
-            promotionType = order.PromotionTypeAtTime;
         }
         else if (order.PromotionId.HasValue || order.DiscountAmount > 0)
         {
             promotionName = order.Promotion?.Name ?? "Khuyến mãi";
-            promotionType = order.Promotion?.PromotionType;
         }
 
         decimal pointsUsedAmount = order.PointsUsedAmountAtTime ?? (order.PointsUsed * 1000m);
@@ -1144,6 +1146,9 @@ public class OrderService : IOrderService
             PromotionId = order.PromotionId,
             PromotionName = promotionName,
             PromotionType = promotionType,
+            AppliedTierLevel = order.PromotionTierLevelAtTime,
+            AppliedMinOrderValue = order.PromotionMinOrderValueAtTime,
+            VoucherCodeAtTime = order.VoucherCodeAtTime,
             DiscountAmount = order.DiscountAmount,
             PointsUsed = order.PointsUsed,
             PointsUsedAmount = pointsUsedAmount,
