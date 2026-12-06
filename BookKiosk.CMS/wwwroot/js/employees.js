@@ -50,7 +50,8 @@
                 const returnUrl = url.pathname + url.search;
                 table(get('hr-list'), ['Mã', 'Họ tên', 'Chức vụ', 'Loại', 'Tài khoản', 'Trạng thái'], data.items,
                     item => [item.employeeCode, item.fullName, item.position, typeName(item.employmentType), accountLabel(item.account), item.isActive ? 'Đang hoạt động' : 'Đã vô hiệu hóa'],
-                    item => { location.href = `/Employees/Edit/${item.employeeId}?returnUrl=${encodeURIComponent(returnUrl)}`; });
+                    item => { location.href = `/Employees/Edit/${item.employeeId}?returnUrl=${encodeURIComponent(returnUrl)}`; },
+                    'Chỉnh sửa', { icon: 'bi bi-pencil-square', className: 'btn btn-sm btn-outline-warning', title: 'Chỉnh sửa nhân viên' });
                 setStatus(`Đã tải ${data.items.length} nhân viên.`, 'text-success');
             },
             loading(active) { if (active) setStatus('Đang tải danh sách nhân viên…', 'text-muted'); },

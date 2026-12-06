@@ -387,3 +387,15 @@
         }
     }
 }
+.cms-action-icon {
+    align-items: center;
+    display: inline-flex;
+    height: 2.25rem;
+    justify-content: center;
+    padding: 0;
+    width: 2.25rem;
+}
+
+.cms-action-icon:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .25);
+}

@@ -15,7 +15,19 @@ public sealed class SalaryPaymentsController(IConfiguration configuration, Human
     private bool IsAdmin => User.IsInRole("Admin");
 
     [HttpGet("/SalaryPayments")]
-    public IActionResult Index() => View(new SalaryPaymentsPageViewModel { IsLive = !IsMock, IsAdmin = IsAdmin });
+    public IActionResult Index() => View(new SalaryPaymentsPageViewModel { IsLive = !IsMock, IsAdmin = IsAdmin, Mode = "list" });
+
+    [HttpGet("/SalaryPayments/Create"), Authorize(Roles = "Admin")]
+    public IActionResult CreatePage(string? returnUrl = null) => View("Create", new SalaryPaymentsPageViewModel
+    {
+        IsLive = !IsMock, IsAdmin = true, Mode = "create", ReturnUrl = SafeReturnUrl(returnUrl)
+    });
+
+    [HttpGet("/SalaryPayments/Edit/{id:int:min(1)}"), Authorize(Roles = "Admin")]
+    public IActionResult EditPage(int id, string? returnUrl = null) => View("Edit", new SalaryPaymentsPageViewModel
+    {
+        IsLive = !IsMock, IsAdmin = true, Mode = "edit", SalaryPaymentId = id, ReturnUrl = SafeReturnUrl(returnUrl)
+    });
 
     [HttpGet("/SalaryPayments/Data/{id:int?}")]
     public async Task<IActionResult> Data(int? id, CancellationToken cancellationToken)
@@ -59,4 +71,6 @@ public sealed class SalaryPaymentsController(IConfiguration configuration, Human
     }
     private IActionResult Forward(HumanResourcesApiResult result) =>
         StatusCode(result.Status, new { data = result.Data, message = result.Error, fieldErrors = result.FieldErrors });
+    private string SafeReturnUrl(string? returnUrl) =>
+        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/SalaryPayments";
 }

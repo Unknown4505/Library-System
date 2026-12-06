@@ -116,7 +116,7 @@
                         @foreach (var item in Model.Items)
                         {
                             totalQty += item.Quantity;
-                            <tr class="inventory-print-table">
+                            <tr class="inventory-print-table" data-inventory-item-row data-row-index="@(stt - 1)">
                                 <td class="ps-4 text-muted fw-semibold">@(stt++)</td>
                                 <td>
                                     <div class="rounded overflow-hidden shadow-sm d-flex align-items-center justify-content-center bg-light border" style="width: 40px; height: 54px;">
@@ -162,6 +162,7 @@
             </table>
         </div>
     </div>
+    <div id="inventory-detail-paging" class="p-3 border-top d-print-none inventory-print-hidden"></div>
 </div>
 
 <!-- Chữ ký biên bản (Hiển thị khi in phiếu) -->
@@ -192,7 +193,37 @@
     <script>
         (() => {
             const button = document.getElementById('printInventoryReceipt');
+            const pagerHost = document.getElementById('inventory-detail-paging');
+            const rows = Array.from(document.querySelectorAll('[data-inventory-item-row]'));
             const clearPrintMode = () => document.body.classList.remove('inventory-document-print');
+
+            if (pagerHost && window.CmsPagination) {
+                const pageSize = 10;
+                const pager = window.CmsPagination.create(pagerHost, {
+                    loadPage: async query => {
+                        const page = Math.max(1, Number(query.page) || 1);
+                        const totalCount = rows.length;
+                        const totalPages = Math.ceil(totalCount / pageSize);
+                        const safePage = totalPages ? Math.min(page, totalPages) : 1;
+                        const start = (safePage - 1) * pageSize;
+                        const items = rows.slice(start, start + pageSize).map((_, index) => start + index);
+                        return {
+                            items,
+                            page: safePage,
+                            pageSize,
+                            totalCount,
+                            totalPages,
+                            hasNextPage: safePage < totalPages,
+                            hasPreviousPage: totalPages > 0 && safePage > 1
+                        };
+                    },
+                    render: data => {
+                        const visible = new Set(data.items);
+                        rows.forEach((row, index) => row.classList.toggle('inventory-page-hidden', !visible.has(index)));
+                    }
+                });
+                pager.go(1);
+            }
 
             button?.addEventListener('click', () => {
                 document.body.classList.add('inventory-document-print');
