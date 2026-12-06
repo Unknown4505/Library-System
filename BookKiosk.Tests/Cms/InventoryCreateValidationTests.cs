@@ -106,7 +106,7 @@ public sealed class InventoryCreateValidationTests
         var employees = File.ReadAllText(Path.Combine(root, "BookKiosk.CMS", "wwwroot", "js", "employees.js"));
 
         inventory.Should().NotContain("parsed?.valid ? parsed.value : 0");
-        inventory.Should().Contain("invalidPriceBookIds.add(bookId)");
+        inventory.Should().Contain("draftInputState.reject('price', bookId,");
         inventory.Should().Contain("validateDraftInputs()");
         employees.Should().Contain("password: rawValue('account-password')");
         employees.Should().Contain("confirmPassword: rawValue('account-confirm-password')");
