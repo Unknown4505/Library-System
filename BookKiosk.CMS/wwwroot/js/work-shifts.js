@@ -254,14 +254,17 @@
         }, { statusId: 'hr-list-status' });
     } else {
         const navigateBack = () => { if (!(dirty || shiftDirty) || window.confirm('Có thay đổi chưa lưu. Rời trang?')) location.href = returnUrl; };
-        const actionOptions = event => ({
-            button: event.currentTarget,
-            mutation: true,
-            setBusy: active => { mutationPending = active; updateActions(); },
-            isDisabled: () => { updateActions(); return event.currentTarget.disabled; }
-        });
-        const markUncertain = error => {
-            if (error?.status && error.status < 500) return;
+        const actionOptions = event => {
+            const button = event.currentTarget;
+            return {
+                button,
+                mutation: true,
+                setBusy: active => { mutationPending = active; updateActions(); },
+                isDisabled: () => { updateActions(); return button.disabled; }
+            };
+        };
+        const markUncertain = (error, force = false) => {
+            if (!force && error?.status && error.status < 500) return;
             requiresReload = true;
             get('shift-load-actions').hidden = false;
             get('shift-load-retry').textContent = pageMode === 'create' ? 'Kiểm tra danh sách ca' : 'Tải lại ca';
@@ -272,13 +275,17 @@
         };
         const mutate = async action => {
             let requestAttempted = false;
+            let mutationSucceeded = false;
             const mutationRequest = async (url, options) => {
                 requestAttempted = true;
-                return request(url, options);
+                const result = await request(url, options);
+                mutationSucceeded = true;
+                return result;
             };
             try { return await action(mutationRequest); }
             catch (error) {
-                if (requestAttempted) markUncertain(error);
+                if (mutationSucceeded) markUncertain(error, true);
+                else if (requestAttempted) markUncertain(error);
                 throw error;
             }
         };
@@ -345,7 +352,11 @@
             if (!shiftName) throw new FieldError('shift-name', 'Nhập tên ca.'); if (!workDate) throw new FieldError('shift-date', 'Chọn ngày làm việc.'); if (!start) throw new FieldError('shift-start', 'Nhập giờ bắt đầu.'); if (!end || start === end) throw new FieldError('shift-end', 'Giờ kết thúc phải khác giờ bắt đầu.');
             const creating = mode === 'create';
             const saved = await mutationRequest(creating ? '/WorkShifts/Create' : `/WorkShifts/Edit/${selected.workShiftId}`, { payload: { shiftName, workDate, startTime: `${start}:00`, endTime: `${end}:00` } });
-            if (creating) { location.replace(`/WorkShifts/Edit/${saved.workShiftId}?returnUrl=${encodeURIComponent(returnUrl)}`); return; }
+            if (creating) {
+                if (!Number.isSafeInteger(Number(saved?.workShiftId)) || Number(saved.workShiftId) <= 0)
+                    throw new Error('Máy chủ không trả về mã ca vừa tạo hợp lệ. Hãy kiểm tra danh sách ca.');
+                location.replace(`/WorkShifts/Edit/${saved.workShiftId}?returnUrl=${encodeURIComponent(returnUrl)}`); return;
+            }
             shiftDirty = false;
             const official = await authoritativeRecord(selected.workShiftId);
             await editShift(official, official.status === 1 ? 'edit' : 'read'); notice('hr-form-status', 'Đã lưu ca.');

@@ -165,12 +165,15 @@
             get('salary-save').disabled = paid || editorUnavailable;
             get('salary-pay').disabled = paid || editorUnavailable || !detailVerified || dirty;
         };
-        const mutationOptions = event => ({
-            button: event.currentTarget,
-            mutation: true,
-            setBusy: active => { mutationPending = active; updateActions(); },
-            isDisabled: () => { updateActions(); return event.currentTarget.disabled; }
-        });
+        const mutationOptions = event => {
+            const button = event.currentTarget;
+            return {
+                button,
+                mutation: true,
+                setBusy: active => { mutationPending = active; updateActions(); },
+                isDisabled: () => { updateActions(); return button.disabled; }
+            };
+        };
         const authoritativeRecord = async id => {
             const record = await request(`/SalaryPayments/Data/${id}`);
             if (Number(record.salaryPaymentId) !== Number(id)) throw new Error('Máy chủ trả về phiếu lương không khớp yêu cầu.');
@@ -186,16 +189,20 @@
         };
         const mutate = async action => {
             let requestAttempted = false;
+            let mutationSucceeded = false;
             const mutationRequest = async (url, options) => {
                 requestAttempted = true;
-                return request(url, options);
+                const result = await request(url, options);
+                mutationSucceeded = true;
+                return result;
             };
             try { return await action(mutationRequest); }
             catch (error) {
-                if (requestAttempted && (!error?.status || error.status >= 500))
-                    requireReload(isCreatePage
+                const recoveryMessage = isCreatePage
                         ? 'Không xác định được phiếu lương đã được tạo hay chưa. Hãy kiểm tra danh sách phiếu lương trước khi thực hiện lại.'
-                        : 'Không xác định được thao tác đã được máy chủ ghi nhận hay chưa. Hãy tải lại phiếu lương trước khi thử lại.', error);
+                        : 'Không xác định được thao tác đã được máy chủ ghi nhận hay chưa. Hãy tải lại phiếu lương trước khi thử lại.';
+                if (mutationSucceeded) requireReload(recoveryMessage, error);
+                else if (requestAttempted && (!error?.status || error.status >= 500)) requireReload(recoveryMessage, error);
                 throw error;
             }
         };
@@ -262,7 +269,11 @@
             }
             const creating = isCreatePage;
             const saved = await mutationRequest(creating ? '/SalaryPayments/Create' : `/SalaryPayments/Edit/${selected.salaryPaymentId}`, { payload });
-            if (creating) { location.replace(`/SalaryPayments/Edit/${saved.salaryPaymentId}?returnUrl=${encodeURIComponent(returnUrl)}`); return; }
+            if (creating) {
+                if (!Number.isSafeInteger(Number(saved?.salaryPaymentId)) || Number(saved.salaryPaymentId) <= 0)
+                    throw new Error('Máy chủ không trả về mã phiếu lương vừa tạo hợp lệ. Hãy kiểm tra danh sách phiếu lương.');
+                location.replace(`/SalaryPayments/Edit/${saved.salaryPaymentId}?returnUrl=${encodeURIComponent(returnUrl)}`); return;
+            }
             const official = await authoritativeRecord(selected.salaryPaymentId);
             dirty = false; requiresReload = false; await editSalary(official); updateActions();
             notice('hr-form-status', 'Đã lưu phiếu nháp. Kiểm tra số thực nhận trước khi ghi nhận đã trả.');
@@ -277,6 +288,8 @@
                 if (error.status === 409) requireReload('Phiếu lương đã được thay đổi. Vui lòng tải lại dữ liệu và kiểm tra số tiền thực nhận trước khi xác nhận trả lương.', error);
                 throw error;
             }
+            if (!Number.isSafeInteger(Number(saved?.salaryPaymentId)) || Number(saved.salaryPaymentId) <= 0)
+                throw new Error('Máy chủ không trả về mã phiếu lương hợp lệ. Hãy tải lại phiếu lương.');
             const official = await authoritativeRecord(saved.salaryPaymentId);
             dirty = false; requiresReload = false; await editSalary(official); updateActions(); notice('hr-form-status', 'Đã ghi nhận trả lương.');
         }), mutationOptions(event)));

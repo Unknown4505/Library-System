@@ -156,9 +156,12 @@
             if (!focused) get(options.statusId ?? 'hr-form-status')?.focus();
         } finally {
             if (mutation && activeMutation === mutation) activeMutation = null;
-            options.setBusy?.(false);
-            if (target) target.disabled = options.isDisabled?.() ?? false;
-            root.removeAttribute('aria-busy');
+            try {
+                options.setBusy?.(false);
+                if (target) target.disabled = options.isDisabled?.() ?? false;
+            } finally {
+                root.removeAttribute('aria-busy');
+            }
         }
     }
 
