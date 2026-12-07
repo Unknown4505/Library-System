@@ -102,6 +102,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Tiêu đề & Trạng thái hoàn tất -->
@@ -115,11 +116,11 @@
 
                 <TextBlock Text="Thanh toán thành công!" FontSize="48" FontWeight="Bold" Foreground="#2c3e50" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                 
-                <!-- Khi in PDF thành công: Hiện Countdown đếm ngược tự về trang chủ -->
+                <!-- Trạng thái chuẩn bị PDF; không tự mở viewer -->
                 <TextBlock Text="{Binding CountdownText}" FontSize="20" FontWeight="Bold" Foreground="#27ae60" HorizontalAlignment="Center"
                            Visibility="{Binding IsPdfNormalSuccess, Converter={StaticResource BoolToVis}}"/>
 
-                <!-- Khi tạo/in PDF gặp lỗi: Thông báo thân thiện và cho phép thử lại hoặc về trang chủ -->
+                <!-- Khi tạo PDF gặp lỗi: cho phép thử lại hoặc về trang chủ -->
                 <StackPanel Visibility="{Binding IsPdfGenerationError, Converter={StaticResource BoolToVis}}" HorizontalAlignment="Center" Margin="0,5,0,0">
                     <TextBlock Text="{Binding PdfErrorMessage}" FontSize="18" FontWeight="SemiBold" Foreground="#e74c3c" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -136,7 +137,7 @@
                             </Button.Resources>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="🔄 " FontSize="18" VerticalAlignment="Center"/>
-                                <TextBlock Text="Thử lại in PDF" VerticalAlignment="Center"/>
+                                <TextBlock Text="Thử lại tạo PDF" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
@@ -184,11 +185,11 @@
                             <TextBlock Text="{Binding Receipt.EmployeeDisplay}" ToolTip="Nhân viên phụ trách" TextWrapping="Wrap" Foreground="#7f8c8d"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                            <TextBlock Text="ĐÃ IN HÓA ĐƠN" FontSize="18" FontWeight="Bold" Foreground="#27ae60"
+                            <TextBlock Text="PDF ĐÃ SẴN SÀNG" FontSize="18" FontWeight="Bold" Foreground="#27ae60"
                                        Visibility="{Binding IsPdfNormalSuccess, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock Text="ĐANG XUẤT HÓA ĐƠN..." FontSize="18" FontWeight="Bold" Foreground="#3498db"
+                            <TextBlock Text="ĐANG TẠO PDF..." FontSize="18" FontWeight="Bold" Foreground="#3498db"
                                        Visibility="{Binding IsPdfCreating, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock Text="CHƯA XUẤT FILE IN" FontSize="18" FontWeight="Bold" Foreground="#e67e22"
+                            <TextBlock Text="CHƯA TẠO ĐƯỢC PDF" FontSize="18" FontWeight="Bold" Foreground="#e67e22"
                                        Visibility="{Binding IsPdfGenerationError, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
                     </Grid>
@@ -249,14 +250,20 @@
                                 <TextBlock Text="{Binding Receipt.SubTotal, StringFormat='{}{0:N0} đ'}" FontSize="18" Foreground="#2c3e50" HorizontalAlignment="Right"/>
                             </Grid>
 
-                            <Grid Margin="0,0,0,8" Visibility="{Binding Receipt.DiscountAmount, Converter={StaticResource DecimalGreaterThanZeroToVisibilityConverter}}">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Khuyến mãi" FontSize="18" Foreground="#e67e22"/>
-                                    <TextBlock Text="{Binding Receipt.PromotionName, StringFormat=' - {0}'}" FontSize="18" FontWeight="SemiBold" Foreground="#e67e22"/>
-                                    <TextBlock Text="{Binding Receipt.PromotionType, Converter={StaticResource PromotionTypeToStringConverter}, ConverterParameter=Parens, StringFormat=' {0}'}" FontSize="16" Foreground="#d35400" FontStyle="Italic" Margin="6,0,0,0"/>
-                                </StackPanel>
-                                <TextBlock Text="{Binding Receipt.DiscountAmount, StringFormat='-{0:N0} đ'}" FontSize="18" FontWeight="Bold" Foreground="#e67e22" HorizontalAlignment="Right"/>
-                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Receipt.AppliedPromotions}" Margin="0,0,0,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding PromotionType, Converter={StaticResource PromotionTypeToStringConverter}}" FontSize="17" Foreground="#e67e22"/>
+                                                <TextBlock Text="{Binding PromotionName, StringFormat=' - {0}'}" FontSize="17" FontWeight="SemiBold" Foreground="#e67e22"/>
+                                                <TextBlock Text="{Binding VoucherCode, StringFormat=' ({0})'}" FontSize="16" Foreground="#d35400"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding DiscountAmount, StringFormat='-{0:N0} đ'}" FontSize="17" FontWeight="Bold" Foreground="#e67e22" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
                             <Grid Margin="0,0,0,12">
                                 <TextBlock Text="{Binding Receipt.PointsUsed, StringFormat='Điểm thành viên ({0} điểm):'}" FontSize="18" Foreground="#2980b9"/>
@@ -274,6 +281,12 @@
                     </Border>
                 </Grid>
             </Border>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                <Button Content="IN HÓA ĐƠN PDF" Command="{Binding OpenReceiptPdfCommand}"
+                        Height="72" MinWidth="300" FontSize="24" FontWeight="Bold" Background="#3498db" Foreground="White" Margin="0,0,24,0" Focusable="False"/>
+                <Button Content="VỀ TRANG CHỦ" Command="{Binding GoHomeCommand}"
+                        Height="72" MinWidth="300" FontSize="24" FontWeight="Bold" Background="#34495e" Foreground="White" Focusable="False"/>
+            </StackPanel>
         </Grid>
     </Grid>
 </Page>

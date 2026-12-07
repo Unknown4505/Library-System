@@ -171,6 +171,10 @@ public class MockBookKioskApiClient : IBookKioskApiClient
             PromotionType = code == null ? PromotionType.OrderDiscount : PromotionType.VoucherDiscount,
             AppliedTierLevel = code == null ? 2 : null, AppliedMinOrderValue = code == null ? 300000m : 100000m,
             DiscountAmount = discount, PointsUsedAmount = points, TotalAmount = subTotal - discount - points,
+            OrderDiscountAmount = discount, AutomaticDiscountAmount = discount, AutomaticDiscountRate = discount / subTotal,
+            VoucherAllowed = true, RemainingBeforePoints = subTotal - discount,
+            MaxPointsAllowed = 100, PointsUsed = request.PointsToUse, CheckoutEligible = true,
+            QuoteToken = "MOCK-QUOTE",
             NextTierMinOrderValue = code == null ? 500000m : null,
             RemainingAmountToNextTier = code == null ? 200000m : null, VoucherValid = code == null ? null : true
         }));

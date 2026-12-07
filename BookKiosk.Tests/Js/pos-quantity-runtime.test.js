@@ -80,6 +80,9 @@ function createDocument() {
         'draftPayCash', 'draftPayQR'
     ];
     ids.forEach(id => elements.set(id, new FakeElement()));
+    elements.get('draftPayCash').value = 'Cash';
+    elements.get('draftPayCash').checked = true;
+    elements.get('draftPayQR').value = 'QR';
 
     return {
         activeElement: new FakeElement('body'),
@@ -88,6 +91,11 @@ function createDocument() {
         getElementById: id => elements.get(id) || null,
         querySelector(selector) {
             if (selector === '.modal.show' || selector === 'input[name="__RequestVerificationToken"]') return null;
+            if (selector === 'input[name="draftPaymentMethod"]:checked') {
+                return elements.get('draftPayQR').checked
+                    ? elements.get('draftPayQR')
+                    : elements.get('draftPayCash');
+            }
             return null;
         },
         querySelectorAll(selector) {
@@ -139,6 +147,18 @@ function loadProductionPos(options = {}) {
                 return { ok: true, json: async () => ({ success: true, data: options.book }) };
             if (url.startsWith('/Pos/LookupMember?') && options?.member)
                 return { ok: true, json: async () => ({ success: true, data: options.member }) };
+            if (url === '/Pos/CheckoutPreview') {
+                const payload = JSON.parse(requestOptions.body);
+                return { ok: true, json: async () => ({ success: true, data: {
+                    checkoutEligible: true,
+                    quoteToken: JSON.stringify(payload),
+                    automaticDiscountAmount: 0,
+                    automaticDiscountRate: 0,
+                    discountAmount: 0,
+                    totalAmount: payload.items.reduce((sum, item) => sum + item.quantity * 50000, 0),
+                    maxPointsAllowed: 0
+                } }) };
+            }
             return { ok: false, status: 503, json: async () => ({}) };
         }
     };
@@ -255,9 +275,16 @@ async function run() {
     assert.equal(document.getElementById('btnCheckoutOrder').disabled, false);
 
     await document.getElementById('btnCheckoutOrder').click();
-    assert.equal(requests.length, 1, 'A valid cart must issue exactly one checkout request.');
-    assert.equal(requests[0].url, '/Pos/Checkout');
-    assert.deepEqual(JSON.parse(requests[0].options.body).items, [{ bookId: 17, quantity: 3 }]);
+    assert.equal(requests.length, 1, 'The first click must obtain an authoritative preview.');
+    assert.equal(requests[0].url, '/Pos/CheckoutPreview');
+    await document.getElementById('btnCheckoutOrder').click();
+    assert.equal(requests.length, 3, 'The confirmed click must revalidate pricing before checkout.');
+    assert.equal(requests[1].url, '/Pos/CheckoutPreview');
+    assert.equal(requests[2].url, '/Pos/Checkout');
+    const checkoutPayload = JSON.parse(requests[2].options.body);
+    assert.deepEqual(checkoutPayload.items, [{ bookId: 17, quantity: 3 }]);
+    assert.equal(checkoutPayload.paymentMethod, 'Cash');
+    assert.ok(checkoutPayload.acceptedQuoteToken);
 
     findQuantityButton(document, '+').listeners.click();
     assert.deepEqual(
@@ -285,12 +312,17 @@ async function run() {
     await Promise.resolve();
     assert.equal(multi.requests.length, 0, 'Retry must scan every row and block when one recovered row is still overstocked.');
     findQuantityInputFor(multi.document, 18).value = '2';
+    multi.document.getElementById('draftPayCash').checked = false;
+    multi.document.getElementById('draftPayQR').checked = true;
     await multi.document.getElementById('btnCheckoutOrder').click();
-    assert.equal(multi.requests.length, 1);
-    assert.deepEqual(JSON.parse(multi.requests[0].options.body).items, [
+    await multi.document.getElementById('btnCheckoutOrder').click();
+    assert.equal(multi.requests.length, 3);
+    const multiPayload = JSON.parse(multi.requests[2].options.body);
+    assert.deepEqual(multiPayload.items, [
         { bookId: 17, quantity: 1 },
         { bookId: 18, quantity: 2 }
     ]);
+    assert.equal(multiPayload.paymentMethod, 'QR');
 
     const saved = new Map();
     const storage = {
@@ -306,9 +338,8 @@ async function run() {
     const pointsInput = firstVisit.document.getElementById('posPointsToUseInput');
     pointsInput.value = '5';
     pointsInput.listeners.input();
-    const promotion = firstVisit.document.getElementById('posPromotionSelect');
-    promotion.options = [{ value: '' }, { value: '72' }];
-    promotion.value = '72';
+    const voucher = firstVisit.document.getElementById('posVoucherCode');
+    voucher.value = 'SAVE10';
     firstVisit.document.getElementById('draftPayQR').checked = true;
     firstVisit.PosApp.CartModule.addItemFromApi(baseBook);
     findQuantityInput(firstVisit.document).value = '4';
@@ -317,12 +348,12 @@ async function run() {
     assert.deepEqual(draft.items, [{ barcode: baseBook.barcode, quantity: 4 }]);
     assert.equal(draft.context.memberId, member.memberId);
     assert.equal(draft.context.pointsToUse, 5);
-    assert.equal(draft.context.promotionId, '72');
+    assert.equal(draft.context.promotionId, undefined, 'V9 drafts must not persist a legacy promotion selection.');
+    assert.equal(draft.context.voucherCode, 'SAVE10');
     assert.equal(draft.context.paymentMethod, 'QR');
 
     const secondVisit = loadProductionPos({ storage, member,
         book: { ...baseBook, sellingPrice: 60000, availableStock: 3 } });
-    secondVisit.document.getElementById('posPromotionSelect').options = [{ value: '' }, { value: '72' }];
     await secondVisit.PosApp.CartModule.restoreDraft();
     assert.ok(secondVisit.messages.some(item => item.message.includes('Đã khôi phục 1 đầu sách')));
     assert.deepEqual(snapshotCart(secondVisit.PosApp.CartModule), [{ bookId: 17, quantity: 4 }]);
@@ -331,7 +362,7 @@ async function run() {
         'Restored quantity must be checked against current stock.');
     assert.equal(secondVisit.PosApp.MemberModule.getMemberId(), member.memberId);
     assert.equal(secondVisit.PosApp.MemberModule.getPointsToUse(), 5);
-    assert.equal(secondVisit.document.getElementById('posPromotionSelect').value, '72');
+    assert.equal(secondVisit.document.getElementById('posVoucherCode').value, 'SAVE10');
     assert.equal(secondVisit.document.getElementById('draftPayQR').checked, true);
     findQuantityInput(secondVisit.document).value = '3';
     assert.equal(secondVisit.PosApp.CartModule.commitPendingQuantityEdits(), true);
@@ -364,11 +395,13 @@ async function run() {
     zeroPointVisit.PosApp.CartModule.addItemFromApi(baseBook);
     zeroPointVisit.document.getElementById('posMemberPhoneInput').value = zeroPointMember.phoneNumber;
     await zeroPointVisit.document.getElementById('btnCheckoutOrder').click();
+    await zeroPointVisit.document.getElementById('btnCheckoutOrder').click();
     assert.deepEqual(zeroPointVisit.requests.map(request => request.url), [
-        `/Pos/LookupMember?phone=${zeroPointMember.phoneNumber}`, '/Pos/Checkout'
+        `/Pos/LookupMember?phone=${zeroPointMember.phoneNumber}`,
+        '/Pos/CheckoutPreview', '/Pos/CheckoutPreview', '/Pos/Checkout'
     ], 'Checkout must resolve a typed zero-point member before creating the order.');
-    assert.equal(JSON.parse(zeroPointVisit.requests[1].options.body).memberId, zeroPointMember.memberId);
-    assert.equal(JSON.parse(zeroPointVisit.requests[1].options.body).pointsToUse, 0);
+    assert.equal(JSON.parse(zeroPointVisit.requests[3].options.body).memberId, zeroPointMember.memberId);
+    assert.equal(JSON.parse(zeroPointVisit.requests[3].options.body).pointsToUse, 0);
 
     const pointsVisit = loadProductionPos({ member });
     pointsVisit.PosApp.MemberModule.init();
@@ -377,6 +410,8 @@ async function run() {
     pointsVisit.document.getElementById('posMemberPhoneInput').value = member.phoneNumber;
     await pointsVisit.document.getElementById('btnLookupMember').click();
     pointsVisit.document.getElementById('posPointsToUseInput').value = '5';
+    pointsVisit.document.getElementById('posPointsToUseInput').listeners.input();
+    await pointsVisit.document.getElementById('btnCheckoutOrder').click();
     await pointsVisit.document.getElementById('btnCheckoutOrder').click();
     const pointsPayload = JSON.parse(pointsVisit.requests.at(-1).options.body);
     assert.equal(pointsPayload.memberId, member.memberId);

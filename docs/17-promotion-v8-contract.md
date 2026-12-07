@@ -1,5 +1,7 @@
 # Promotion V8.0 Contract
 
+> Superseded for checkout by [Promotion V9.0](19-promotion-v9-contract.md). The V8 one-promotion-per-order rule is historical and must not be applied to new POS/Kiosk orders.
+
 > Canonical business and integration contract for three-tier order discounts and vouchers. ProductDiscount V7.1 remains compatible. Runtime acceptance is not implied by this document.
 
 ## 1. Promotion types

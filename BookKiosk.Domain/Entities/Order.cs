@@ -39,6 +39,7 @@ public class Order : BaseEntity
     public Promotion? Promotion { get; set; }
 
     public ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
+    public ICollection<OrderAppliedPromotion> AppliedPromotions { get; set; } = new List<OrderAppliedPromotion>();
     public ICollection<PaymentTransaction> PaymentTransactions { get; set; } = new List<PaymentTransaction>();
     public VoucherRedemption? VoucherRedemption { get; set; }
 }

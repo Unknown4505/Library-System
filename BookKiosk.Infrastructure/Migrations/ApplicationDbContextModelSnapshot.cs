@@ -570,6 +570,54 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.ToTable("Orders");
                 });
 
+            modelBuilder.Entity("BookKiosk.Domain.Entities.OrderAppliedPromotion", b =>
+                {
+                    b.Property<int>("OrderAppliedPromotionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OrderAppliedPromotionId"));
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MinOrderValueAtTime")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PromotionNameAtTime")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("PromotionTypeAtTime")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TierLevelAtTime")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VoucherCodeAtTime")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("OrderAppliedPromotionId");
+
+                    b.HasIndex("PromotionId");
+
+                    b.HasIndex("OrderId", "PromotionTypeAtTime")
+                        .IsUnique();
+
+                    b.ToTable("OrderAppliedPromotions");
+                });
+
             modelBuilder.Entity("BookKiosk.Domain.Entities.OrderDetail", b =>
                 {
                     b.Property<int>("OrderId")
@@ -817,9 +865,9 @@ namespace BookKiosk.Infrastructure.Migrations
 
                     b.ToTable("PromotionVoucherDiscounts", t =>
                         {
-                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_DiscountAmount", "[DiscountAmount] > 0");
-
                             t.HasCheckConstraint("CK_PromotionVoucherDiscounts_Benefit", "[DiscountAmount] < [MinOrderValue]");
+
+                            t.HasCheckConstraint("CK_PromotionVoucherDiscounts_DiscountAmount", "[DiscountAmount] > 0");
 
                             t.HasCheckConstraint("CK_PromotionVoucherDiscounts_MemberLimit", "[PerMemberLimit] IS NULL OR [MemberOnly] = 1");
 
@@ -1238,6 +1286,24 @@ namespace BookKiosk.Infrastructure.Migrations
                     b.Navigation("Promotion");
                 });
 
+            modelBuilder.Entity("BookKiosk.Domain.Entities.OrderAppliedPromotion", b =>
+                {
+                    b.HasOne("BookKiosk.Domain.Entities.Order", "Order")
+                        .WithMany("AppliedPromotions")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BookKiosk.Domain.Entities.Promotion", "Promotion")
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Promotion");
+                });
+
             modelBuilder.Entity("BookKiosk.Domain.Entities.OrderDetail", b =>
                 {
                     b.HasOne("BookKiosk.Domain.Entities.Book", "Book")
@@ -1435,6 +1501,8 @@ namespace BookKiosk.Infrastructure.Migrations
 
             modelBuilder.Entity("BookKiosk.Domain.Entities.Order", b =>
                 {
+                    b.Navigation("AppliedPromotions");
+
                     b.Navigation("OrderDetails");
 
                     b.Navigation("PaymentTransactions");

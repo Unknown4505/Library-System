@@ -137,7 +137,7 @@ public class RevenueIntegrityTests
         var work = new Mock<IUnitOfWork>();
         var orders = new Mock<IOrderRepository>();
         orders.Setup(x => x.GetBooksByIdsAsync(It.IsAny<IEnumerable<int>>())).ReturnsAsync(new Dictionary<int, Book>
-        { [1] = new Book { BookId = 1, IsActive = true, SellingPrice = price } });
+        { [1] = new Book { BookId = 1, IsActive = true, StockQuantity = 10, SellingPrice = price } });
         orders.Setup(x => x.TryIncreaseReservedQuantityAsync(1, 1)).ReturnsAsync(true);
         var promotions = new Mock<IPromotionRepository>();
         promotions.Setup(x => x.GetAllActiveAsync()).ReturnsAsync(Array.Empty<Promotion>());
@@ -156,7 +156,8 @@ public class RevenueIntegrityTests
         work.Verify(x => x.RollbackAsync(), Times.Once);
         work.Verify(x => x.CommitAsync(), Times.Never);
         orders.Verify(x => x.AddOrderAsync(It.IsAny<Order>()), Times.Never);
-        if (points > 0) members.Verify(x => x.TryDeductPointsAsync(1, 1), Times.Once);
+        orders.Verify(x => x.TryIncreaseReservedQuantityAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+        members.Verify(x => x.TryDeductPointsAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
     }
 
     [Fact]

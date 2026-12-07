@@ -282,6 +282,7 @@ namespace BookKiosk.CMS.Services
                     HttpStatusCode.InternalServerError => "Máy chủ gặp sự cố nội bộ (500).",
                     _ => $"Lỗi máy chủ HTTP {(int)response.StatusCode}: {response.ReasonPhrase}"
                 };
+                string? errorCode = null;
 
                 if (!string.IsNullOrWhiteSpace(content))
                 {
@@ -292,6 +293,10 @@ namespace BookKiosk.CMS.Services
                         {
                             errorMessage = msgProp.GetString()!;
                         }
+                        if (errDoc.RootElement.TryGetProperty("code", out var codeProp))
+                        {
+                            errorCode = codeProp.GetString();
+                        }
                     }
                     catch
                     {
@@ -299,7 +304,9 @@ namespace BookKiosk.CMS.Services
                     }
                 }
 
-                return ApiResult<T>.Fail(errorMessage, statusCode: (int)response.StatusCode);
+                var failure = ApiResult<T>.Fail(errorMessage, statusCode: (int)response.StatusCode);
+                failure.Code = errorCode;
+                return failure;
             }
             catch (Exception ex)
             {

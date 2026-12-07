@@ -35,6 +35,7 @@ namespace BookKiosk.Kiosk.ViewModels
         public ObservableCollection<CartItemModel> CartItems => _cartService.Items;
         
         public ObservableCollection<CheckoutItemDiscountDto> Items { get; } = new();
+        public ObservableCollection<AppliedPromotionDto> AppliedPromotions { get; } = new();
 
         private decimal _subTotal;
         public decimal SubTotal
@@ -207,6 +208,8 @@ namespace BookKiosk.Kiosk.ViewModels
                 SubTotal = p.SubTotal;
                 PromotionName = p.PromotionName;
                 PromotionType = p.PromotionType;
+                AppliedPromotions.Clear();
+                foreach (var promotion in p.AppliedPromotions) AppliedPromotions.Add(promotion);
                 _orderId = p.OrderId;
                 _orderCode = p.OrderCode;
                 SepayQrCodeUrl = p.SepayQrCodeUrl;

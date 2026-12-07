@@ -114,6 +114,10 @@
                     <TextBlock Text="Tổng cộng:" FontSize="28" Foreground="#7f8c8d" HorizontalAlignment="Left"/>
                     <TextBlock Text="{Binding SubTotal, StringFormat={}{0:N0} đ}" FontSize="36" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
                 </Grid>
+                <Grid Margin="0,0,0,16">
+                    <TextBlock Text="Tạm tính sau ưu đãi:" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding ProvisionalTotal, StringFormat={}{0:N0} đ}" FontSize="26" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
+                </Grid>
                 
                 <Button Content="💳 THANH TOÁN" Click="CheckoutButton_Click"
                         IsEnabled="{Binding CanCheckout}"

@@ -158,7 +158,6 @@
                 memberPhone: member.phone,
                 memberId: member.memberId,
                 pointsToUse: member.pointsToUse,
-                promotionId: document.getElementById('posPromotionSelect')?.value || '',
                 voucherCode: document.getElementById('posVoucherCode')?.value || '',
                 paymentMethod: document.getElementById('draftPayQR')?.checked ? 'QR' : 'Cash',
                 shiftId: document.getElementById('posActiveShift')?.value || '',
@@ -170,7 +169,7 @@
             if (!draftKey || draftRestoreBlocked || restoringDraft) return;
             try {
                 const context = getDraftContext();
-                if (cartItems.length === 0 && !context.memberPhone && !context.promotionId &&
+                if (cartItems.length === 0 && !context.memberPhone &&
                     !context.voucherCode && context.paymentMethod === 'Cash' && !context.shiftId) {
                     sessionStorage.removeItem(draftKey);
                 } else {
@@ -512,6 +511,7 @@
         }
 
         function renderCart(persist = true) {
+            if (PosApp.PromoModule?.clearPreview) PosApp.PromoModule.clearPreview();
             if (persist) saveDraft();
             const tbody = document.getElementById('posCartTableBody');
             const emptyRow = document.getElementById('cartEmptyRow');
@@ -529,7 +529,6 @@
                 if (badgeCount) badgeCount.textContent = '0';
                 if (subTotalDisplay) subTotalDisplay.textContent = '0 ₫';
                 if (checkoutBtn) checkoutBtn.disabled = true;
-                PosApp.PromoModule.suggestBestPromo(0);
                 return;
             }
 
@@ -664,7 +663,6 @@
                     : restoringDraft ? 'Đang khôi phục thông tin đơn tạm.' : '';
             }
 
-            PosApp.PromoModule.suggestBestPromo(subTotal);
         }
 
         async function performBookSearch() {
@@ -874,10 +872,11 @@
             }
 
             if (btnUseMax) {
-                btnUseMax.addEventListener('click', function () {
+                btnUseMax.addEventListener('click', async function () {
                     if (!currentMember) return;
-                    const maxAllowed = Math.min(100, currentMember.points || 0);
-                    pointsInput.value = maxAllowed;
+                    pointsInput.value = '0';
+                    const quote = await PosApp.PromoModule.ensureCurrentQuote();
+                    pointsInput.value = String(quote?.maxPointsAllowed ?? 0);
                     handlePointsInputChange();
                 });
             }
@@ -1005,13 +1004,8 @@
             let pts = parseInt(pointsInput.value, 10);
             if (isNaN(pts) || pts < 0) pts = 0;
 
-            const maxAllowed = currentMember ? Math.min(100, currentMember.points || 0) : 0;
-            if (pts > maxAllowed) {
-                pts = maxAllowed;
-                pointsInput.value = pts;
-            }
-
             previewSpan.textContent = `${pts} điểm = ${formatMoneyVnd(pts * 1000)}`;
+            PosApp.PromoModule?.clearPreview?.();
             PosApp.CartModule.saveDraft();
         }
 
@@ -1156,40 +1150,40 @@
     // 4. PROMO MODULE: Chọn Khuyến mãi Hóa đơn & Gợi ý KM tốt nhất
     // ====================================================================
     PosApp.PromoModule = (function () {
+        let acceptedQuote = null;
+        let requestVersion = 0;
         function init() {
-            const selectEl = document.getElementById('posPromotionSelect');
             const voucher = document.getElementById('posVoucherCode');
-            if (selectEl) {
-                selectEl.addEventListener('change', function () {
-                    clearPreview();
-                    PosApp.CartModule.saveDraft();
-                    PosApp.ScanModule.refocusScanner();
-                });
-            }
             voucher?.addEventListener('input', () => {
                 voucher.value = voucher.value.toUpperCase();
-                if (voucher.value.trim() && selectEl) selectEl.value = '';
                 clearPreview();
                 PosApp.CartModule.saveDraft();
             });
             document.getElementById('btnClearVoucher')?.addEventListener('click', () => {
                 voucher.value = ''; clearPreview(); PosApp.CartModule.saveDraft(); PosApp.ScanModule.refocusScanner();
             });
-            document.getElementById('btnApplyPromotionPreview')?.addEventListener('click', preview);
+            document.getElementById('btnApplyPromotionPreview')?.addEventListener('click', () => preview());
         }
 
         function clearPreview() {
+            requestVersion++;
+            acceptedQuote = null;
             const state = document.getElementById('promotionPreviewState');
             if (state) { state.textContent = 'Báo giá do Backend xác nhận; Checkout sẽ kiểm tra lại.'; state.className = 'form-text'; }
+            ['posProductDiscount', 'posOrderDiscount', 'posVoucherDiscount', 'posPointsDiscount', 'posPreviewTotal']
+                .forEach(id => {
+                    const element = document.getElementById(id);
+                    if (element) element.textContent = '—';
+                });
         }
 
         async function preview() {
+            const version = ++requestVersion;
             const state = document.getElementById('promotionPreviewState');
             const items = PosApp.CartModule.getItems();
             if (!items.length) { if (state) state.textContent = 'Giỏ hàng đang trống.'; return; }
             const payload = {
-                memberId: PosApp.MemberModule.getMemberId(),
-                promotionId: getSelectedPromotionId(), voucherCode: getVoucherCode(),
+                memberId: PosApp.MemberModule.getMemberId(), voucherCode: getVoucherCode(),
                 pointsToUse: PosApp.MemberModule.getPointsToUse(), items: items
             };
             try {
@@ -1199,82 +1193,60 @@
                 const result = await response.json();
                 if (!result.success || !result.data) throw new Error(result.message || 'Không thể áp dụng ưu đãi.');
                 const data = result.data;
+                if (version !== requestVersion) return null;
+                acceptedQuote = data.checkoutEligible ? data : null;
                 const next = data.remainingAmountToNextTier > 0
                     ? `; mua thêm ${Number(data.remainingAmountToNextTier).toLocaleString('vi-VN')} đ để đạt mức tiếp theo`
                     : '';
                 if (state) {
-                    state.textContent = `${data.promotionName || 'Không có khuyến mãi'}; giảm ${Number(data.discountAmount).toLocaleString('vi-VN')} đ; thực trả ${Number(data.totalAmount).toLocaleString('vi-VN')} đ${next}`;
-                    state.className = 'form-text text-success';
+                    state.textContent = data.voucherValidation?.requested && !data.voucherValidation?.isValid
+                        ? data.voucherValidation.message
+                        : `Tự động giảm ${Number(data.automaticDiscountAmount).toLocaleString('vi-VN')} đ (${(Number(data.automaticDiscountRate) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%); tổng giảm KM ${Number(data.discountAmount).toLocaleString('vi-VN')} đ; thực trả ${Number(data.totalAmount).toLocaleString('vi-VN')} đ${next}`;
+                    state.className = data.checkoutEligible ? 'form-text text-success' : 'form-text text-danger';
                 }
+                setMoney('posProductDiscount', data.productDiscountAmount);
+                setMoney('posOrderDiscount', data.orderDiscountAmount);
+                setMoney('posVoucherDiscount', data.voucherDiscountAmount);
+                setMoney('posPointsDiscount', data.pointsUsedAmount);
+                setMoney('posPreviewTotal', data.totalAmount);
+                const points = document.getElementById('posPointsToUseInput');
+                if (points) points.max = String(data.maxPointsAllowed ?? 0);
+                return data;
             } catch (error) {
+                if (version === requestVersion) acceptedQuote = null;
                 if (state) { state.textContent = error.message || 'Không thể kiểm tra ưu đãi.'; state.className = 'form-text text-danger'; }
+                return null;
             }
         }
 
-        function suggestBestPromo(currentSubTotal) {
-            const selectEl = document.getElementById('posPromotionSelect');
-            const badgeEl = document.getElementById('promoSuggestionBadge');
-            const nameEl = document.getElementById('promoSuggestedName');
-
-            if (!selectEl || !badgeEl || !nameEl) return;
-
-            let bestOption = null;
-            let maxDiscount = 0;
-
-            Array.from(selectEl.options).forEach(opt => {
-                if (!opt.value) return;
-                const promoType = parseInt(opt.getAttribute('data-promo-type'), 10) || 1;
-                // Chỉ gợi ý khuyến mãi Type 1 (OrderDiscount), không tự tính gợi ý cho Type 2
-                if (promoType !== 1) return;
-
-                const minVal = parseFloat(opt.getAttribute('data-min-value')) || 0;
-                const discount = parseFloat(opt.getAttribute('data-discount')) || 0;
-
-                if (currentSubTotal >= minVal && discount > maxDiscount) {
-                    maxDiscount = discount;
-                    bestOption = opt;
-                }
-            });
-
-            if (bestOption) {
-                nameEl.textContent = bestOption.text;
-                badgeEl.classList.remove('d-none');
-            } else {
-                badgeEl.classList.add('d-none');
-            }
+        async function ensureCurrentQuote() {
+            const previouslyAcceptedToken = acceptedQuote?.quoteToken || null;
+            const quote = await preview();
+            return {
+                quote: quote,
+                requiresConfirmation: !!quote && previouslyAcceptedToken !== quote.quoteToken
+            };
         }
 
-        function getSelectedPromotionId() {
-            if (getVoucherCode()) return null;
-            const selectEl = document.getElementById('posPromotionSelect');
-            if (!selectEl || !selectEl.value) return null;
-            return parseInt(selectEl.value, 10) || null;
+        function setMoney(id, value) {
+            const element = document.getElementById(id);
+            if (element) element.textContent = `${Number(value || 0).toLocaleString('vi-VN')} ₫`;
         }
+
         function getVoucherCode() {
             const value = document.getElementById('posVoucherCode')?.value.trim().toUpperCase();
             return value || null;
         }
 
         function restoreDraft(context) {
-            const select = document.getElementById('posPromotionSelect');
             const voucher = document.getElementById('posVoucherCode');
-            const savedPromotion = typeof context.promotionId === 'string' ? context.promotionId : '';
-            if (select && savedPromotion) {
-                if (Array.from(select.options ?? []).some(option => option.value === savedPromotion))
-                    select.value = savedPromotion;
-                else if (typeof showToast === 'function')
-                    showToast('Khuyến mãi trong đơn tạm không còn khả dụng. Vui lòng chọn lại.', 'warning');
-            }
             if (voucher && typeof context.voucherCode === 'string')
                 voucher.value = context.voucherCode.slice(0, 32).toUpperCase();
-            if (voucher?.value && select) select.value = '';
             clearPreview();
         }
 
         function reset() {
-            const select = document.getElementById('posPromotionSelect');
             const voucher = document.getElementById('posVoucherCode');
-            if (select) select.value = '';
             if (voucher) voucher.value = '';
             clearPreview();
             PosApp.CartModule.saveDraft();
@@ -1282,9 +1254,10 @@
 
         return {
             init: init,
-            suggestBestPromo: suggestBestPromo,
-            getSelectedPromotionId: getSelectedPromotionId,
             getVoucherCode: getVoucherCode,
+            ensureCurrentQuote: ensureCurrentQuote,
+            getAcceptedQuoteToken: () => acceptedQuote?.quoteToken || null,
+            clearPreview: clearPreview,
             restoreDraft: restoreDraft,
             reset: reset
         };
@@ -1597,45 +1570,64 @@
 
         async function createCounterOrder() {
             if (isSubmitting) return;
-
-            if (!PosApp.CartModule.commitPendingQuantityEdits()) {
-                if (typeof showToast === 'function') {
-                    showToast('Vui lòng sửa số lượng chưa hợp lệ trước khi tạo đơn.', 'warning');
-                }
-                return;
-            }
-
-            const items = PosApp.CartModule.getItems();
-            if (items.length === 0) {
-                if (typeof showToast === 'function') {
-                    showToast('Giỏ hàng đang trống. Vui lòng thêm sách trước khi tạo đơn.', 'warning');
-                }
-                return;
-            }
-
             isSubmitting = true;
             const checkoutBtn = document.getElementById('btnCheckoutOrder');
             const checkoutText = document.getElementById('btnCheckoutText');
             if (checkoutBtn) checkoutBtn.disabled = true;
             if (checkoutText) checkoutText.textContent = 'ĐANG TẠO ĐƠN...';
-
-            if (typeof showLoading === 'function') showLoading('Đang kết nối Backend giữ kho sách...');
-
             try {
+                if (!PosApp.CartModule.commitPendingQuantityEdits()) {
+                    if (typeof showToast === 'function') {
+                        showToast('Vui lòng sửa số lượng chưa hợp lệ trước khi tạo đơn.', 'warning');
+                    }
+                    return;
+                }
+
+                if (PosApp.CartModule.getItems().length === 0) {
+                    if (typeof showToast === 'function') {
+                        showToast('Giỏ hàng đang trống. Vui lòng thêm sách trước khi tạo đơn.', 'warning');
+                    }
+                    return;
+                }
+
                 if (!await PosApp.MemberModule.resolveForCheckout()) return;
+
+                let assignmentId = null;
+                if (document.getElementById('posActiveShift')) {
+                    assignmentId = await PosApp.AssignmentModule.validate();
+                    if (assignmentId === null) return;
+                }
+
+                if (typeof showLoading === 'function') showLoading('Đang kiểm tra báo giá hiện tại...');
+                const quoteCheck = await PosApp.PromoModule.ensureCurrentQuote();
+                const confirmedQuote = quoteCheck?.quote;
+                if (!confirmedQuote || !confirmedQuote.checkoutEligible) {
+                    if (typeof showToast === 'function') {
+                        showToast('Báo giá chưa hợp lệ. Vui lòng kiểm tra voucher và điểm sử dụng.', 'warning');
+                    }
+                    return;
+                }
+                if (quoteCheck.requiresConfirmation) {
+                    if (typeof showToast === 'function') {
+                        showToast('Báo giá đã được cập nhật. Vui lòng kiểm tra tổng tiền và bấm Tạo đơn hàng lần nữa để xác nhận.', 'warning');
+                    }
+                    return;
+                }
+
+                const items = PosApp.CartModule.getItems();
+                const paymentMethod = document.querySelector('input[name="draftPaymentMethod"]:checked')?.value === 'QR'
+                    ? 'QR' : 'Cash';
                 const payload = {
                     memberId: PosApp.MemberModule.getMemberId(),
-                    promotionId: PosApp.PromoModule.getSelectedPromotionId(),
                     voucherCode: PosApp.PromoModule.getVoucherCode(),
+                    acceptedQuoteToken: confirmedQuote.quoteToken,
                     pointsToUse: PosApp.MemberModule.getPointsToUse(),
-                    paymentMethod: document.querySelector('input[name="draftPaymentMethod"]:checked')?.value === 'QR' ? 'QR' : 'Cash',
+                    paymentMethod: paymentMethod,
                     items: items
                 };
-                if (document.getElementById('posActiveShift')) {
-                    const assignmentId = await PosApp.AssignmentModule.validate();
-                    if (assignmentId === null) return;
-                    if (assignmentId > 0) payload.assignmentId = assignmentId;
-                }
+                if (assignmentId > 0) payload.assignmentId = assignmentId;
+
+                if (typeof showLoading === 'function') showLoading('Đang kết nối Backend giữ kho sách...');
                 const response = await fetch('/Pos/Checkout', {
                     method: 'POST',
                     headers: {
@@ -1676,6 +1668,16 @@
                         toastType = 'warning';
                     } else if (statusCode === 409) {
                         toastType = 'warning';
+                        if (result.code === 'PRICING_CHANGED') {
+                            PosApp.PromoModule.clearPreview();
+                            const refreshed = await PosApp.PromoModule.ensureCurrentQuote();
+                            if (typeof showToast === 'function') {
+                                showToast(refreshed?.quote
+                                    ? 'Báo giá vừa thay đổi. Vui lòng kiểm tra lại và bấm Tạo đơn hàng lần nữa để xác nhận.'
+                                    : 'Báo giá vừa thay đổi nhưng chưa thể tải lại. Vui lòng thử kiểm tra ưu đãi.', 'warning');
+                            }
+                            return;
+                        }
                         await PosApp.AssignmentModule.refresh(true);
                     }
 
@@ -2321,7 +2323,13 @@
                 if (receipt.discountAmount > 0) {
                     discountSpan.textContent = '-' + formatMoneyVnd(receipt.discountAmount);
                     let labelText = 'Giảm khuyến mãi:';
-                    if (receipt.promotionName) {
+                    if (Array.isArray(receipt.appliedPromotions) && receipt.appliedPromotions.length) {
+                        labelText = `KM - ${receipt.appliedPromotions.map(p => {
+                            const voucher = p.voucherCode ? ` (${p.voucherCode})` : '';
+                            const tier = p.appliedTierLevel ? ` (Mức ${p.appliedTierLevel})` : '';
+                            return `${p.promotionName}${voucher}${tier}`;
+                        }).join(' + ')}:`;
+                    } else if (receipt.promotionName) {
                         let promoTypeStr = '';
                         if (receipt.promotionType === 1 || receipt.promotionType === 'OrderDiscount') {
                             promoTypeStr = ' (Hóa đơn)';

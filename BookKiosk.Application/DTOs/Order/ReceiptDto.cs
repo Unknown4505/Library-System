@@ -30,6 +30,7 @@ public sealed class ReceiptDto
     public int PointsUsed { get; set; }
     public decimal PointsUsedAmount { get; set; }
     public decimal TotalAmount { get; set; }
+    public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public PaymentMethod PaymentMethod { get; set; }
 }

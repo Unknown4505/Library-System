@@ -32,12 +32,12 @@ namespace BookKiosk.Kiosk.Services
         }
 
         /// <summary>
-        /// Theo quyết định Leader: Inactivity timer 60s CHỈ đếm tại SearchPage.
-        /// Tuyệt đối tạm dừng khi ở BookDetailPage, IdlePage, MemberPage, CheckoutPage, ReceiptPage.
+        /// Search and the paid receipt screen participate in the single global idle policy.
+        /// Receipt operations temporarily suspend this timer through ReceiptViewModel.
         /// </summary>
         private static bool IsEligiblePage(Type? pageType)
         {
-            return pageType == typeof(SearchPage);
+            return pageType == typeof(SearchPage) || pageType == typeof(ReceiptPage);
         }
 
         public void Start()
@@ -100,7 +100,8 @@ namespace BookKiosk.Kiosk.Services
 
             IsSuspended = true; // Đảm bảo chuyển Idle đúng 1 lần, không lặp lại
             
-            // Giữ nguyên hành vi hiện hành: chuyển về IdlePage (không tự xóa giỏ)
+            if (_navigationService.CurrentPageType == typeof(ReceiptPage))
+                _serviceProvider.GetRequiredService<CartService>().ClearCart();
             _navigationService.Navigate<IdlePage>();
         }
     }

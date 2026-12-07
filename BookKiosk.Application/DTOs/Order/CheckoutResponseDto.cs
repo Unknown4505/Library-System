@@ -18,6 +18,7 @@ public class CheckoutResponseDto
     public decimal TotalAmount { get; set; }
     public string SepayQrCodeUrl { get; set; } = string.Empty;
     public List<CheckoutItemDiscountDto> Items { get; set; } = new();
+    public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
 }
 
 public sealed class CheckoutItemDiscountDto

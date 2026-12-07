@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using BookKiosk.Kiosk.Controls;
 using BookKiosk.Kiosk.Models;
 using BookKiosk.Kiosk.Services;
+using BookKiosk.Kiosk.Services.Api;
 using BookKiosk.Kiosk.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -35,7 +36,8 @@ public sealed class CartViewQuantityCheckoutTests
             var viewModel = new CartViewModel(
                 cart,
                 new NavigationService(new ServiceCollection().BuildServiceProvider()),
-                dialogs);
+                dialogs,
+                new MockBookKioskApiClient());
             var view = new CartView { DataContext = viewModel };
             var editor = new TextBox
             {

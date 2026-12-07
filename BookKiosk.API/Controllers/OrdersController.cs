@@ -44,6 +44,13 @@ public class OrdersController : ControllerBase
         {
             return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message));
         }
+        catch (PricingChangedException ex)
+        {
+            return Conflict(new ApiResponseDto<CheckoutPreviewResponseDto>
+            {
+                Success = false, Code = "PRICING_CHANGED", Message = ex.Message, Data = ex.CurrentQuote
+            });
+        }
         catch (InvalidOperationException ex)
         {
             return Conflict(ApiResponseDto<object>.Error("CONFLICT", ex.Message));
@@ -136,6 +143,13 @@ public class OrdersController : ControllerBase
         catch (System.Collections.Generic.KeyNotFoundException ex)
         {
             return NotFound(ApiResponseDto<object>.Error("NOT_FOUND", ex.Message));
+        }
+        catch (PricingChangedException ex)
+        {
+            return Conflict(new ApiResponseDto<CheckoutPreviewResponseDto>
+            {
+                Success = false, Code = "PRICING_CHANGED", Message = ex.Message, Data = ex.CurrentQuote
+            });
         }
         catch (InvalidOperationException ex)
         {
