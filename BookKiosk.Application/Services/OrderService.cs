@@ -438,6 +438,16 @@ public class OrderService : IOrderService
         await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
+            Member? member = null;
+            if (request.MemberId.HasValue)
+            {
+                if (request.MemberId.Value <= 0)
+                    throw new ArgumentException("Mã thành viên không hợp lệ.");
+                member = await _memberRepository.GetByIdAsync(request.MemberId.Value);
+                if (member == null)
+                    throw new System.Collections.Generic.KeyNotFoundException("Không tìm thấy thông tin thành viên.");
+            }
+
             var responsibility = _employeeResponsibilityService is null
                 ? null
                 : await _employeeResponsibilityService.ResolvePosAsync(request.AssignmentId);
@@ -457,7 +467,7 @@ public class OrderService : IOrderService
             decimal pointsUsedAmount = pricing.Quote.PointsUsedAmount;
             if (request.PointsToUse > 0 && request.MemberId.HasValue)
             {
-                var deducted = await _memberRepository.TryDeductPointsAsync(request.MemberId.Value, request.PointsToUse);
+                var deducted = await _memberRepository.TryDeductPointsAsync(member!.MemberId, request.PointsToUse);
                 if (!deducted)
                     throw new InvalidOperationException("Thành viên không đủ số điểm để sử dụng.");
             }
@@ -616,7 +626,7 @@ public class OrderService : IOrderService
         // Idempotency: nếu đơn đã Paid, trả về hóa đơn hiện tại
         if (order.OrderStatus == OrderStatus.Paid && order.CompletedAt.HasValue)
         {
-            return BuildPosReceipt(order);
+            return await BuildPaidPosReceiptAsync(order);
         }
 
         // Chặn thẳng đơn QR tại luồng thanh toán tiền mặt
@@ -626,7 +636,7 @@ public class OrderService : IOrderService
             {
                 throw new InvalidOperationException("Đơn hàng thanh toán bằng mã QR chưa hoàn tất thanh toán qua hệ thống. Không thể chốt thanh toán tiền mặt tại quầy.");
             }
-            return BuildPosReceipt(order);
+            return await BuildPaidPosReceiptAsync(order);
         }
 
         if (order.OrderStatus == OrderStatus.Cancelled)
@@ -635,13 +645,15 @@ public class OrderService : IOrderService
         await _unitOfWork.BeginTransactionAsync();
         try
         {
-            var transitioned = await _orderRepository.TryPayOrderAsync(orderId, order.TotalAmount, DateTime.UtcNow);
+            var completedAt = DateTime.UtcNow;
+            var transitioned = await _orderRepository.TryPayOrderAsync(orderId, order.TotalAmount, completedAt);
             if (!transitioned)
             {
-                var checkOrder = await _orderRepository.GetOrderByCodeNoTrackingAsync(order.OrderCode);
+                await _unitOfWork.RollbackAsync();
+                var checkOrder = await _orderRepository.GetOrderDetailWithRelationsAsync(orderId);
                 if (checkOrder?.OrderStatus == OrderStatus.Paid)
                 {
-                    return BuildPosReceipt(order);
+                    return await BuildPaidPosReceiptAsync(checkOrder);
                 }
                 throw new InvalidOperationException("Xác nhận thanh toán thất bại do trạng thái đơn hàng đã thay đổi.");
             }
@@ -654,16 +666,16 @@ public class OrderService : IOrderService
                 await _orderRepository.DecreaseStockAndReservedQuantityAsync(item.BookId, item.Quantity);
             }
 
-            int pointsEarned = 0;
             if (order.MemberId.HasValue && order.TotalAmount >= 10000)
             {
-                pointsEarned = (int)(order.TotalAmount / 10000);
+                var pointsEarned = (int)(order.TotalAmount / 10000);
                 if (pointsEarned > 0)
                 {
                     await _memberRepository.AddPointsAsync(order.MemberId.Value, pointsEarned);
                     await _memberRepository.AddPointTransactionAsync(new PointTransaction
                     {
                         MemberId = order.MemberId.Value,
+                        OrderId = order.OrderId,
                         Points = pointsEarned,
                         Type = PointTransactionType.Earned,
                         CreatedAt = DateTime.UtcNow
@@ -685,11 +697,9 @@ public class OrderService : IOrderService
             await _unitOfWork.CommitAsync();
 
             order.OrderStatus = OrderStatus.Paid;
-            order.CompletedAt = DateTime.UtcNow;
+            order.CompletedAt = completedAt;
 
-            var receipt = BuildPosReceipt(order);
-            receipt.PointsEarned = pointsEarned > 0 ? pointsEarned : null;
-            return receipt;
+            return await BuildPaidPosReceiptAsync(order);
         }
         catch (Exception)
         {
@@ -763,6 +773,10 @@ public class OrderService : IOrderService
         if (order == null)
             throw new System.Collections.Generic.KeyNotFoundException("Không tìm thấy thông tin đơn hàng.");
 
+        var pointsEarned = order.OrderStatus == OrderStatus.Paid && order.MemberId.HasValue
+            ? await _memberRepository.GetEarnedPointsForOrderAsync(orderId)
+            : 0;
+
         string? promotionName = null;
         if (!string.IsNullOrWhiteSpace(order.PromotionNameAtTime))
         {
@@ -783,6 +797,7 @@ public class OrderService : IOrderService
             OrderStatus = order.OrderStatus,
             PaymentMethod = order.PaymentMethod,
             SubTotal = order.SubTotal,
+            PromotionId = order.PromotionId,
             DiscountAmount = order.DiscountAmount,
             PromotionName = promotionName,
             PromotionType = order.PromotionTypeAtTime ?? order.Promotion?.PromotionType,
@@ -795,8 +810,10 @@ public class OrderService : IOrderService
             CashierName = order.EmployeeNameAtTime ?? order.CreatedByUser?.FullName,
             EmployeeCode = order.EmployeeCodeAtTime,
             EmployeeName = order.EmployeeNameAtTime,
+            MemberId = order.MemberId,
             MemberName = order.Member?.FullName,
             MemberPhone = order.Member?.PhoneNumber,
+            PointsEarned = pointsEarned > 0 ? pointsEarned : null,
             ServerTime = DateTime.UtcNow,
             AppliedPromotions = MapAppliedPromotions(order),
             Items = order.OrderDetails.Select(od => new OrderDetailItemDto
@@ -866,20 +883,29 @@ public class OrderService : IOrderService
         };
     }
 
+    private async Task<PosReceiptDto> BuildPaidPosReceiptAsync(Order order)
+    {
+        var receipt = BuildPosReceipt(order);
+        if (order.OrderStatus == OrderStatus.Paid && order.MemberId.HasValue)
+        {
+            var pointsEarned = await _memberRepository.GetEarnedPointsForOrderAsync(order.OrderId);
+            receipt.PointsEarned = pointsEarned > 0 ? pointsEarned : null;
+        }
+        return receipt;
+    }
+
     private static PosReceiptDto BuildPosReceipt(Order order)
     {
         string? promotionName = null;
-        PromotionType? promotionType = null;
+        var promotionType = order.PromotionTypeAtTime ?? order.Promotion?.PromotionType;
 
         if (!string.IsNullOrWhiteSpace(order.PromotionNameAtTime))
         {
             promotionName = order.PromotionNameAtTime;
-            promotionType = order.PromotionTypeAtTime;
         }
         else if (order.PromotionId.HasValue || order.DiscountAmount > 0)
         {
             promotionName = order.Promotion?.Name ?? "Khuyến mãi";
-            promotionType = order.Promotion?.PromotionType;
         }
 
         decimal pointsUsedAmount = order.PointsUsedAmountAtTime ?? (order.PointsUsed * 1000m);
@@ -892,11 +918,14 @@ public class OrderService : IOrderService
             CashierName = order.EmployeeNameAtTime ?? order.CreatedByUser?.FullName ?? "Thu ngân",
             EmployeeCode = order.EmployeeCodeAtTime,
             EmployeeName = order.EmployeeNameAtTime,
-            MemberDisplayName = !string.IsNullOrWhiteSpace(order.Member?.FullName) ? order.Member.FullName : "Thành viên",
+            MemberDisplayName = order.MemberId.HasValue ? "Thành viên" : "Khách vãng lai",
             SubTotal = order.SubTotal,
             PromotionId = order.PromotionId,
             PromotionName = promotionName,
             PromotionType = promotionType,
+            AppliedTierLevel = order.PromotionTierLevelAtTime,
+            AppliedMinOrderValue = order.PromotionMinOrderValueAtTime,
+            VoucherCodeAtTime = order.VoucherCodeAtTime,
             DiscountAmount = order.DiscountAmount,
             PointsUsed = order.PointsUsed,
             PointsUsedAmount = pointsUsedAmount,

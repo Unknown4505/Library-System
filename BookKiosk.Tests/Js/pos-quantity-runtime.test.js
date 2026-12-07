@@ -19,6 +19,8 @@ class FakeElement {
         this.listeners = {};
         this.style = {};
         this.value = '';
+        this.checked = false;
+        this.options = [];
         this.textContent = '';
         this.disabled = false;
         this.parentElement = null;
@@ -71,9 +73,16 @@ function createDocument() {
     const ids = [
         'posCartTableBody', 'cartEmptyRow', 'cartItemCountBadge', 'posSubTotalPrice',
         'btnCheckoutOrder', 'btnCheckoutText', 'btnRetryEndpoint', 'endpointUnavailableBox',
-        'posDiscountPreview', 'posDiscountAmount', 'posFinalPricePreview'
+        'posDiscountPreview', 'posDiscountAmount', 'posFinalPricePreview',
+        'btnLookupMember', 'posMemberPhoneInput', 'posPointsToUseInput', 'pointsDeductionPreview',
+        'memberLookupFormGroup', 'selectedMemberBox', 'selectedMemberName', 'selectedMemberPhone',
+        'selectedMemberPoints', 'btnUseMaxPoints', 'posPromotionSelect', 'posVoucherCode',
+        'draftPayCash', 'draftPayQR'
     ];
     ids.forEach(id => elements.set(id, new FakeElement()));
+    elements.get('draftPayCash').value = 'Cash';
+    elements.get('draftPayCash').checked = true;
+    elements.get('draftPayQR').value = 'QR';
 
     return {
         activeElement: new FakeElement('body'),
@@ -82,6 +91,11 @@ function createDocument() {
         getElementById: id => elements.get(id) || null,
         querySelector(selector) {
             if (selector === '.modal.show' || selector === 'input[name="__RequestVerificationToken"]') return null;
+            if (selector === 'input[name="draftPaymentMethod"]:checked') {
+                return elements.get('draftPayQR').checked
+                    ? elements.get('draftPayQR')
+                    : elements.get('draftPayCash');
+            }
             return null;
         },
         querySelectorAll(selector) {
@@ -93,10 +107,17 @@ function createDocument() {
     };
 }
 
-function loadProductionPos() {
+function loadProductionPos(options = {}) {
     const document = createDocument();
+    if (options.storage) {
+        const wrapper = new FakeElement();
+        wrapper.dataset.cartScope = 'test-cashier';
+        const originalGet = document.getElementById;
+        document.getElementById = id => id === 'posWrapper' ? wrapper : originalGet(id);
+    }
     const window = { addEventListener() {}, print() {} };
     const requests = [];
+    const messages = [];
     const context = {
         window,
         document,
@@ -116,11 +137,28 @@ function loadProductionPos() {
         setTimeout(callback) { callback(); return 0; },
         clearTimeout() {},
         confirm() { return true; },
-        showToast() {},
+        sessionStorage: options.storage,
+        showToast(message, type) { messages.push({ message, type }); },
         showLoading() {},
         hideLoading() {},
-        fetch: async (url, options) => {
-            requests.push({ url, options });
+        fetch: async (url, requestOptions) => {
+            requests.push({ url, options: requestOptions });
+            if (url.startsWith('/Pos/ScanBarcode?') && options?.book)
+                return { ok: true, json: async () => ({ success: true, data: options.book }) };
+            if (url.startsWith('/Pos/LookupMember?') && options?.member)
+                return { ok: true, json: async () => ({ success: true, data: options.member }) };
+            if (url === '/Pos/CheckoutPreview') {
+                const payload = JSON.parse(requestOptions.body);
+                return { ok: true, json: async () => ({ success: true, data: {
+                    checkoutEligible: true,
+                    quoteToken: JSON.stringify(payload),
+                    automaticDiscountAmount: 0,
+                    automaticDiscountRate: 0,
+                    discountAmount: 0,
+                    totalAmount: payload.items.reduce((sum, item) => sum + item.quantity * 50000, 0),
+                    maxPointsAllowed: 0
+                } }) };
+            }
             return { ok: false, status: 503, json: async () => ({}) };
         }
     };
@@ -131,7 +169,7 @@ function loadProductionPos() {
     const scriptPath = path.resolve(__dirname, '../../BookKiosk.CMS/wwwroot/js/pos.js');
     vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), context, { filename: scriptPath });
     window.PosApp.PromoModule.suggestBestPromo = () => {};
-    return { PosApp: window.PosApp, document, requests };
+    return { PosApp: window.PosApp, document, requests, messages };
 }
 
 function findQuantityInput(document) {
@@ -237,9 +275,16 @@ async function run() {
     assert.equal(document.getElementById('btnCheckoutOrder').disabled, false);
 
     await document.getElementById('btnCheckoutOrder').click();
-    assert.equal(requests.length, 1, 'A valid cart must issue exactly one checkout request.');
-    assert.equal(requests[0].url, '/Pos/Checkout');
-    assert.deepEqual(JSON.parse(requests[0].options.body).items, [{ bookId: 17, quantity: 3 }]);
+    assert.equal(requests.length, 1, 'The first click must obtain an authoritative preview.');
+    assert.equal(requests[0].url, '/Pos/CheckoutPreview');
+    await document.getElementById('btnCheckoutOrder').click();
+    assert.equal(requests.length, 3, 'The confirmed click must revalidate pricing before checkout.');
+    assert.equal(requests[1].url, '/Pos/CheckoutPreview');
+    assert.equal(requests[2].url, '/Pos/Checkout');
+    const checkoutPayload = JSON.parse(requests[2].options.body);
+    assert.deepEqual(checkoutPayload.items, [{ bookId: 17, quantity: 3 }]);
+    assert.equal(checkoutPayload.paymentMethod, 'Cash');
+    assert.ok(checkoutPayload.acceptedQuoteToken);
 
     findQuantityButton(document, '+').listeners.click();
     assert.deepEqual(
@@ -267,14 +312,122 @@ async function run() {
     await Promise.resolve();
     assert.equal(multi.requests.length, 0, 'Retry must scan every row and block when one recovered row is still overstocked.');
     findQuantityInputFor(multi.document, 18).value = '2';
+    multi.document.getElementById('draftPayCash').checked = false;
+    multi.document.getElementById('draftPayQR').checked = true;
     await multi.document.getElementById('btnCheckoutOrder').click();
-    assert.equal(multi.requests.length, 1);
-    assert.deepEqual(JSON.parse(multi.requests[0].options.body).items, [
+    await multi.document.getElementById('btnCheckoutOrder').click();
+    assert.equal(multi.requests.length, 3);
+    const multiPayload = JSON.parse(multi.requests[2].options.body);
+    assert.deepEqual(multiPayload.items, [
         { bookId: 17, quantity: 1 },
         { bookId: 18, quantity: 2 }
     ]);
+    assert.equal(multiPayload.paymentMethod, 'QR');
 
-    console.log('PASS pos-quantity-runtime: stock refresh, recovery decrease, actual checkout guard, removal');
+    const saved = new Map();
+    const storage = {
+        getItem: key => saved.get(key) ?? null,
+        setItem: (key, value) => saved.set(key, value),
+        removeItem: key => saved.delete(key)
+    };
+    const member = { memberId: 9101, phoneNumber: '0981110001', fullName: 'Test Member', points: 20 };
+    const firstVisit = loadProductionPos({ storage, member });
+    firstVisit.PosApp.MemberModule.init();
+    firstVisit.document.getElementById('posMemberPhoneInput').value = member.phoneNumber;
+    await firstVisit.document.getElementById('btnLookupMember').click();
+    const pointsInput = firstVisit.document.getElementById('posPointsToUseInput');
+    pointsInput.value = '5';
+    pointsInput.listeners.input();
+    const voucher = firstVisit.document.getElementById('posVoucherCode');
+    voucher.value = 'SAVE10';
+    firstVisit.document.getElementById('draftPayQR').checked = true;
+    firstVisit.PosApp.CartModule.addItemFromApi(baseBook);
+    findQuantityInput(firstVisit.document).value = '4';
+    assert.equal(firstVisit.PosApp.CartModule.commitPendingQuantityEdits(), true);
+    const draft = JSON.parse(saved.get('bookkiosk.pos.draft.test-cashier'));
+    assert.deepEqual(draft.items, [{ barcode: baseBook.barcode, quantity: 4 }]);
+    assert.equal(draft.context.memberId, member.memberId);
+    assert.equal(draft.context.pointsToUse, 5);
+    assert.equal(draft.context.promotionId, undefined, 'V9 drafts must not persist a legacy promotion selection.');
+    assert.equal(draft.context.voucherCode, 'SAVE10');
+    assert.equal(draft.context.paymentMethod, 'QR');
+
+    const secondVisit = loadProductionPos({ storage, member,
+        book: { ...baseBook, sellingPrice: 60000, availableStock: 3 } });
+    await secondVisit.PosApp.CartModule.restoreDraft();
+    assert.ok(secondVisit.messages.some(item => item.message.includes('Đã khôi phục 1 đầu sách')));
+    assert.deepEqual(snapshotCart(secondVisit.PosApp.CartModule), [{ bookId: 17, quantity: 4 }]);
+    assert.equal(secondVisit.document.getElementById('posSubTotalPrice').textContent, '240.000 ₫');
+    assert.equal(secondVisit.document.getElementById('btnCheckoutOrder').disabled, true,
+        'Restored quantity must be checked against current stock.');
+    assert.equal(secondVisit.PosApp.MemberModule.getMemberId(), member.memberId);
+    assert.equal(secondVisit.PosApp.MemberModule.getPointsToUse(), 5);
+    assert.equal(secondVisit.document.getElementById('posVoucherCode').value, 'SAVE10');
+    assert.equal(secondVisit.document.getElementById('draftPayQR').checked, true);
+    findQuantityInput(secondVisit.document).value = '3';
+    assert.equal(secondVisit.PosApp.CartModule.commitPendingQuantityEdits(), true);
+    secondVisit.PosApp.CartModule.clearCart();
+    assert.equal(saved.size, 1, 'Clearing books must retain member and payment selections.');
+    secondVisit.PosApp.MemberModule.reset();
+    secondVisit.PosApp.PromoModule.reset();
+    secondVisit.document.getElementById('draftPayQR').checked = false;
+    secondVisit.PosApp.CartModule.saveDraft();
+    assert.equal(saved.size, 0, 'A fully cleared draft must be removed.');
+
+    saved.set('bookkiosk.pos.draft.test-cashier', JSON.stringify([{ barcode: baseBook.barcode, quantity: 2 }]));
+    const unavailableVisit = loadProductionPos({ storage, book: { ...baseBook, isActive: false } });
+    await unavailableVisit.PosApp.CartModule.restoreDraft();
+    assert.ok(unavailableVisit.messages.some(item => item.message.includes('không còn khả dụng')));
+    assert.equal(saved.size, 0);
+
+    saved.set('bookkiosk.pos.draft.test-cashier', JSON.stringify([{ barcode: baseBook.barcode, quantity: 2 }]));
+    const failedVisit = loadProductionPos({ storage });
+    await failedVisit.PosApp.CartModule.restoreDraft();
+    assert.ok(failedVisit.messages.some(item => item.message.includes('Chưa khôi phục đủ')));
+    failedVisit.PosApp.CartModule.addItemFromApi(baseBook);
+    assert.deepEqual(snapshotCart(failedVisit.PosApp.CartModule), []);
+    assert.equal(saved.size, 1, 'Failed restoration must preserve the stored draft.');
+
+    const zeroPointMember = { memberId: 362, phoneNumber: '0911111234', fullName: 'Zero Point Member', points: 0 };
+    const zeroPointVisit = loadProductionPos({ member: zeroPointMember });
+    zeroPointVisit.PosApp.MemberModule.init();
+    zeroPointVisit.PosApp.CheckoutModule.init();
+    zeroPointVisit.PosApp.CartModule.addItemFromApi(baseBook);
+    zeroPointVisit.document.getElementById('posMemberPhoneInput').value = zeroPointMember.phoneNumber;
+    await zeroPointVisit.document.getElementById('btnCheckoutOrder').click();
+    await zeroPointVisit.document.getElementById('btnCheckoutOrder').click();
+    assert.deepEqual(zeroPointVisit.requests.map(request => request.url), [
+        `/Pos/LookupMember?phone=${zeroPointMember.phoneNumber}`,
+        '/Pos/CheckoutPreview', '/Pos/CheckoutPreview', '/Pos/Checkout'
+    ], 'Checkout must resolve a typed zero-point member before creating the order.');
+    assert.equal(JSON.parse(zeroPointVisit.requests[3].options.body).memberId, zeroPointMember.memberId);
+    assert.equal(JSON.parse(zeroPointVisit.requests[3].options.body).pointsToUse, 0);
+
+    const pointsVisit = loadProductionPos({ member });
+    pointsVisit.PosApp.MemberModule.init();
+    pointsVisit.PosApp.CheckoutModule.init();
+    pointsVisit.PosApp.CartModule.addItemFromApi(baseBook);
+    pointsVisit.document.getElementById('posMemberPhoneInput').value = member.phoneNumber;
+    await pointsVisit.document.getElementById('btnLookupMember').click();
+    pointsVisit.document.getElementById('posPointsToUseInput').value = '5';
+    pointsVisit.document.getElementById('posPointsToUseInput').listeners.input();
+    await pointsVisit.document.getElementById('btnCheckoutOrder').click();
+    await pointsVisit.document.getElementById('btnCheckoutOrder').click();
+    const pointsPayload = JSON.parse(pointsVisit.requests.at(-1).options.body);
+    assert.equal(pointsPayload.memberId, member.memberId);
+    assert.equal(pointsPayload.pointsToUse, 5, 'Selected points must reach the checkout API.');
+
+    const unresolvedVisit = loadProductionPos();
+    unresolvedVisit.PosApp.MemberModule.init();
+    unresolvedVisit.PosApp.CheckoutModule.init();
+    unresolvedVisit.PosApp.CartModule.addItemFromApi(baseBook);
+    unresolvedVisit.document.getElementById('posMemberPhoneInput').value = zeroPointMember.phoneNumber;
+    await unresolvedVisit.document.getElementById('btnCheckoutOrder').click();
+    assert.deepEqual(unresolvedVisit.requests.map(request => request.url),
+        [`/Pos/LookupMember?phone=${zeroPointMember.phoneNumber}`],
+        'A member lookup failure must never silently create a guest order.');
+
+    console.log('PASS pos-quantity-runtime: stock refresh, checkout guard, draft restoration, removal');
 }
 
 run().catch(error => {

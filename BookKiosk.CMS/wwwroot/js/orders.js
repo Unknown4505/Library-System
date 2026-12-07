@@ -214,7 +214,7 @@
         if (completedEl) completedEl.textContent = formatDateTime(receipt.completedAt);
         if (cashierEl) cashierEl.textContent = [receipt.employeeName?.trim() || receipt.cashierName || 'Thu ngân',
             receipt.employeeCode?.trim()].filter(Boolean).join(' · ');
-        if (memberEl) memberEl.textContent = receipt.memberDisplayName || 'Thành viên';
+        if (memberEl) memberEl.textContent = receipt.memberDisplayName || 'Khách vãng lai';
 
         const pointsRow = document.getElementById('receiptPointsEarnedRow');
         const pointsSpan = document.getElementById('receiptPointsEarned');
@@ -316,6 +316,8 @@
         const pointsUsedSpan = document.getElementById('receiptPointsUsedAmount');
         if (pointsUsedRow && pointsUsedSpan) {
             if (receipt.pointsUsedAmount > 0) {
+                const label = document.getElementById('receiptPointsUsedLabel');
+                if (label) label.textContent = `Trừ điểm thành viên (${receipt.pointsUsed} điểm):`;
                 pointsUsedSpan.textContent = '-' + formatMoneyVnd(receipt.pointsUsedAmount);
                 pointsUsedRow.classList.remove('d-none');
             } else {

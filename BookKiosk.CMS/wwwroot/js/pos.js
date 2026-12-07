@@ -18,6 +18,12 @@
         return tokenInput ? tokenInput.value : '';
     }
 
+    function orderStatus(data) {
+        if (data?.isPaid || data?.status === 2) return 'paid';
+        if (data?.isCancelled || data?.status === 3) return 'cancelled';
+        return String(data?.status ?? data?.statusString ?? '').toLowerCase();
+    }
+
     // Helper định dạng tiền VNĐ chuẩn hiển thị
     function formatMoneyVnd(amount) {
         return window.BookKioskMoneyInput.formatVnd(amount ?? 0);
@@ -133,13 +139,146 @@
     PosApp.CartModule = (function () {
         let cartItems = [];
         let searchPagination;
+        let draftRestoreBlocked = false;
+        let restoringDraft = false;
+        let storageWarningShown = false;
+        const cartScope = document.getElementById('posWrapper')?.dataset.cartScope;
+        const draftKey = cartScope ? `bookkiosk.pos.draft.${cartScope}` : null;
+
+        function warnStorageUnavailable() {
+            if (storageWarningShown) return;
+            storageWarningShown = true;
+            if (typeof showToast === 'function')
+                showToast('Trình duyệt không lưu được đơn tạm. Sách và thông tin thanh toán có thể mất khi rời trang.', 'warning');
+        }
+
+        function getDraftContext() {
+            const member = PosApp.MemberModule.getDraftState();
+            return {
+                memberPhone: member.phone,
+                memberId: member.memberId,
+                pointsToUse: member.pointsToUse,
+                voucherCode: document.getElementById('posVoucherCode')?.value || '',
+                paymentMethod: document.getElementById('draftPayQR')?.checked ? 'QR' : 'Cash',
+                shiftId: document.getElementById('posActiveShift')?.value || '',
+                assignmentId: document.getElementById('posActiveEmployee')?.value || ''
+            };
+        }
+
+        function saveDraft() {
+            if (!draftKey || draftRestoreBlocked || restoringDraft) return;
+            try {
+                const context = getDraftContext();
+                if (cartItems.length === 0 && !context.memberPhone &&
+                    !context.voucherCode && context.paymentMethod === 'Cash' && !context.shiftId) {
+                    sessionStorage.removeItem(draftKey);
+                } else {
+                    sessionStorage.setItem(draftKey, JSON.stringify({ version: 2,
+                        items: cartItems.map(item => ({ barcode: item.barcode, quantity: item.quantity })),
+                        context }));
+                }
+            } catch (error) {
+                console.warn('Không thể lưu đơn tạm trên trình duyệt:', error);
+                warnStorageUnavailable();
+            }
+        }
+
+        function clearSavedDraft() {
+            if (!draftKey) return;
+            try { sessionStorage.removeItem(draftKey); }
+            catch (_) { warnStorageUnavailable(); }
+        }
+
+        async function restoreDraft() {
+            if (!draftKey) return;
+            let raw;
+            try { raw = sessionStorage.getItem(draftKey); }
+            catch (_) { warnStorageUnavailable(); return; }
+            let saved;
+            try { saved = JSON.parse(raw || '[]'); }
+            catch (_) { saved = null; }
+            const rows = Array.isArray(saved) ? saved :
+                saved?.version === 2 && Array.isArray(saved.items) ? saved.items : null;
+            const context = !Array.isArray(saved) && saved?.version === 2 &&
+                saved.context && typeof saved.context === 'object' && !Array.isArray(saved.context)
+                ? saved.context : null;
+            if (!rows || (!Array.isArray(saved) && !context)) {
+                clearSavedDraft();
+                if (typeof showToast === 'function')
+                    showToast('Dữ liệu đơn tạm không hợp lệ và đã được xóa. Vui lòng nhập lại.', 'warning');
+                return;
+            }
+            if (rows.length === 0 && !context) return;
+
+            const restored = [];
+            let failedLookup = false;
+            let unavailableCount = 0;
+            const tooManyRows = rows.length > 100;
+            restoringDraft = true;
+            try {
+                for (const row of rows.slice(0, 100)) {
+                    if (typeof row?.barcode !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(row.barcode)
+                        || !Number.isSafeInteger(row.quantity) || row.quantity < 1) { unavailableCount++; continue; }
+                    try {
+                        const response = await fetch(`/Pos/ScanBarcode?barcode=${encodeURIComponent(row.barcode)}`,
+                            { headers: { 'Accept': 'application/json' } });
+                        if (!response.ok) { failedLookup = true; continue; }
+                        const result = await response.json();
+                        const book = result.data;
+                        if (!result.success && result.statusCode !== 404) { failedLookup = true; continue; }
+                        if (!result.success || !book?.isActive || book.barcode !== row.barcode) { unavailableCount++; continue; }
+                        const stock = Math.max(0, Number(book.availableStock) || 0);
+                        restored.push({ bookId: book.bookId, barcode: book.barcode, title: book.title,
+                            unitPrice: Number(book.sellingPrice) || 0, availableStock: stock, quantity: row.quantity });
+                    } catch (_) { failedLookup = true; }
+                }
+                // Never expose a partial cart for checkout when a lookup failed.
+                // Keep the original draft for the next visit instead.
+                draftRestoreBlocked = failedLookup || tooManyRows;
+                cartItems = draftRestoreBlocked ? [] : restored;
+                if (context) {
+                    PosApp.PromoModule.restoreDraft(context);
+                    const qrRadio = document.getElementById('draftPayQR');
+                    if (qrRadio) qrRadio.checked = context.paymentMethod === 'QR';
+                    const cashRadio = document.getElementById('draftPayCash');
+                    if (cashRadio) cashRadio.checked = context.paymentMethod !== 'QR';
+                    const memberReady = await PosApp.MemberModule.restoreDraft(context);
+                    const assignmentReady = await PosApp.AssignmentModule.restoreDraft(context);
+                    if (!memberReady || !assignmentReady) {
+                        draftRestoreBlocked = true;
+                        cartItems = [];
+                    }
+                }
+            } finally {
+                restoringDraft = false;
+            }
+            renderCart(false);
+            if (!draftRestoreBlocked) saveDraft();
+            if (draftRestoreBlocked && typeof showToast === 'function') {
+                const message = tooManyRows
+                    ? 'Giỏ tạm có quá nhiều đầu sách để khôi phục. Hãy xóa giỏ tạm để bắt đầu lại.'
+                    : 'Chưa khôi phục đủ giỏ tạm. Hãy tải lại trang khi kết nối ổn định hoặc xóa giỏ tạm để bắt đầu lại.';
+                showToast(message, 'warning');
+            }
+            else {
+                if (restored.length > 0 && typeof showToast === 'function')
+                    showToast(`Đã khôi phục ${restored.length} đầu sách trong giỏ tạm.`, 'info');
+                else if (context && typeof showToast === 'function')
+                    showToast('Đã khôi phục thông tin đơn tạm.', 'info');
+                if (unavailableCount > 0 && typeof showToast === 'function')
+                    showToast(`${unavailableCount} đầu sách trong giỏ tạm không còn khả dụng và đã được bỏ qua.`, 'warning');
+            }
+        }
 
         function init() {
             const btnClear = document.getElementById('btnClearCart');
             if (btnClear) {
                 btnClear.addEventListener('click', function () {
-                    if (cartItems.length === 0) return;
-                    if (confirm('Bạn có chắc chắn muốn xóa toàn bộ sản phẩm trong giỏ hàng hiện tại?')) {
+                    if (cartItems.length === 0 && !draftRestoreBlocked) return;
+                    const prompt = draftRestoreBlocked
+                        ? 'Giỏ tạm chưa tải đủ. Bạn có chắc muốn xóa giỏ đã lưu và bắt đầu lại?'
+                        : 'Bạn có chắc chắn muốn xóa toàn bộ sản phẩm trong giỏ hàng hiện tại?';
+                    if (confirm(prompt)) {
                         clearCart();
                         if (typeof showToast === 'function') {
                             showToast('Đã xóa sạch giỏ hàng.', 'info');
@@ -253,6 +392,11 @@
         }
 
         function addItemFromApi(book) {
+            if (draftRestoreBlocked) {
+                if (typeof showToast === 'function')
+                    showToast('Giỏ tạm chưa khôi phục đủ. Hãy tải lại trang hoặc xóa giỏ tạm trước khi thêm sách.', 'warning');
+                return;
+            }
             if (!book.isActive) {
                 if (typeof showToast === 'function') {
                     showToast(`Sách "${book.title}" đã ngừng kinh doanh.`, 'warning');
@@ -357,6 +501,7 @@
         }
 
         function clearCart() {
+            draftRestoreBlocked = false;
             cartItems = [];
             renderCart();
         }
@@ -365,8 +510,9 @@
             return cartItems.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
         }
 
-        function renderCart() {
+        function renderCart(persist = true) {
             if (PosApp.PromoModule?.clearPreview) PosApp.PromoModule.clearPreview();
+            if (persist) saveDraft();
             const tbody = document.getElementById('posCartTableBody');
             const emptyRow = document.getElementById('cartEmptyRow');
             const badgeCount = document.getElementById('cartItemCountBadge');
@@ -383,7 +529,6 @@
                 if (badgeCount) badgeCount.textContent = '0';
                 if (subTotalDisplay) subTotalDisplay.textContent = '0 ₫';
                 if (checkoutBtn) checkoutBtn.disabled = true;
-                PosApp.PromoModule.suggestBestPromo(0);
                 return;
             }
 
@@ -512,13 +657,12 @@
             if (subTotalDisplay) subTotalDisplay.textContent = formatMoneyVnd(subTotal);
             if (checkoutBtn) {
                 const hasOverstockedLine = cartItems.some(item => item.quantity > item.availableStock);
-                checkoutBtn.disabled = hasOverstockedLine;
+                checkoutBtn.disabled = hasOverstockedLine || restoringDraft || draftRestoreBlocked;
                 checkoutBtn.title = hasOverstockedLine
                     ? 'Vui lòng giảm các dòng vượt tồn kho trước khi tạo đơn.'
-                    : '';
+                    : restoringDraft ? 'Đang khôi phục thông tin đơn tạm.' : '';
             }
 
-            PosApp.PromoModule.suggestBestPromo(subTotal);
         }
 
         async function performBookSearch() {
@@ -685,7 +829,10 @@
             clearCart: clearCart,
             calculateSubTotal: calculateSubTotal,
             commitPendingQuantityEdits: commitPendingQuantityEdits,
-            getItems: getItems
+            getItems: getItems,
+            restoreDraft: restoreDraft,
+            clearSavedDraft: clearSavedDraft,
+            saveDraft: saveDraft
         };
     })();
 
@@ -706,6 +853,7 @@
                 btnLookup.addEventListener('click', lookupMember);
                 phoneInput.addEventListener('input', function () {
                     this.value = window.BookKioskValidation?.normalizeMemberPhone(this.value) ?? this.value.replace(/\s+/g, '');
+                    PosApp.CartModule.saveDraft();
                 });
                 phoneInput.addEventListener('keydown', function (e) {
                     if (e.key === 'Enter') {
@@ -763,7 +911,7 @@
                 if (typeof showToast === 'function') {
                     showToast('Vui lòng nhập số điện thoại di động hợp lệ (10 số, bắt đầu bằng 03, 05, 07, 08, 09).', 'warning');
                 }
-                return;
+                return false;
             }
 
             if (typeof showLoading === 'function') showLoading('Đang tra cứu thành viên...');
@@ -774,21 +922,25 @@
                 });
                 const result = await response.json();
 
-                if (result.success && result.data) {
+                if (response.ok && result.success && Number.isSafeInteger(result.data?.memberId) &&
+                    result.data.memberId > 0 && result.data.phoneNumber === phone) {
                     setSelectedMember(result.data);
                     if (typeof showToast === 'function') {
                         showToast(`Đã tìm thấy thành viên: ${result.data.fullName}`, 'success');
                     }
+                    return true;
                 } else {
                     if (typeof showToast === 'function') {
                         showToast(result.message || 'Không tìm thấy thành viên với số điện thoại này.', 'info');
                     }
+                    return false;
                 }
             } catch (err) {
                 console.error('Lỗi tra cứu thành viên:', err);
                 if (typeof showToast === 'function') {
                     showToast('Lỗi kết nối khi tra cứu thành viên.', 'danger');
                 }
+                return false;
             } finally {
                 if (typeof hideLoading === 'function') hideLoading();
                 PosApp.ScanModule.refocusScanner();
@@ -854,6 +1006,7 @@
 
             previewSpan.textContent = `${pts} điểm = ${formatMoneyVnd(pts * 1000)}`;
             PosApp.PromoModule?.clearPreview?.();
+            PosApp.CartModule.saveDraft();
         }
 
         async function submitQuickRegister() {
@@ -924,16 +1077,72 @@
             return currentMember ? currentMember.memberId : null;
         }
 
+        async function resolveForCheckout() {
+            if (currentMember) return true;
+            const phone = document.getElementById('posMemberPhoneInput')?.value.trim() || '';
+            // A typed phone number is an intent to attach a member, even when the
+            // account has zero points. Never silently turn that sale into a guest order.
+            return !phone || await lookupMember();
+        }
+
         function getPointsToUse() {
             const pointsInput = document.getElementById('posPointsToUseInput');
             if (!pointsInput || pointsInput.disabled) return 0;
             return parseInt(pointsInput.value, 10) || 0;
         }
 
+        function getDraftState() {
+            return {
+                phone: currentMember?.phoneNumber || document.getElementById('posMemberPhoneInput')?.value || '',
+                memberId: currentMember?.memberId ?? null,
+                pointsToUse: getPointsToUse()
+            };
+        }
+
+        async function restoreDraft(context) {
+            const phoneInput = document.getElementById('posMemberPhoneInput');
+            const phone = typeof context.memberPhone === 'string' ? context.memberPhone.slice(0, 10) : '';
+            if (phoneInput) phoneInput.value = phone;
+            if (context.memberId == null) return true;
+            if (!Number.isSafeInteger(context.memberId) || context.memberId <= 0 ||
+                !(window.BookKioskValidation?.isMemberPhone(phone) ?? /^(03|05|07|08|09)\d{8}$/.test(phone))) return false;
+
+            try {
+                const response = await fetch(`/Pos/LookupMember?phone=${encodeURIComponent(phone)}`,
+                    { headers: { Accept: 'application/json' } });
+                if (!response.ok || response.redirected) throw new Error('member lookup failed');
+                const result = await response.json();
+                if (!result.success || result.data?.memberId !== context.memberId) throw new Error('member changed');
+                setSelectedMember(result.data);
+                const pointsInput = document.getElementById('posPointsToUseInput');
+                if (pointsInput) {
+                    const savedPoints = Number.isSafeInteger(context.pointsToUse) ? context.pointsToUse : 0;
+                    pointsInput.value = Math.max(0, Math.min(savedPoints, 100, result.data.points || 0));
+                    handlePointsInputChange();
+                }
+                return true;
+            } catch (_) {
+                if (typeof showToast === 'function')
+                    showToast('Không xác minh được thành viên trong đơn tạm. Vui lòng tra cứu lại trước khi thanh toán.', 'warning');
+                return false;
+            }
+        }
+
+        function reset() {
+            removeSelectedMember();
+            const phoneInput = document.getElementById('posMemberPhoneInput');
+            if (phoneInput) phoneInput.value = '';
+            PosApp.CartModule.saveDraft();
+        }
+
         return {
             init: init,
             getMemberId: getMemberId,
-            getPointsToUse: getPointsToUse
+            resolveForCheckout: resolveForCheckout,
+            getPointsToUse: getPointsToUse,
+            getDraftState: getDraftState,
+            restoreDraft: restoreDraft,
+            reset: reset
         };
     })();
 
@@ -948,17 +1157,24 @@
             voucher?.addEventListener('input', () => {
                 voucher.value = voucher.value.toUpperCase();
                 clearPreview();
+                PosApp.CartModule.saveDraft();
             });
             document.getElementById('btnClearVoucher')?.addEventListener('click', () => {
-                voucher.value = ''; clearPreview(); PosApp.ScanModule.refocusScanner();
+                voucher.value = ''; clearPreview(); PosApp.CartModule.saveDraft(); PosApp.ScanModule.refocusScanner();
             });
-            document.getElementById('btnApplyPromotionPreview')?.addEventListener('click', preview);
+            document.getElementById('btnApplyPromotionPreview')?.addEventListener('click', () => preview());
         }
 
         function clearPreview() {
+            requestVersion++;
             acceptedQuote = null;
             const state = document.getElementById('promotionPreviewState');
             if (state) { state.textContent = 'Báo giá do Backend xác nhận; Checkout sẽ kiểm tra lại.'; state.className = 'form-text'; }
+            ['posProductDiscount', 'posOrderDiscount', 'posVoucherDiscount', 'posPointsDiscount', 'posPreviewTotal']
+                .forEach(id => {
+                    const element = document.getElementById(id);
+                    if (element) element.textContent = '—';
+                });
         }
 
         async function preview() {
@@ -1003,60 +1219,47 @@
             }
         }
 
+        async function ensureCurrentQuote() {
+            const previouslyAcceptedToken = acceptedQuote?.quoteToken || null;
+            const quote = await preview();
+            return {
+                quote: quote,
+                requiresConfirmation: !!quote && previouslyAcceptedToken !== quote.quoteToken
+            };
+        }
+
         function setMoney(id, value) {
             const element = document.getElementById(id);
             if (element) element.textContent = `${Number(value || 0).toLocaleString('vi-VN')} ₫`;
         }
 
-        function suggestBestPromo(currentSubTotal) {
-            const selectEl = document.getElementById('posPromotionSelect');
-            const badgeEl = document.getElementById('promoSuggestionBadge');
-            const nameEl = document.getElementById('promoSuggestedName');
-
-            if (!selectEl || !badgeEl || !nameEl) return;
-
-            let bestOption = null;
-            let maxDiscount = 0;
-
-            Array.from(selectEl.options).forEach(opt => {
-                if (!opt.value) return;
-                const promoType = parseInt(opt.getAttribute('data-promo-type'), 10) || 1;
-                // Chỉ gợi ý khuyến mãi Type 1 (OrderDiscount), không tự tính gợi ý cho Type 2
-                if (promoType !== 1) return;
-
-                const minVal = parseFloat(opt.getAttribute('data-min-value')) || 0;
-                const discount = parseFloat(opt.getAttribute('data-discount')) || 0;
-
-                if (currentSubTotal >= minVal && discount > maxDiscount) {
-                    maxDiscount = discount;
-                    bestOption = opt;
-                }
-            });
-
-            if (bestOption) {
-                nameEl.textContent = bestOption.text;
-                badgeEl.classList.remove('d-none');
-            } else {
-                badgeEl.classList.add('d-none');
-            }
-        }
-
-        function getSelectedPromotionId() {
-            return null;
-        }
         function getVoucherCode() {
             const value = document.getElementById('posVoucherCode')?.value.trim().toUpperCase();
             return value || null;
         }
 
+        function restoreDraft(context) {
+            const voucher = document.getElementById('posVoucherCode');
+            if (voucher && typeof context.voucherCode === 'string')
+                voucher.value = context.voucherCode.slice(0, 32).toUpperCase();
+            clearPreview();
+        }
+
+        function reset() {
+            const voucher = document.getElementById('posVoucherCode');
+            if (voucher) voucher.value = '';
+            clearPreview();
+            PosApp.CartModule.saveDraft();
+        }
+
         return {
             init: init,
-            suggestBestPromo: suggestBestPromo,
-            getSelectedPromotionId: getSelectedPromotionId,
             getVoucherCode: getVoucherCode,
-            ensureCurrentQuote: preview,
+            ensureCurrentQuote: ensureCurrentQuote,
             getAcceptedQuoteToken: () => acceptedQuote?.quoteToken || null,
-            clearPreview: clearPreview
+            clearPreview: clearPreview,
+            restoreDraft: restoreDraft,
+            reset: reset
         };
     })();
 
@@ -1167,13 +1370,14 @@
 
                     if (result.success && result.data) {
                         const statusData = result.data;
-                        const statusStr = (statusData.status || statusData.statusString || '').toString().toLowerCase();
+                        const statusStr = orderStatus(statusData);
 
-                        if (statusStr === 'paid' || statusData.isPaid) {
+                        if (statusStr === 'paid') {
                             console.log('[POS Poll] Đơn hàng đã thanh toán thành công (Webhook Paid)!');
+                            const paidOrderId = pollingOrderId;
                             stopPolling();
-                            PosApp.CheckoutModule.onOrderPaidByWebhook(pollingOrderId);
-                        } else if (statusStr === 'cancelled' || statusData.isCancelled) {
+                            PosApp.CheckoutModule.onOrderPaidByWebhook(paidOrderId);
+                        } else if (statusStr === 'cancelled') {
                             console.log('[POS Poll] Đơn hàng đã bị hủy.');
                             stopPolling();
                             PosApp.CheckoutModule.onOrderCancelledRemotely();
@@ -1213,13 +1417,9 @@
                 btnCheckout.addEventListener('click', createCounterOrder);
             }
 
-            // Radio chuyển đổi hình thức thanh toán (Tiền mặt / QR)
-            const radioCash = document.getElementById('payMethodCash');
-            const radioQR = document.getElementById('payMethodQR');
-            if (radioCash && radioQR) {
-                radioCash.addEventListener('change', () => switchPaymentBranch('Cash'));
-                radioQR.addEventListener('change', () => switchPaymentBranch('QR'));
-            }
+            document.querySelectorAll('input[name="draftPaymentMethod"]').forEach(radio =>
+                radio.addEventListener('change', PosApp.CartModule.saveDraft));
+            document.getElementById('btnSimulateQrPayment')?.addEventListener('click', simulateQrPayment);
 
             // Tiền khách đưa (P2 Cash Change Calculator)
             const cashInput = document.getElementById('cashGivenInput');
@@ -1370,51 +1570,64 @@
 
         async function createCounterOrder() {
             if (isSubmitting) return;
-
-            if (!PosApp.CartModule.commitPendingQuantityEdits()) {
-                if (typeof showToast === 'function') {
-                    showToast('Vui lòng sửa số lượng chưa hợp lệ trước khi tạo đơn.', 'warning');
-                }
-                return;
-            }
-
-            const items = PosApp.CartModule.getItems();
-            if (items.length === 0) {
-                if (typeof showToast === 'function') {
-                    showToast('Giỏ hàng đang trống. Vui lòng thêm sách trước khi tạo đơn.', 'warning');
-                }
-                return;
-            }
-
-            const confirmedQuote = await PosApp.PromoModule.ensureCurrentQuote();
-            if (!confirmedQuote || !confirmedQuote.checkoutEligible) {
-                if (typeof showToast === 'function') showToast('Báo giá chưa hợp lệ. Vui lòng kiểm tra voucher và điểm sử dụng.', 'warning');
-                return;
-            }
-
             isSubmitting = true;
             const checkoutBtn = document.getElementById('btnCheckoutOrder');
             const checkoutText = document.getElementById('btnCheckoutText');
             if (checkoutBtn) checkoutBtn.disabled = true;
             if (checkoutText) checkoutText.textContent = 'ĐANG TẠO ĐƠN...';
-
-            if (typeof showLoading === 'function') showLoading('Đang kết nối Backend giữ kho sách...');
-
-            const payload = {
-                memberId: PosApp.MemberModule.getMemberId(),
-                voucherCode: PosApp.PromoModule.getVoucherCode(),
-                acceptedQuoteToken: PosApp.PromoModule.getAcceptedQuoteToken(),
-                pointsToUse: PosApp.MemberModule.getPointsToUse(),
-                paymentMethod: 'Cash',
-                items: items
-            };
-
             try {
-                if (document.getElementById('posActiveShift')) {
-                    const assignmentId = await PosApp.AssignmentModule.validate();
-                    if (assignmentId === null) return;
-                    if (assignmentId > 0) payload.assignmentId = assignmentId;
+                if (!PosApp.CartModule.commitPendingQuantityEdits()) {
+                    if (typeof showToast === 'function') {
+                        showToast('Vui lòng sửa số lượng chưa hợp lệ trước khi tạo đơn.', 'warning');
+                    }
+                    return;
                 }
+
+                if (PosApp.CartModule.getItems().length === 0) {
+                    if (typeof showToast === 'function') {
+                        showToast('Giỏ hàng đang trống. Vui lòng thêm sách trước khi tạo đơn.', 'warning');
+                    }
+                    return;
+                }
+
+                if (!await PosApp.MemberModule.resolveForCheckout()) return;
+
+                let assignmentId = null;
+                if (document.getElementById('posActiveShift')) {
+                    assignmentId = await PosApp.AssignmentModule.validate();
+                    if (assignmentId === null) return;
+                }
+
+                if (typeof showLoading === 'function') showLoading('Đang kiểm tra báo giá hiện tại...');
+                const quoteCheck = await PosApp.PromoModule.ensureCurrentQuote();
+                const confirmedQuote = quoteCheck?.quote;
+                if (!confirmedQuote || !confirmedQuote.checkoutEligible) {
+                    if (typeof showToast === 'function') {
+                        showToast('Báo giá chưa hợp lệ. Vui lòng kiểm tra voucher và điểm sử dụng.', 'warning');
+                    }
+                    return;
+                }
+                if (quoteCheck.requiresConfirmation) {
+                    if (typeof showToast === 'function') {
+                        showToast('Báo giá đã được cập nhật. Vui lòng kiểm tra tổng tiền và bấm Tạo đơn hàng lần nữa để xác nhận.', 'warning');
+                    }
+                    return;
+                }
+
+                const items = PosApp.CartModule.getItems();
+                const paymentMethod = document.querySelector('input[name="draftPaymentMethod"]:checked')?.value === 'QR'
+                    ? 'QR' : 'Cash';
+                const payload = {
+                    memberId: PosApp.MemberModule.getMemberId(),
+                    voucherCode: PosApp.PromoModule.getVoucherCode(),
+                    acceptedQuoteToken: confirmedQuote.quoteToken,
+                    pointsToUse: PosApp.MemberModule.getPointsToUse(),
+                    paymentMethod: paymentMethod,
+                    items: items
+                };
+                if (assignmentId > 0) payload.assignmentId = assignmentId;
+
+                if (typeof showLoading === 'function') showLoading('Đang kết nối Backend giữ kho sách...');
                 const response = await fetch('/Pos/Checkout', {
                     method: 'POST',
                     headers: {
@@ -1446,7 +1659,7 @@
                 // Xử lý JSON bọc từ PosController.FormatApiResponse (statusCode nằm trong JSON body)
                 if (result.success && result.data) {
                     hideEndpointWarning();
-                    transitionToPending(result.data);
+                    transitionToPending(result.data, payload.paymentMethod);
                 } else {
                     const statusCode = result.statusCode || 400;
                     let toastType = 'danger';
@@ -1455,6 +1668,16 @@
                         toastType = 'warning';
                     } else if (statusCode === 409) {
                         toastType = 'warning';
+                        if (result.code === 'PRICING_CHANGED') {
+                            PosApp.PromoModule.clearPreview();
+                            const refreshed = await PosApp.PromoModule.ensureCurrentQuote();
+                            if (typeof showToast === 'function') {
+                                showToast(refreshed?.quote
+                                    ? 'Báo giá vừa thay đổi. Vui lòng kiểm tra lại và bấm Tạo đơn hàng lần nữa để xác nhận.'
+                                    : 'Báo giá vừa thay đổi nhưng chưa thể tải lại. Vui lòng thử kiểm tra ưu đãi.', 'warning');
+                            }
+                            return;
+                        }
                         await PosApp.AssignmentModule.refresh(true);
                     }
 
@@ -1544,9 +1767,10 @@
             });
         }
 
-        function transitionToPending(orderData) {
+        function transitionToPending(orderData, paymentMethod) {
             currentOrder = orderData;
-            currentOrder.paymentMethod = 'Cash';
+            currentOrder.paymentMethod = paymentMethod;
+            PosApp.CartModule.clearSavedDraft();
 
             // 1. Khóa giỏ hàng sang chế độ Read-only
             const cartCard = document.getElementById('posCartCard');
@@ -1607,9 +1831,8 @@
                 return 'Đơn hàng đang chờ thanh toán. Bạn có chắc chắn muốn rời khỏi trang?';
             };
 
-            // Mặc định chọn Tiền mặt
-            document.getElementById('payMethodCash').checked = true;
-            switchPaymentBranch('Cash');
+            document.getElementById(paymentMethod === 'QR' ? 'payMethodQR' : 'payMethodCash').checked = true;
+            switchPaymentBranch(paymentMethod);
 
             if (typeof showToast === 'function') {
                 showToast(`Đã tạo đơn ${orderData.orderCode} (Pending). Vui lòng thanh toán!`, 'success');
@@ -1636,23 +1859,40 @@
                 const qrImg = document.getElementById('pendingQrImage');
                 const qrDes = document.getElementById('pendingQrDes');
 
-                // CMS-POS-01: Chỉ nhận sepayQrCodeUrl không rỗng và có giao thức https.
-                // Ngoại lệ ảnh mock chỉ được phép khi server truyền cờ (IsDevelopment && Cms:UseMockApi)
-                // và đường dẫn phải so khớp CHÍNH XÁC '/images/mock-qr.svg' (không nhận theo tiền tố).
+                // Production chỉ nhận URL HTTPS từ Backend. Development dùng QR thật về mặt mã hóa,
+                // nhưng nội dung chỉ là mã đơn thử nghiệm và không chứa thông tin chuyển khoản.
                 const rawQrUrl = (currentOrder && currentOrder.sepayQrCodeUrl) ? currentOrder.sepayQrCodeUrl.trim() : '';
+                const demoMode = window.POS_CONFIG?.allowDemoPayment === true;
+                const demoQrUrl = currentOrder?.orderCode
+                    ? `/Pos/DemoQr?orderCode=${encodeURIComponent(currentOrder.orderCode)}` : '';
+                const qrUrl = demoMode ? demoQrUrl : rawQrUrl;
                 const allowMockQr = (window.POS_CONFIG && window.POS_CONFIG.allowMockQr === true) ||
                                     (document.getElementById('posWrapper')?.dataset?.allowMockQr === 'true');
-                const isInternalMockQr = allowMockQr && (rawQrUrl === '/images/mock-qr.svg');
-                const isValidHttps = rawQrUrl.length > 0 && (rawQrUrl.toLowerCase().startsWith('https://') || isInternalMockQr);
+                const isInternalMockQr = allowMockQr && (qrUrl === '/images/mock-qr.svg');
+                const isValidQr = qrUrl.length > 0 && (qrUrl.toLowerCase().startsWith('https://') ||
+                    isInternalMockQr || (demoMode && qrUrl === demoQrUrl));
 
-                if (isValidHttps) {
+                if (isValidQr) {
                     if (qrBox) qrBox.classList.remove('d-none');
                     if (qrErrorBox) qrErrorBox.classList.add('d-none');
-                    if (qrImg) qrImg.src = rawQrUrl;
+                    if (qrImg) {
+                        qrImg.alt = demoMode ? 'Mã QR thử nghiệm, không dùng để chuyển tiền' : 'Mã VietQR thanh toán';
+                        qrImg.onerror = () => {
+                            qrBox?.classList.add('d-none');
+                            qrErrorBox?.classList.remove('d-none');
+                            PosApp.PollModule.stopPolling();
+                            if (typeof showToast === 'function')
+                                showToast('Không tải được hình mã QR. Vui lòng kiểm tra lại đơn hàng.', 'warning');
+                        };
+                        qrImg.src = qrUrl;
+                    }
                     if (qrDes) qrDes.textContent = currentOrder.orderCode;
+                    const instruction = document.getElementById('pendingQrInstruction');
+                    if (instruction && demoMode) instruction.textContent = 'Mã QR thử nghiệm — không dùng để chuyển tiền';
+                    document.getElementById('pendingQrPollingNote')?.classList.toggle('d-none', demoMode);
 
-                    // Bắt đầu Polling 3s/lần
-                    PosApp.PollModule.startPolling(currentOrder.orderId);
+                    if (demoMode) PosApp.PollModule.stopPolling();
+                    else PosApp.PollModule.startPolling(currentOrder.orderId);
                 } else {
                     // Không có URL hợp lệ: chặn hiển thị QR, dừng polling và hiển thị thông báo lỗi
                     if (qrBox) qrBox.classList.add('d-none');
@@ -1662,6 +1902,50 @@
                     if (typeof showToast === 'function') {
                         showToast('Không thể hiển thị mã QR: Máy chủ chưa cung cấp liên kết thanh toán hợp lệ.', 'danger');
                     }
+                }
+            }
+        }
+
+        async function simulateQrPayment() {
+            if (!window.POS_CONFIG?.allowDemoPayment || !currentOrder || currentOrder.paymentMethod !== 'QR' || isSubmitting) return;
+            const orderId = currentOrder.orderId;
+            const button = document.getElementById('btnSimulateQrPayment');
+            const originalLabel = button?.textContent;
+            isSubmitting = true;
+            if (button) {
+                button.disabled = true;
+                button.textContent = 'Đang xác nhận thanh toán...';
+            }
+            try {
+                const response = await fetch(`/Pos/SimulateQrPayment?orderId=${orderId}`, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': getAntiForgeryToken(), 'Accept': 'application/json' }
+                });
+                if (response.redirected && response.url?.includes('/Account/Login')) {
+                    if (typeof showToast === 'function')
+                        showToast('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại rồi kiểm tra trạng thái đơn.', 'warning');
+                    return;
+                }
+                if (!response.ok) {
+                    if (typeof showToast === 'function')
+                        showToast('Không thể xác nhận thanh toán mô phỏng. Vui lòng kiểm tra trạng thái đơn và thử lại.', 'warning');
+                    return;
+                }
+                const result = await response.json();
+                if (result.success && result.data && orderStatus(result.data) === 'paid') {
+                    PosApp.PollModule.stopPolling();
+                    onOrderPaidByWebhook(orderId);
+                } else if (typeof showToast === 'function') {
+                    showToast(result.message || 'Chưa thể hoàn tất thanh toán mô phỏng.', 'warning');
+                }
+            } catch (error) {
+                console.error('Lỗi xác nhận thanh toán mô phỏng:', error);
+                if (typeof showToast === 'function') showToast('Không kết nối được máy chủ. Vui lòng kiểm tra trạng thái đơn.', 'warning');
+            } finally {
+                isSubmitting = false;
+                if (button) {
+                    button.disabled = false;
+                    button.textContent = originalLabel;
                 }
             }
         }
@@ -1735,14 +2019,14 @@
                         });
                         const pollResult = await pollResp.json();
                         if (pollResult.success && pollResult.data) {
-                            const st = (pollResult.data.status || pollResult.data.statusString || '').toString().toLowerCase();
-                            if (st === 'paid' || pollResult.data.isPaid) {
+                            const st = orderStatus(pollResult.data);
+                            if (st === 'paid') {
                                 if (typeof showToast === 'function') {
                                     showToast('Đơn hàng đã được thanh toán thành công!', 'success');
                                 }
                                 fetchReceiptAndShow(currentOrder.orderId, 'Cash');
                                 return;
-                            } else if (st === 'cancelled' || pollResult.data.isCancelled) {
+                            } else if (st === 'cancelled') {
                                 PosApp.TimerModule.stop();
                                 PosApp.PollModule.stopPolling();
                                 window.onbeforeunload = null;
@@ -1791,7 +2075,10 @@
             if (btn) btn.disabled = true;
 
             if (typeof showToast === 'function') {
-                showToast(`Khách đã chuyển khoản thành công cho đơn ${currentOrder.orderCode}!`, 'success');
+                const message = window.POS_CONFIG?.allowDemoPayment
+                    ? `Thanh toán mô phỏng thành công cho đơn ${currentOrder.orderCode}.`
+                    : `Khách đã chuyển khoản thành công cho đơn ${currentOrder.orderCode}!`;
+                showToast(message, 'success');
             }
 
             // CMS-POS-02: Không gọi POST /Pos/ConfirmPayment (write) cho đơn QR đã Paid.
@@ -2064,6 +2351,8 @@
                 const pointsUsedRow = document.getElementById('receiptPointsUsedRow');
                 const pointsUsedSpan = document.getElementById('receiptPointsUsedAmount');
                 if (receipt.pointsUsedAmount > 0) {
+                    document.getElementById('receiptPointsUsedLabel').textContent =
+                        `Trừ điểm thành viên (${receipt.pointsUsed} điểm):`;
                     pointsUsedSpan.textContent = '-' + formatMoneyVnd(receipt.pointsUsedAmount);
                     pointsUsedRow.classList.remove('d-none');
                 } else {
@@ -2160,8 +2449,8 @@
                 const checkResult = await checkResp.json();
 
                 if (checkResult.success && checkResult.data) {
-                    const st = (checkResult.data.status || checkResult.data.statusString || '').toLowerCase();
-                    if (st === 'paid' || checkResult.data.isPaid) {
+                    const st = orderStatus(checkResult.data);
+                    if (st === 'paid') {
                         // Khách đã trả tiền ngay giây cuối -> sang hóa đơn
                         onOrderPaidByWebhook(currentOrder.orderId);
                         return;
@@ -2199,6 +2488,7 @@
 
         function reopenCartAfterCancellation(msg) {
             currentOrder = null;
+            PosApp.CartModule.saveDraft();
 
             // Mở khóa giỏ hàng
             const cartCard = document.getElementById('posCartCard');
@@ -2220,8 +2510,13 @@
 
         function resetToDraft() {
             currentOrder = null;
+            PosApp.MemberModule.reset();
+            PosApp.PromoModule.reset();
+            const cashRadio = document.getElementById('draftPayCash');
+            if (cashRadio) cashRadio.checked = true;
+            const qrRadio = document.getElementById('draftPayQR');
+            if (qrRadio) qrRadio.checked = false;
             PosApp.CartModule.clearCart();
-            PosApp.MemberModule.init();
 
             const cartCard = document.getElementById('posCartCard');
             const scanCard = document.getElementById('posScanSearchCard');
@@ -2329,11 +2624,34 @@
             init() {
                 const shift = get('posActiveShift');
                 if (!shift) return;
-                shift.addEventListener('change', () => renderEmployees());
+                shift.addEventListener('change', () => {
+                    renderEmployees();
+                    PosApp.CartModule.saveDraft();
+                });
+                get('posActiveEmployee').addEventListener('change', PosApp.CartModule.saveDraft);
                 get('posReloadAssignments').addEventListener('click', () => refresh());
                 refresh();
             },
             refresh,
+            async restoreDraft(context) {
+                const shift = get('posActiveShift');
+                if (!shift) return true;
+                await refresh();
+                const shiftId = typeof context.shiftId === 'string' ? context.shiftId : '';
+                const assignmentId = typeof context.assignmentId === 'string' ? context.assignmentId : '';
+                if (!shiftId) return true;
+                if (strictAssignmentRequired === null) return false;
+                if (!shifts.some(item => String(item.workShiftId) === shiftId)) {
+                    if (typeof showToast === 'function')
+                        showToast('Ca làm trong đơn tạm không còn hợp lệ. Vui lòng chọn lại.', 'warning');
+                    return true;
+                }
+                shift.value = shiftId;
+                renderEmployees(assignmentId);
+                if (assignmentId && get('posActiveEmployee').value !== assignmentId && typeof showToast === 'function')
+                    showToast('Nhân viên trong đơn tạm không còn được phân công vào ca này. Vui lòng chọn lại.', 'warning');
+                return true;
+            },
             async validate() {
                 await refresh();
                 const employee = get('posActiveEmployee');
@@ -2355,6 +2673,7 @@
         PosApp.MemberModule.init();
         PosApp.PromoModule.init();
         PosApp.CheckoutModule.init();
+        PosApp.CartModule.restoreDraft();
     });
 
     window.PosApp = PosApp;

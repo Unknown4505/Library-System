@@ -603,7 +603,7 @@ namespace BookKiosk.CMS.Services
             order.CompletedAt = DateTime.UtcNow;
 
             // Trừ điểm đã dùng và cộng điểm tích lũy mới cho Thành viên
-            int pointsEarned = (int)(order.TotalAmount / 10000m);
+            int pointsEarned = order.MemberId.HasValue ? (int)(order.TotalAmount / 10000m) : 0;
             if (order.MemberId.HasValue)
             {
                 var member = _members.Values.FirstOrDefault(m => m.MemberId == order.MemberId.Value);
@@ -620,8 +620,8 @@ namespace BookKiosk.CMS.Services
                 CreatedAt = order.CreatedAt,
                 CompletedAt = order.CompletedAt.Value,
                 CashierName = "Thu ngân",
-                MemberDisplayName = "Thành viên",
-                PointsEarned = pointsEarned,
+                MemberDisplayName = order.MemberId.HasValue ? "Thành viên" : "Khách vãng lai",
+                PointsEarned = pointsEarned > 0 ? pointsEarned : null,
                 SubTotal = order.SubTotal,
                 DiscountAmount = order.DiscountAmount,
                 PromotionId = order.PromotionId,
@@ -729,6 +729,16 @@ namespace BookKiosk.CMS.Services
             };
 
             return ApiResult<OrderPaymentStatusDto>.Ok(statusDto);
+        }
+
+        public async Task<ApiResult<OrderPaymentStatusDto>> SimulateQrPaymentAsync(int orderId)
+        {
+            if (!_orders.TryGetValue(orderId, out var order))
+                return ApiResult<OrderPaymentStatusDto>.Fail("Không tìm thấy đơn hàng.", 404);
+            if (!order.PaymentMethod.Equals("QR", StringComparison.OrdinalIgnoreCase))
+                return ApiResult<OrderPaymentStatusDto>.Fail("Đơn hàng không sử dụng QR.", 409);
+            order.PollCount = 2;
+            return await GetOrderStatusAsync(orderId);
         }
 
         // Class đại diện entity đơn hàng giả lập trong bộ nhớ

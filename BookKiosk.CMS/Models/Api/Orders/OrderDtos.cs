@@ -103,6 +103,7 @@ namespace BookKiosk.CMS.Models.Api.Orders
         public string? EmployeeName { get; set; }
 
         // Khách hàng & SĐT nguyên bản từ API Backend
+        public int? MemberId { get; set; }
         public string? MemberName { get; set; }
         public string? MemberPhone { get; set; } // Nhận đúng từ Backend, PhoneHelper sẽ che khi hiển thị
         public int? PointsEarned { get; set; }   // CHỈ hiển thị nếu Backend trả

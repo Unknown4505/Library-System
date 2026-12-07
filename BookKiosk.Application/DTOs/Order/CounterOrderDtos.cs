@@ -83,7 +83,7 @@ public class PosReceiptDto
     public string CashierName { get; set; } = string.Empty;
     public string? EmployeeCode { get; set; }
     public string? EmployeeName { get; set; }
-    public string MemberDisplayName { get; set; } = "Thành viên";
+    public string MemberDisplayName { get; set; } = "Khách vãng lai";
     public int? PointsEarned { get; set; }
     public List<PosReceiptItemDto> Items { get; set; } = new();
     public decimal SubTotal { get; set; }
@@ -205,6 +205,7 @@ public class OrderDetailDto
     public string? EmployeeCode { get; set; }
     public string? EmployeeName { get; set; }
 
+    public int? MemberId { get; set; }
     public string? MemberName { get; set; }
     public string? MemberPhone { get; set; }
     public int? PointsEarned { get; set; }

@@ -113,11 +113,11 @@ namespace BookKiosk.CMS.Services
             }
 
             var showMemberName = _configuration.GetValue<bool>("Pos:ShowMemberNameOnReceipt", false);
-            var memberDisplayName = "Thành viên";
-            if (showMemberName && !string.IsNullOrWhiteSpace(order.MemberName))
-            {
-                memberDisplayName = order.MemberName;
-            }
+            var memberDisplayName = !order.MemberId.HasValue
+                ? "Khách vãng lai"
+                : showMemberName && !string.IsNullOrWhiteSpace(order.MemberName)
+                    ? order.MemberName
+                    : "Thành viên";
 
             var receipt = new PosReceiptDto
             {
@@ -141,6 +141,16 @@ namespace BookKiosk.CMS.Services
                 PointsUsedAmount = order.PointsUsedAmount,
                 TotalAmount = order.TotalAmount,
                 PaymentMethod = order.PaymentMethod.ToString(),
+                AppliedPromotions = order.AppliedPromotions.Select(p => new AppliedPromotionDto
+                {
+                    PromotionId = p.PromotionId,
+                    PromotionName = p.PromotionName,
+                    PromotionType = p.PromotionType,
+                    DiscountAmount = p.DiscountAmount,
+                    AppliedTierLevel = p.AppliedTierLevel,
+                    AppliedMinOrderValue = p.AppliedMinOrderValue,
+                    VoucherCode = p.VoucherCode
+                }).ToList(),
                 StoreName = _configuration.GetValue<string>("Pos:StoreInfo:Name") ?? "NHÀ SÁCH BOOKKIOSK",
                 StoreAddress = _configuration.GetValue<string>("Pos:StoreInfo:Address") ?? "Điểm bán lẻ Kiosk & Quầy thu ngân",
                 StoreHotline = _configuration.GetValue<string>("Pos:StoreInfo:Hotline") ?? "1900 6868",

@@ -277,7 +277,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public string CashierName { get; set; } = string.Empty;
         public string? EmployeeCode { get; set; }
         public string? EmployeeName { get; set; }
-        public string MemberDisplayName { get; set; } = "Thành viên"; // Tuyệt đối không SĐT, không in tên trừ khi cấu hình
+        public string MemberDisplayName { get; set; } = "Khách vãng lai"; // Không in SĐT hoặc tên thành viên trừ khi cấu hình cho phép
         public int? PointsEarned { get; set; }
         public List<PosReceiptItemDto> Items { get; set; } = new();
         public decimal SubTotal { get; set; }
