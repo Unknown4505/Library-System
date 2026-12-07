@@ -6,148 +6,274 @@
       xmlns:controls="clr-namespace:BookKiosk.Kiosk.Controls"
       mc:Ignorable="d" d:DesignHeight="1080" d:DesignWidth="1920"
       Title="MemberPage" Background="#f0f2f5">
+
     <Page.Resources>
-        <Style x:Key="MemberCard" TargetType="Border">
-            <Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="16"/>
-            <Setter Property="Padding" Value="28"/><Setter Property="Margin" Value="0,0,0,20"/>
-            <Setter Property="BorderBrush" Value="#e1e6ea"/><Setter Property="BorderThickness" Value="1"/>
+        <Style x:Key="PanelBorder" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#dfe6e9"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="24"/>
+            <Setter Property="Effect">
+                <Setter.Value><DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.08"/></Setter.Value>
+            </Setter>
         </Style>
-        <Style x:Key="MemberInput" TargetType="TextBox">
-            <Setter Property="Foreground" Value="#1f2d3d"/><Setter Property="Background" Value="#f8fafb"/>
-            <Setter Property="BorderBrush" Value="#bdc3c7"/><Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="FontSize" Value="28"/><Setter Property="Padding" Value="14,10"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Style.Triggers><Trigger Property="IsFocused" Value="True"><Setter Property="BorderBrush" Value="#3498db"/><Setter Property="BorderThickness" Value="3"/></Trigger></Style.Triggers>
+        <Style x:Key="PanelTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="27"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#2c3e50"/>
         </Style>
-        <Style x:Key="PrimaryAction" TargetType="Button">
-            <Setter Property="MinWidth" Value="260"/><Setter Property="Height" Value="68"/>
-            <Setter Property="Padding" Value="28,0"/><Setter Property="FontSize" Value="24"/>
-            <Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="White"/>
-            <Setter Property="Focusable" Value="False"/>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Foreground" Value="#636e72"/>
+        </Style>
+        <Style x:Key="SummaryLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Foreground" Value="#636e72"/>
+        </Style>
+        <Style x:Key="SummaryValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#2c3e50"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
         </Style>
     </Page.Resources>
 
-    <Grid Margin="40,28,40,32" PreviewMouseDown="Page_PreviewMouseDown">
+    <Grid Margin="70,30,70,28" PreviewMouseDown="Page_PreviewMouseDown">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
-            <RowDefinition Height="100"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="THÀNH VIÊN &amp; ƯU ĐÃI" FontSize="38" FontWeight="Bold"
-                   Foreground="#2c3e50" Margin="0,0,0,22"/>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+        <Grid Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="THÀNH VIÊN &amp; ƯU ĐÃI" FontSize="34" FontWeight="Bold" Foreground="#2c3e50"/>
+            <TextBlock Text="Xác nhận thông tin và kiểm tra số tiền trước khi thanh toán"
+                       FontSize="18" Foreground="#7f8c8d" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      PanningMode="VerticalOnly" Margin="0,0,0,16">
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <Border Style="{StaticResource MemberCard}">
-                        <StackPanel>
-                            <TextBlock Text="THÔNG TIN THÀNH VIÊN" FontSize="25" FontWeight="Bold" Foreground="#2c3e50" Margin="0,0,0,18"/>
-                            <TextBlock Text="Số điện thoại" FontSize="20" Foreground="#607080" Margin="0,0,0,8"/>
-                            <TextBox x:Name="PhoneTextBox" Text="{Binding PhoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource MemberInput}" MaxLength="10" InputMethod.IsInputMethodEnabled="False" GotFocus="NumericTextBox_GotFocus"
-                                     AutomationProperties.Name="Số điện thoại thành viên"/>
-                            <TextBlock Text="Chạm vào ô để mở bàn phím số hoặc nhập bằng bàn phím vật lý."
-                                       FontSize="17" Foreground="#7f8c8d" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource MemberCard}" Background="#fffaf0">
-                        <StackPanel>
-                            <TextBlock Text="DÙNG ĐIỂM TÍCH LŨY" FontSize="25" FontWeight="Bold" Foreground="#856404" Margin="0,0,0,12"/>
-                            <TextBlock Text="{Binding AvailablePoints, StringFormat='Điểm hiện có: {0:N0} điểm'}"
-                                       FontSize="24" FontWeight="Bold" Foreground="#2e9d62" Margin="0,0,0,14"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBox x:Name="PointsTextBox" Grid.Column="0"
-                                         Text="{Binding PointsUsedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource MemberInput}" TextAlignment="Center"
-                                         InputMethod.IsInputMethodEnabled="False" GotFocus="NumericTextBox_GotFocus" AutomationProperties.Name="Số điểm muốn sử dụng"/>
-                                <Button Grid.Column="2" Content="DÙNG TỐI ĐA" Command="{Binding UseMaxPointsCommand}"
-                                        Height="58" MinWidth="190" Padding="20,0" FontSize="20" FontWeight="Bold"
-                                        Background="#f1c40f" Foreground="#4d3c00" Focusable="False"/>
-                            </Grid>
-                            <TextBlock Text="Điểm sử dụng không vượt quá số dư, giới hạn của đơn hàng và chính sách hiện hành."
-                                       FontSize="17" Foreground="#7a6a35" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="20"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="2">
-                    <Border Style="{StaticResource MemberCard}">
-                        <StackPanel>
-                            <TextBlock Text="VOUCHER" FontSize="25" FontWeight="Bold" Foreground="#2c3e50" Margin="0,0,0,18"/>
-                            <TextBlock Text="Mã voucher (nếu có)" FontSize="20" Foreground="#607080" Margin="0,0,0,8"/>
-                            <TextBox x:Name="VoucherTextBox" Text="{Binding VoucherCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource MemberInput}" MaxLength="32" CharacterCasing="Upper"
-                                     GotFocus="VoucherTextBox_GotFocus"
-                                     AutomationProperties.Name="Mã voucher"/>
-                            <Button Content="KIỂM TRA ƯU ĐÃI" Command="{Binding PreviewPromotionCommand}"
-                                    Height="58" Margin="0,14,0,0" FontSize="20" FontWeight="SemiBold"
-                                    Background="#ecf0f1" Foreground="#2c3e50" Focusable="False"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource MemberCard}">
-                        <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Text="TÓM TẮT THANH TOÁN" FontSize="25" FontWeight="Bold" Foreground="#2c3e50" Margin="0,0,0,18"/>
-                            <Grid Grid.Row="1" Margin="0,0,0,12">
-                                <TextBlock Text="Tổng tiền hàng:" FontSize="21" Foreground="#607080"/>
-                                <TextBlock Text="{Binding SubTotal, StringFormat='{}{0:N0} ₫'}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Margin="0,0,0,16" MinHeight="32">
-                                <TextBlock Text="Giảm giá từ điểm:" FontSize="21" Foreground="#607080"/>
-                                <TextBlock Text="{Binding Discount, StringFormat='{}- {0:N0} ₫'}" FontSize="22" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Grid Grid.Row="3" Margin="0,16,0,0">
-                                <TextBlock Text="Tạm tính sau điểm:" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding TotalAmount, StringFormat='{}{0:N0} ₫'}" FontSize="32" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <TextBlock Grid.Row="4" Text="Ưu đãi voucher và số tiền thực trả sẽ được Backend xác nhận khi kiểm tra ưu đãi."
-                                       FontSize="16" Foreground="#607080" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                <!-- Top-left: member information -->
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource PanelBorder}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="THÔNG TIN THÀNH VIÊN" Style="{StaticResource PanelTitle}"/>
+                        <TextBlock Grid.Row="1" Text="Nhập số điện thoại để tra cứu thành viên"
+                                   Style="{StaticResource FieldLabel}" Margin="0,6,0,10"/>
+                        <TextBox x:Name="PhoneTextBox" Grid.Row="2"
+                                 Text="{Binding PhoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 FontSize="28" FontWeight="Bold" Padding="12,8" TextAlignment="Center"
+                                 MaxLength="10" IsReadOnly="False" InputMethod.IsInputMethodEnabled="False"
+                                 GotFocus="NumericTextBox_GotFocus">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="Background" Value="#f8f9fa"/><Setter Property="BorderBrush" Value="#bdc3c7"/>
+                                    <Setter Property="BorderThickness" Value="2"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsFocused" Value="True">
+                                            <Setter Property="BorderBrush" Value="#3498db"/><Setter Property="BorderThickness" Value="3"/>
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding MemberLookupMessageKind}" Value="Error">
+                                            <Setter Property="BorderBrush" Value="#e74c3c"/><Setter Property="BorderThickness" Value="3"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                        <TextBlock Grid.Row="3" Text="{Binding MemberLookupMessage}" FontSize="17" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" Margin="0,8,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#7f8c8d"/><Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MemberLookupMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MemberLookupMessageKind}" Value="Error"><Setter Property="Foreground" Value="#e74c3c"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MemberLookupMessageKind}" Value="Warning"><Setter Property="Foreground" Value="#d39e00"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MemberLookupMessageKind}" Value="Success"><Setter Property="Foreground" Value="#27ae60"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MemberLookupMessageKind}" Value="Information"><Setter Property="Foreground" Value="#3498db"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Grid Grid.Row="4" Margin="0,10,0,0">
+                            <TextBlock Text="Điểm thành viên khả dụng" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding AvailablePoints, StringFormat='{}{0:N0} điểm'}" FontSize="22"
+                                       FontWeight="Bold" Foreground="#27ae60" HorizontalAlignment="Right"/>
                         </Grid>
-                    </Border>
-                </StackPanel>
+                        <Button Grid.Row="5" Content="BỎ QUA THÀNH VIÊN &amp; TIẾP TỤC" Command="{Binding SkipMemberCommand}"
+                                Height="46" Margin="0,10,0,0" FontSize="17" FontWeight="Bold"
+                                Background="#e67e22" Foreground="White" Focusable="False">
+                            <Button.Style><Style TargetType="Button">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers><DataTrigger Binding="{Binding ShowSkipButton}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger></Style.Triggers>
+                            </Style></Button.Style>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Top-right: voucher -->
+                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource PanelBorder}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="MÃ VOUCHER" Style="{StaticResource PanelTitle}"/>
+                        <TextBlock Grid.Row="1" Text="Chỉ nhập voucher khi bạn muốn đưa mã vào so sánh ưu đãi"
+                                   Style="{StaticResource FieldLabel}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                        <TextBox x:Name="VoucherTextBox" Grid.Row="2"
+                                 Text="{Binding VoucherCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="32" CharacterCasing="Upper" FontSize="24" Padding="12,8"
+                                 IsEnabled="{Binding VoucherAllowed}" ToolTip="Nhập mã voucher do nhà sách cung cấp"
+                                 GotFocus="VoucherTextBox_GotFocus"/>
+                        <TextBlock Grid.Row="3" Text="{Binding VoucherValidationMessage}" FontSize="17" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" Margin="0,8,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#7f8c8d"/><Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding VoucherValidationMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding VoucherValidationMessageKind}" Value="Error"><Setter Property="Foreground" Value="#e74c3c"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding VoucherValidationMessageKind}" Value="Warning"><Setter Property="Foreground" Value="#d39e00"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding VoucherValidationMessageKind}" Value="Success"><Setter Property="Foreground" Value="#27ae60"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding VoucherValidationMessageKind}" Value="Information"><Setter Property="Foreground" Value="#3498db"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Grid Grid.Row="4" Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="ÁP DỤNG VOUCHER" Command="{Binding PreviewPromotionCommand}"
+                                    Height="52" FontSize="18" FontWeight="Bold" Background="#3498db" Foreground="White" Focusable="False"/>
+                            <Button Grid.Column="2" Content="XÓA MÃ" Command="{Binding RemoveVoucherCommand}"
+                                    Height="52" FontSize="18" FontWeight="Bold" Background="#ecf0f1" Foreground="#2c3e50" Focusable="False"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Bottom-left: points -->
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource PanelBorder}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="SỬ DỤNG ĐIỂM THÀNH VIÊN" Style="{StaticResource PanelTitle}"/>
+                        <TextBlock Grid.Row="1" Text="1 điểm = 1.000 đ · Tối đa 100 điểm cho mỗi đơn"
+                                   Style="{StaticResource FieldLabel}" Margin="0,6,0,0"/>
+                        <Grid Grid.Row="2" Margin="0,8,0,10">
+                            <TextBlock Text="Giới hạn theo báo giá hiện tại" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding MaxPointsAllowed, StringFormat='Tối đa {0:N0} điểm'}"
+                                       FontSize="19" FontWeight="Bold" Foreground="#d39e00" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <TextBox x:Name="PointsTextBox" Grid.Row="3"
+                                 Text="{Binding PointsUsedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 FontSize="28" FontWeight="Bold" Padding="12,8" TextAlignment="Center"
+                                 IsReadOnly="False" InputMethod.IsInputMethodEnabled="False" GotFocus="NumericTextBox_GotFocus">
+                            <TextBox.Style><Style TargetType="TextBox">
+                                <Setter Property="Background" Value="#f8f9fa"/><Setter Property="BorderBrush" Value="#bdc3c7"/>
+                                <Setter Property="BorderThickness" Value="2"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsFocused" Value="True"><Setter Property="BorderBrush" Value="#3498db"/><Setter Property="BorderThickness" Value="3"/></Trigger>
+                                    <DataTrigger Binding="{Binding PointsValidationMessageKind}" Value="Error"><Setter Property="BorderBrush" Value="#e74c3c"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding PointsValidationMessageKind}" Value="Warning"><Setter Property="BorderBrush" Value="#d39e00"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style></TextBox.Style>
+                        </TextBox>
+                        <TextBlock Grid.Row="4" Text="{Binding PointsValidationMessage}" FontSize="17" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" Margin="0,8,0,0">
+                            <TextBlock.Style><Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#7f8c8d"/><Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PointsValidationMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding PointsValidationMessageKind}" Value="Error"><Setter Property="Foreground" Value="#e74c3c"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding PointsValidationMessageKind}" Value="Warning"><Setter Property="Foreground" Value="#d39e00"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding PointsValidationMessageKind}" Value="Success"><Setter Property="Foreground" Value="#27ae60"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding PointsValidationMessageKind}" Value="Information"><Setter Property="Foreground" Value="#3498db"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style></TextBlock.Style>
+                        </TextBlock>
+                        <Button Grid.Row="5" Content="SỬ DỤNG TỐI ĐA ĐIỂM" Command="{Binding UseMaxPointsCommand}"
+                                Height="54" Margin="0,10,0,0" FontSize="19" FontWeight="Bold"
+                                Background="#f1c40f" Foreground="#2c3e50" Focusable="False"/>
+                    </Grid>
+                </Border>
+
+                <!-- Bottom-right: payment summary -->
+                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource PanelBorder}">
+                    <StackPanel>
+                        <TextBlock Text="TÓM TẮT THANH TOÁN" Style="{StaticResource PanelTitle}"/>
+                        <Separator Margin="0,10,0,12" Background="#dfe6e9"/>
+                        <Grid Margin="0,0,0,7"><TextBlock Text="Tổng tiền hàng" Style="{StaticResource SummaryLabel}"/><TextBlock Text="{Binding SubTotal, StringFormat='{}{0:N0} đ'}" Style="{StaticResource SummaryValue}"/></Grid>
+                        <Grid Margin="0,0,0,7"><TextBlock Text="Giảm theo sách" Style="{StaticResource SummaryLabel}"/><TextBlock Text="{Binding ProductDiscountText}" Style="{StaticResource SummaryValue}" Foreground="#27ae60"/></Grid>
+                        <Grid Margin="0,0,0,7"><TextBlock Text="Giảm theo hóa đơn" Style="{StaticResource SummaryLabel}"/><TextBlock Text="{Binding OrderDiscountText}" Style="{StaticResource SummaryValue}" Foreground="#27ae60"/></Grid>
+                        <Grid Margin="0,0,0,7"><TextBlock Text="Giảm voucher" Style="{StaticResource SummaryLabel}"/><TextBlock Text="{Binding VoucherDiscountText}" Style="{StaticResource SummaryValue}" Foreground="#27ae60"/></Grid>
+                        <Grid Margin="0,0,0,7"><TextBlock Text="Giảm từ điểm" Style="{StaticResource SummaryLabel}"/><TextBlock Text="{Binding PointsDiscountText}" Style="{StaticResource SummaryValue}" Foreground="#2980b9"/></Grid>
+                        <Separator Margin="0,5,0,10" Background="#dfe6e9"/>
+                        <Grid Margin="0,0,0,8"><TextBlock Text="Tổng tiết kiệm" FontSize="19" FontWeight="Bold" Foreground="#2c3e50"/><TextBlock Text="{Binding TotalSavingsText}" FontSize="19" FontWeight="Bold" Foreground="#27ae60" HorizontalAlignment="Right"/></Grid>
+                        <Grid><TextBlock Text="Cần thanh toán" FontSize="23" FontWeight="Bold" Foreground="#2c3e50" VerticalAlignment="Center"/><TextBlock Text="{Binding TotalAmountText}" FontSize="30" FontWeight="Bold" Foreground="#e74c3c" HorizontalAlignment="Right"/></Grid>
+                    </StackPanel>
+                </Border>
             </Grid>
         </ScrollViewer>
 
-        <Border Grid.Row="2" Background="#fff4f2" BorderBrush="#f1c1ba" BorderThickness="1"
-                CornerRadius="12" Padding="18,10" Margin="0,14,0,14">
+        <!-- Global checkout message stays above the fixed action bar -->
+        <Border Grid.Row="2" MaxHeight="72" Margin="0,0,0,12" Padding="14,8"
+                Background="#fff5f4" BorderBrush="#e74c3c" BorderThickness="1" CornerRadius="8">
+            <Border.Style><Style TargetType="Border">
+                <Setter Property="Visibility" Value="Visible"/>
+                <Style.Triggers><DataTrigger Binding="{Binding CheckoutErrorMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+            </Style></Border.Style>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <TextBlock Text="{Binding ErrorMessage}" Foreground="#c0392b" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding CheckoutErrorMessage}" FontSize="17" FontWeight="SemiBold" Foreground="#e74c3c" TextWrapping="Wrap"/>
             </ScrollViewer>
         </Border>
 
+        <!-- Fixed bottom action bar spanning both columns -->
         <Grid Grid.Row="3">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Button Grid.Column="0" HorizontalAlignment="Left" Content="QUAY LẠI GIỎ HÀNG"
-                    Command="{Binding BackCommand}" Style="{StaticResource PrimaryAction}" Background="#6c7a7d"/>
-            <Button Grid.Column="1" Content="BỎ QUA TÍCH ĐIỂM" Command="{Binding SkipMemberCommand}"
-                    MinWidth="240" Margin="20,0" Background="#e67e22" Foreground="White" Height="68"
-                    Padding="28,0" FontSize="22" FontWeight="Bold" Focusable="False">
-                <Button.Style>
-                    <Style TargetType="Button"><Setter Property="Visibility" Value="Collapsed"/>
-                        <Style.Triggers><DataTrigger Binding="{Binding ShowSkipButton}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                    </Style>
-                </Button.Style>
-            </Button>
-            <Button Grid.Column="2" HorizontalAlignment="Right" Content="XÁC NHẬN"
-                    Command="{Binding ConfirmCommand}" Style="{StaticResource PrimaryAction}" Background="#3498db"/>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="← QUAY LẠI GIỎ HÀNG" Command="{Binding BackCommand}" Height="76"
+                    FontSize="23" FontWeight="Bold" Background="White" Foreground="#2c3e50"
+                    BorderBrush="#95a5a6" BorderThickness="2" Focusable="False"/>
+            <Button Grid.Column="2" Content="XÁC NHẬN THANH TOÁN" Command="{Binding ConfirmCommand}" Height="76"
+                    FontSize="25" FontWeight="Bold" Background="#3498db" Foreground="White" BorderThickness="0" Focusable="False"/>
         </Grid>
 
-        <Popup x:Name="NumericKeyboardPopup" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Slide"
-               Placement="Bottom" VerticalOffset="8">
-            <Border Background="White" CornerRadius="12" Padding="5" BorderBrush="#bdc3c7" BorderThickness="1">
-                <controls:VirtualKeyboardControl x:Name="Numpad" EnterClicked="Keyboard_EnterClicked"/>
+        <Popup x:Name="NumericKeyboardPopup" Grid.RowSpan="4" StaysOpen="True" AllowsTransparency="True"
+               PopupAnimation="Slide" Placement="Bottom" VerticalOffset="8">
+            <Border Background="White" CornerRadius="15" Padding="5">
+                <Border.Effect><DropShadowEffect BlurRadius="15" ShadowDepth="5" Opacity="0.3"/></Border.Effect>
+                <controls:VirtualKeyboardControl x:Name="Numpad" Margin="0" EnterClicked="Keyboard_EnterClicked"/>
             </Border>
         </Popup>
-        <Popup x:Name="VoucherKeyboardPopup" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Slide"
-               Placement="Bottom" VerticalOffset="8">
-            <Border Background="White" CornerRadius="12" Padding="5" BorderBrush="#bdc3c7" BorderThickness="1">
+
+        <Popup x:Name="VoucherKeyboardPopup" Grid.RowSpan="4" StaysOpen="True" AllowsTransparency="True"
+               PopupAnimation="Slide" Placement="Bottom" VerticalOffset="8">
+            <Border Background="White" CornerRadius="15" Padding="8">
+                <Border.Effect><DropShadowEffect BlurRadius="15" ShadowDepth="5" Opacity="0.3"/></Border.Effect>
                 <StackPanel>
                     <controls:VirtualKeyboardQWERTYControl x:Name="VoucherKeyboard" MaxLength="32"
-                        EnterClicked="Keyboard_EnterClicked"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Content="-" Tag="-" Click="VoucherSymbol_Click" Width="90" Height="54" FontSize="28" Focusable="False"/>
-                        <Button Content="_" Tag="_" Click="VoucherSymbol_Click" Width="90" Height="54" FontSize="28" Focusable="False" Margin="12,0,0,0"/>
+                                                           EnterClicked="Keyboard_EnterClicked"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                        <Button Content="-" Tag="-" Width="80" Height="44" Margin="4,0" FontSize="22"
+                                Click="VoucherSymbol_Click"/>
+                        <Button Content="_" Tag="_" Width="80" Height="44" Margin="4,0" FontSize="22"
+                                Click="VoucherSymbol_Click"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

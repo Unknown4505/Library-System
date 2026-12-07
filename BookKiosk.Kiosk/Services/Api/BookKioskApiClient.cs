@@ -122,7 +122,7 @@ public class BookKioskApiClient : IBookKioskApiClient
                         "Máy chưa được cấu hình định danh thanh toán. Vui lòng liên hệ nhân viên hỗ trợ.");
 
                 message.Headers.Add("X-KIOSK-SECRET", secret);
-                message.Content = JsonContent.Create(new { kioskId, request.MemberId, request.PointsToUse, request.VoucherCode, request.Items });
+                message.Content = JsonContent.Create(new { kioskId, request.MemberId, request.PointsToUse, request.VoucherCode, request.AcceptedQuoteToken, request.Items });
             }
             else
             {

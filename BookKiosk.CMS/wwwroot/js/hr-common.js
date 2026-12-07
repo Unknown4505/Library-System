@@ -8,6 +8,7 @@
     const get = id => document.getElementById(id);
     const noticeTimers = new Map();
     const activeFieldErrors = new WeakMap();
+    let activeMutation = null;
 
     class FieldError extends Error {
         constructor(field, message) { super(message); this.field = field; }
@@ -140,8 +141,11 @@
 
     async function run(action, options = {}) {
         const target = options.button;
-        if (target?.disabled) return;
+        if (target?.disabled || (options.mutation && activeMutation)) return;
+        const mutation = options.mutation ? Symbol('hr-mutation') : null;
+        if (mutation) activeMutation = mutation;
         if (target) target.disabled = true;
+        options.setBusy?.(true);
         root.setAttribute('aria-busy', 'true');
         try { return await action(); }
         catch (error) {
@@ -151,6 +155,8 @@
             notice(options.statusId ?? 'hr-form-status', error.message || 'Không thể hoàn tất thao tác.', true, 0);
             if (!focused) get(options.statusId ?? 'hr-form-status')?.focus();
         } finally {
+            if (mutation && activeMutation === mutation) activeMutation = null;
+            options.setBusy?.(false);
             if (target) target.disabled = options.isDisabled?.() ?? false;
             root.removeAttribute('aria-busy');
         }

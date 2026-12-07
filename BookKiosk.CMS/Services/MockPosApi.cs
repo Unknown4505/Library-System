@@ -569,6 +569,11 @@ namespace BookKiosk.CMS.Services
                 PromotionName = voucher is not null ? "Voucher chào mừng" : promotion?.Name,
                 PromotionType = voucher is not null ? BookKiosk.Domain.Enums.PromotionType.VoucherDiscount : promotion?.PromotionType,
                 DiscountAmount = discount, PointsUsedAmount = pointsAmount, TotalAmount = total,
+                OrderDiscountAmount = discount, AutomaticDiscountAmount = discount,
+                AutomaticDiscountRate = subTotal == 0 ? 0 : discount / subTotal,
+                VoucherAllowed = true, RemainingBeforePoints = subTotal - discount,
+                MaxPointsAllowed = 100, PointsUsed = dto.PointsToUse,
+                CheckoutEligible = true, QuoteToken = "MOCK-QUOTE",
                 VoucherValid = voucher is null ? null : true
             });
         }

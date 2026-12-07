@@ -308,9 +308,15 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
         int orderId;
         await using (var checkoutContext = db.Context())
         {
-            var checkout = await Order(checkoutContext).CheckoutCounterAsync(new CounterCheckoutRequestDto
+            var orderService = Order(checkoutContext);
+            var quote = await orderService.PreviewCounterAsync(new CheckoutPreviewRequestDto
+            {
+                Items = [new CheckoutItemDto { BookId = bookId, Quantity = 1 }]
+            });
+            var checkout = await orderService.CheckoutCounterAsync(new CounterCheckoutRequestDto
             {
                 AssignmentId = assignmentId, PaymentMethod = "Cash",
+                AcceptedQuoteToken = quote.QuoteToken,
                 Items = [new CounterCheckoutItemDto { BookId = bookId, Quantity = 1 }]
             }, cashierId);
             orderId = checkout.OrderId;
@@ -650,8 +656,18 @@ public sealed class MiniHrSqlAcceptanceTests(DisposableSqlQa db) : IClassFixture
     private static async Task<CounterCheckoutResponseDto> Checkout(BookKiosk.Infrastructure.Data.ApplicationDbContext context,int assignmentId,int bookId,int cashierId)
     {
         await using (context)
-            return await Order(context).CheckoutCounterAsync(new CounterCheckoutRequestDto
-            { AssignmentId=assignmentId,PaymentMethod="Cash",Items=[new CounterCheckoutItemDto{BookId=bookId,Quantity=1}] },cashierId);
+        {
+            var orderService = Order(context);
+            var quote = await orderService.PreviewCounterAsync(new CheckoutPreviewRequestDto
+            {
+                Items = [new CheckoutItemDto { BookId = bookId, Quantity = 1 }]
+            });
+            return await orderService.CheckoutCounterAsync(new CounterCheckoutRequestDto
+            {
+                AssignmentId=assignmentId,PaymentMethod="Cash",AcceptedQuoteToken=quote.QuoteToken,
+                Items=[new CounterCheckoutItemDto{BookId=bookId,Quantity=1}]
+            },cashierId);
+        }
     }
     private static async Task<(bool Success,Exception? Error)> Capture<T>(Func<Task<T>> action){try{await action();return(true,null);}catch(Exception ex){return(false,ex);}}
     private static User User(string name,UserRole role)=>new(){Username=name,FullName=name,Role=role,IsActive=true,PasswordHash=BCrypt.Net.BCrypt.HashPassword("Password1",4)};

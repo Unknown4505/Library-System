@@ -3,6 +3,10 @@
     <div class="hr-section-heading hr-editor-heading"><div><h2 id="salary-editor-title">Chi tiết phiếu lương</h2><p>Phiếu đã trả chỉ được xem.</p></div><button id="hr-cancel" class="btn btn-sm btn-outline-secondary" type="button">Quay lại danh sách</button></div>
     <div id="hr-form-status" class="alert" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
     <div id="salary-load-actions" class="alert alert-danger" hidden><span>Không tải được dữ liệu phiếu lương.</span> <button id="salary-load-retry" class="btn btn-sm btn-outline-danger" type="button">Thử lại</button></div>
+    <div id="salary-conflict-actions" class="alert alert-warning" role="alert" hidden>
+        <span id="salary-conflict-message">Phiếu lương đã được thay đổi. Vui lòng tải lại dữ liệu và kiểm tra số tiền thực nhận trước khi xác nhận trả lương.</span>
+        <button id="salary-conflict-reload" class="btn btn-sm btn-outline-dark ms-2" type="button">Tải lại phiếu lương</button>
+    </div>
     <p class="text-muted">Hệ thống Backend tính số tiền thực nhận. Không tự tính lại ở giao diện.</p>
     @if (Model.IsLive) { <div id="salary-detail" class="mb-3" aria-live="polite"></div> }
     <fieldset disabled="@(!Model.IsLive)" class="row g-3 @(Model.Mode == "edit" ? "d-none" : "")" id="salary-form-fields">

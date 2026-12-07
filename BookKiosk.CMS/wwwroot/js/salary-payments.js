@@ -10,6 +10,7 @@
     const employmentTypes = ['Toàn thời gian', 'Bán thời gian'];
     const statuses = ['Nháp', 'Đã trả'];
     let selected = null, detailVerified = false;
+    let employeeLookupEpoch = 0;
 
     const name = (choices, key) => choices[Number(key) - 1] ?? 'Không xác định';
     const optional = id => value(id) || null;
@@ -153,16 +154,48 @@
             await salaryPager.go(initialPage, filters());
         }, { statusId: 'hr-list-status' });
     } else if (admin) {
-        let dirty = false;
+        let dirty = false, mutationPending = false, requiresReload = false;
+        const updateActions = () => {
+            const paid = !!selected && selected.status !== 1;
+            get('salary-form-fields').disabled = paid || mutationPending || requiresReload;
+            get('salary-save').disabled = paid || mutationPending || requiresReload;
+            get('salary-pay').disabled = paid || mutationPending || requiresReload || !detailVerified || dirty;
+        };
+        const mutationOptions = event => ({
+            button: event.currentTarget,
+            mutation: true,
+            setBusy: active => { mutationPending = active; updateActions(); },
+            isDisabled: () => { updateActions(); return event.currentTarget.disabled; }
+        });
+        const authoritativeRecord = async id => {
+            const record = await request(`/SalaryPayments/Data/${id}`);
+            if (Number(record.salaryPaymentId) !== Number(id)) throw new Error('Máy chủ trả về phiếu lương không khớp yêu cầu.');
+            return record;
+        };
+        const requireReload = (message, error = null) => {
+            requiresReload = true; detailVerified = false;
+            get('salary-conflict-message').textContent = message;
+            get('salary-conflict-actions').hidden = false;
+            updateActions();
+            if (error) error.message = message;
+        };
+        const mutate = async action => {
+            try { return await action(); }
+            catch (error) {
+                if (!error?.status || error.status >= 500)
+                    requireReload('Không xác định được thao tác đã được máy chủ ghi nhận hay chưa. Hãy tải lại phiếu lương trước khi thử lại.', error);
+                throw error;
+            }
+        };
         const loadRecord = async () => {
             let loaded = false;
             await run(async () => {
                 get('salary-load-actions').hidden = true;
                 get('salary-form-fields').disabled = true;
                 get('salary-pay').disabled = true;
-                const record = await request(`/SalaryPayments/Data/${requestedId}`);
-                if (Number(record.salaryPaymentId) !== requestedId) throw new Error('Máy chủ trả về phiếu lương không khớp yêu cầu.');
-                await editSalary(record); dirty = false; loaded = true;
+                const record = await authoritativeRecord(requestedId);
+                requiresReload = false; get('salary-conflict-actions').hidden = true;
+                await editSalary(record); dirty = false; loaded = true; updateActions();
             }, { statusId: 'hr-form-status' });
             if (!loaded) {
                 selected = null; detailVerified = false;
@@ -170,6 +203,7 @@
                 get('salary-pay').disabled = true;
                 get('salary-form-fields').disabled = true;
                 get('salary-load-actions').hidden = false;
+                updateActions();
             }
         };
         const loadCreate = async () => {
@@ -178,17 +212,29 @@
                 get('salary-load-actions').hidden = true;
                 get('salary-form-fields').disabled = true;
                 fillEmployees('salary-employee', 'Chọn nhân viên', await employeeOptions(true));
-                await editSalary(); dirty = false; loaded = true;
+                await editSalary(); dirty = false; loaded = true; updateActions();
             }, { statusId: 'hr-form-status' });
             if (!loaded) get('salary-load-actions').hidden = false;
         };
         get('hr-cancel').addEventListener('click', () => { if (!dirty || window.confirm('Có thay đổi chưa lưu. Rời trang?')) location.href = returnUrl; });
         get('salary-load-retry').addEventListener('click', pageMode === 'create' ? loadCreate : loadRecord);
+        get('salary-conflict-reload').addEventListener('click', async event => {
+            if (pageMode !== 'edit') return;
+            if (dirty && !window.confirm('Tải lại sẽ bỏ các thay đổi phiếu lương chưa lưu. Tiếp tục?')) return;
+            await run(async () => {
+                const record = await authoritativeRecord(requestedId);
+                requiresReload = false; dirty = false; get('salary-conflict-actions').hidden = true;
+                await editSalary(record); updateActions();
+                notice('hr-form-status', record.status === 1
+                    ? 'Đã tải dữ liệu mới nhất. Vui lòng kiểm tra lại số tiền thực nhận trước khi xác nhận.'
+                    : 'Phiếu lương đã được ghi nhận Đã trả và chuyển sang chỉ đọc.', false, 0);
+            }, { button: event.currentTarget, mutation: true, setBusy: active => { mutationPending = active; updateActions(); }, isDisabled: () => mutationPending });
+        });
         [...(pageMode === 'create' ? ['salary-employee', 'salary-draft-month', 'salary-draft-year'] : []), 'salary-allowance', 'salary-deduction', 'salary-note'].forEach(id =>
             ['input', 'change'].forEach(type => get(id).addEventListener(type, () => {
-                dirty = true; detailVerified = false; get('salary-pay').disabled = true;
+                dirty = true; detailVerified = false; updateActions();
             })));
-        get('salary-save').addEventListener('click', event => run(async () => {
+        get('salary-save').addEventListener('click', event => run(() => mutate(async () => {
             const payload = { allowanceAmount: money('salary-allowance', '0'), deductionAmount: money('salary-deduction', '0'), note: optional('salary-note') };
             if (!selected) {
                 payload.employeeId = positiveInt('salary-employee'); payload.payMonth = positiveInt('salary-draft-month'); payload.payYear = positiveInt('salary-draft-year');
@@ -197,21 +243,30 @@
             }
             const creating = !selected;
             const saved = await request(creating ? '/SalaryPayments/Create' : `/SalaryPayments/Edit/${selected.salaryPaymentId}`, { payload });
-            dirty = false;
             if (creating) { location.replace(`/SalaryPayments/Edit/${saved.salaryPaymentId}?returnUrl=${encodeURIComponent(returnUrl)}`); return; }
-            await editSalary(saved); notice('hr-form-status', 'Đã lưu phiếu nháp. Kiểm tra số thực nhận trước khi ghi nhận đã trả.');
-        }, { button: event.currentTarget }));
-        get('salary-pay').addEventListener('click', event => run(async () => {
+            const official = await authoritativeRecord(selected.salaryPaymentId);
+            dirty = false; requiresReload = false; await editSalary(official); updateActions();
+            notice('hr-form-status', 'Đã lưu phiếu nháp. Kiểm tra số thực nhận trước khi ghi nhận đã trả.');
+        }), mutationOptions(event)));
+        get('salary-pay').addEventListener('click', event => run(() => mutate(async () => {
             if (!selected || selected.status !== 1 || !detailVerified || dirty) return;
             if (!/^[0-9A-F]{64}$/.test(selected.confirmationRevision ?? '')) throw new Error('Phiếu thiếu phiên bản xác nhận. Hãy tải lại và kiểm tra.');
             if (!window.confirm(`Ghi nhận đã trả cho ${selected.employeeName}, kỳ ${selected.payMonth}/${selected.payYear}, số tiền ${vnd(selected.netSalary)}?`)) return;
             let saved;
             try { saved = await request(`/SalaryPayments/Pay/${selected.salaryPaymentId}`, { payload: { confirmationRevision: selected.confirmationRevision } }); }
-            catch (error) { if (error.status === 409) { detailVerified = false; get('salary-pay').disabled = true; } throw error; }
-            dirty = false; await editSalary(saved); notice('hr-form-status', 'Đã ghi nhận trả lương.');
-        }, { button: event.currentTarget, isDisabled: () => !selected || selected.status !== 1 || !detailVerified || dirty }));
-        if (pageMode === 'create') get('salary-employee-search').addEventListener('input', window.BookKioskAdvancedSearch.debounce(async event => fillEmployees('salary-employee', 'Chọn nhân viên', await employeeOptions(true, event.target.value)), 300));
-        window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+            catch (error) {
+                if (error.status === 409) requireReload('Phiếu lương đã được thay đổi. Vui lòng tải lại dữ liệu và kiểm tra số tiền thực nhận trước khi xác nhận trả lương.', error);
+                throw error;
+            }
+            const official = await authoritativeRecord(saved.salaryPaymentId);
+            dirty = false; requiresReload = false; await editSalary(official); updateActions(); notice('hr-form-status', 'Đã ghi nhận trả lương.');
+        }), mutationOptions(event)));
+        if (pageMode === 'create') get('salary-employee-search').addEventListener('input', window.BookKioskAdvancedSearch.debounce(async event => {
+            const epoch = ++employeeLookupEpoch;
+            const options = await employeeOptions(true, event.target.value);
+            if (epoch === employeeLookupEpoch && !mutationPending) fillEmployees('salary-employee', 'Chọn nhân viên', options);
+        }, 300));
+        window.addEventListener('beforeunload', event => { if (dirty || mutationPending) { event.preventDefault(); event.returnValue = ''; } });
         if (pageMode === 'create') loadCreate();
         else if (requestedId > 0) loadRecord();
     }

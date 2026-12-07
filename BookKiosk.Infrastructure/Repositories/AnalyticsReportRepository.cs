@@ -393,17 +393,30 @@ public partial class ReportRepository
     private async Task AddPromotionsAsync(AnalyticsReportDto report, ResolvedReportPeriod period, ReportPeriodFilter filter, bool includeDetails)
     {
         var allOrders = PaidOrders(period, filter);
-        var orders = allOrders.Where(o => o.PromotionId.HasValue || o.PromotionNameAtTime != null);
-        var uses = await orders.CountAsync();
+        var orders = allOrders.Where(o => o.AppliedPromotions.Any() || o.PromotionId.HasValue || o.PromotionNameAtTime != null);
+        var orderRows = await orders.Select(o => new
+        {
+            o.OrderId, o.OrderCode, o.CompletedAt, o.TotalAmount, o.DiscountAmount,
+            Applied = o.AppliedPromotions.Select(a => new
+            {
+                a.PromotionId, a.PromotionNameAtTime, a.PromotionTypeAtTime, a.DiscountAmount,
+                a.TierLevelAtTime, a.VoucherCodeAtTime
+            }).ToList(),
+            o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime,
+            o.PromotionTierLevelAtTime, o.VoucherCodeAtTime
+        }).ToListAsync();
+        var uses = orderRows.Count;
         var all = await allOrders.CountAsync();
         AddMetric(report, "promotions.orders", uses, "count");
-        AddMetric(report, "promotions.discount", await orders.SumAsync(o => (decimal?)o.DiscountAmount) ?? 0, "vnd");
-        AddMetric(report, "promotions.revenue", await orders.SumAsync(o => (decimal?)o.TotalAmount) ?? 0, "vnd");
+        AddMetric(report, "promotions.discount", orderRows.Sum(o => o.DiscountAmount), "vnd");
+        AddMetric(report, "promotions.revenue", orderRows.Sum(o => o.TotalAmount), "vnd");
         AddMetric(report, "promotions.usage_rate", all == 0 ? 0 : uses * 100m / all, "percent");
-        var typeRows = await orders
-            .GroupBy(o => o.PromotionTypeAtTime)
-            .Select(g => new { Type = g.Key, Orders = g.Count(), Discount = g.Sum(x => x.DiscountAmount), Revenue = g.Sum(x => x.TotalAmount) })
-            .ToListAsync();
+        var appliedRows = orderRows.SelectMany(o => o.Applied.Count > 0
+            ? o.Applied.Select(a => new { o.OrderId, o.TotalAmount, Type = (PromotionType?)a.PromotionTypeAtTime, Discount = a.DiscountAmount, Tier = a.TierLevelAtTime, Id = a.PromotionId ?? 0, Name = a.PromotionNameAtTime, Voucher = a.VoucherCodeAtTime })
+            : new[] { new { o.OrderId, o.TotalAmount, Type = o.PromotionTypeAtTime, Discount = o.DiscountAmount, Tier = o.PromotionTierLevelAtTime, Id = o.PromotionId ?? 0, Name = o.PromotionNameAtTime ?? "Khuyến mãi lịch sử", Voucher = o.VoucherCodeAtTime } })
+            .ToList();
+        var typeRows = appliedRows.GroupBy(x => x.Type)
+            .Select(g => new { Type = g.Key, Orders = g.Select(x => x.OrderId).Distinct().Count(), Discount = g.Sum(x => x.Discount), Revenue = g.GroupBy(x => x.OrderId).Sum(x => x.First().TotalAmount) });
         foreach (var row in typeRows)
         {
             var typeKey = row.Type switch
@@ -417,10 +430,9 @@ public partial class ReportRepository
                 ("promotions.orders", row.Orders), ("promotions.discount", row.Discount), ("promotions.revenue", row.Revenue)));
         }
 
-        var tierRows = await orders.Where(o => o.PromotionTypeAtTime == PromotionType.OrderDiscount)
-            .GroupBy(o => o.PromotionTierLevelAtTime)
-            .Select(g => new { Tier = g.Key, Orders = g.Count(), Discount = g.Sum(x => x.DiscountAmount) })
-            .ToListAsync();
+        var tierRows = appliedRows.Where(x => x.Type == PromotionType.OrderDiscount)
+            .GroupBy(x => x.Tier)
+            .Select(g => new { Tier = g.Key, Orders = g.Select(x => x.OrderId).Distinct().Count(), Discount = g.Sum(x => x.Discount) });
         report.Breakdowns.AddRange(tierRows.Select(x => Breakdown(
             $"promotion-tier.{(x.Tier.HasValue ? x.Tier.Value.ToString() : "unknown")}",
             x.Tier.HasValue ? $"Giảm hóa đơn — Mức {x.Tier}" : "Giảm hóa đơn — Legacy/Unknown",
@@ -435,9 +447,9 @@ public partial class ReportRepository
         AddMetric(report, "promotions.voucher.released", released, "count");
         report.Breakdowns.Add(Breakdown("voucher.lifecycle", "Voucher lifecycle",
             ("promotions.voucher.reserved", reserved), ("promotions.voucher.redeemed", redeemed), ("promotions.voucher.released", released)));
-        var ranking = await orders.GroupBy(o => new { Id = o.PromotionId ?? 0, Name = o.PromotionNameAtTime ?? (o.Promotion != null ? o.Promotion.Name : "Khuyến mãi lịch sử") })
-            .Select(g => new { g.Key.Id, g.Key.Name, Uses = g.Count(), Discount = g.Sum(x => x.DiscountAmount), Revenue = g.Sum(x => x.TotalAmount) })
-            .OrderByDescending(x => filter.Metric == "promotions.discount" ? x.Discount : x.Uses).ThenBy(x => x.Id).Take(5).ToListAsync();
+        var ranking = appliedRows.GroupBy(x => new { x.Id, x.Name })
+            .Select(g => new { g.Key.Id, g.Key.Name, Uses = g.Select(x => x.OrderId).Distinct().Count(), Discount = g.Sum(x => x.Discount), Revenue = g.GroupBy(x => x.OrderId).Sum(x => x.First().TotalAmount) })
+            .OrderByDescending(x => filter.Metric == "promotions.discount" ? x.Discount : x.Uses).ThenBy(x => x.Id).Take(5).ToList();
         report.Rankings.AddRange(ranking.Select(x => Ranking(x.Id.ToString(), x.Name, null, ("promotions.orders", x.Uses), ("promotions.discount", x.Discount), ("promotions.revenue", x.Revenue))));
         var buckets = await GroupOrdersAsync(orders, period);
         foreach (var bucket in Buckets(period))
@@ -448,8 +460,18 @@ public partial class ReportRepository
         if (includeDetails)
         {
             report.Details.TotalCount = uses;
-            var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10).Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt }).ToListAsync();
-            report.Details.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode), ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"), ("promotionType", o.PromotionTypeAtTime?.ToString()), ("tier", o.PromotionTierLevelAtTime?.ToString()), ("voucherCode", o.VoucherCodeAtTime), ("discount", o.DiscountAmount.ToString()), ("revenue", o.TotalAmount.ToString()), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+            var rows = orderRows.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId).Skip((filter.Page - 1) * 10).Take(10);
+            report.Details.Items = rows.Select(o =>
+            {
+                var snapshots = appliedRows.Where(a => a.OrderId == o.OrderId).ToList();
+                return Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode),
+                    ("promotion", string.Join(" + ", snapshots.Select(a => a.Name))),
+                    ("promotionType", string.Join(", ", snapshots.Select(a => a.Type?.ToString()))),
+                    ("tier", string.Join(", ", snapshots.Where(a => a.Tier.HasValue).Select(a => a.Tier!.Value.ToString()))),
+                    ("voucherCode", snapshots.FirstOrDefault(a => a.Type == PromotionType.VoucherDiscount)?.Voucher),
+                    ("discount", o.DiscountAmount.ToString()), ("revenue", o.TotalAmount.ToString()),
+                    ("completedAtUtc", o.CompletedAt?.ToString("O")));
+            }).ToList();
         }
     }
 
@@ -568,15 +590,26 @@ public partial class ReportRepository
             }
             case "promotions":
             {
-                var orders = PaidOrders(period, filter).Where(o => o.PromotionId.HasValue || o.PromotionNameAtTime != null);
+                var orders = PaidOrders(period, filter).Where(o => o.AppliedPromotions.Any() || o.PromotionId.HasValue || o.PromotionNameAtTime != null);
                 var rows = await orders.OrderByDescending(o => o.CompletedAt).ThenBy(o => o.OrderId)
-                    .Select(o => new { o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime, o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt })
+                    .Select(o => new
+                    {
+                        o.OrderId, o.OrderCode, o.PromotionId, o.PromotionNameAtTime, o.PromotionTypeAtTime,
+                        o.PromotionTierLevelAtTime, o.VoucherCodeAtTime, o.DiscountAmount, o.TotalAmount, o.CompletedAt,
+                        Applied = o.AppliedPromotions.Select(a => new { a.PromotionNameAtTime, a.PromotionTypeAtTime, a.TierLevelAtTime, a.VoucherCodeAtTime }).ToList()
+                    })
                     .ToListAsync();
-                result.Items = rows.Select(o => Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode),
-                    ("promotion", o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}"),
-                    ("promotionType", o.PromotionTypeAtTime?.ToString()), ("tier", o.PromotionTierLevelAtTime?.ToString()),
-                    ("voucherCode", o.VoucherCodeAtTime), ("discount", Invariant(o.DiscountAmount)),
-                    ("revenue", Invariant(o.TotalAmount)), ("completedAtUtc", o.CompletedAt?.ToString("O")))).ToList();
+                result.Items = rows.Select(o =>
+                {
+                    var names = o.Applied.Count > 0 ? string.Join(" + ", o.Applied.Select(a => a.PromotionNameAtTime)) : o.PromotionNameAtTime ?? $"Khuyến mãi #{o.PromotionId}";
+                    var types = o.Applied.Count > 0 ? string.Join(", ", o.Applied.Select(a => a.PromotionTypeAtTime.ToString())) : o.PromotionTypeAtTime?.ToString();
+                    var tiers = o.Applied.Count > 0 ? string.Join(", ", o.Applied.Where(a => a.TierLevelAtTime.HasValue).Select(a => a.TierLevelAtTime!.Value)) : o.PromotionTierLevelAtTime?.ToString();
+                    var voucher = o.Applied.FirstOrDefault(a => a.PromotionTypeAtTime == PromotionType.VoucherDiscount)?.VoucherCodeAtTime ?? o.VoucherCodeAtTime;
+                    return Detail(o.OrderId.ToString(), ("orderCode", o.OrderCode), ("promotion", names),
+                        ("promotionType", types), ("tier", tiers), ("voucherCode", voucher),
+                        ("discount", Invariant(o.DiscountAmount)), ("revenue", Invariant(o.TotalAmount)),
+                        ("completedAtUtc", o.CompletedAt?.ToString("O")));
+                }).ToList();
                 break;
             }
             case "hr":

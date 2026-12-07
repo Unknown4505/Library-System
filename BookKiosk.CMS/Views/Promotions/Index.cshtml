@@ -27,13 +27,13 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tổng</small><div class="fs-4 fw-bold">@Model.TotalCount</div></div></div></div>
-        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Đang hiệu lực</small><div class="fs-4 fw-bold text-success">@Model.ActiveCount</div></div></div></div>
+        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tổng</small><div class="fs-4 fw-bold">@(Model.TotalCount?.ToString() ?? "—")</div></div></div></div>
+        <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Đang hiệu lực</small><div class="fs-4 fw-bold text-success">@(Model.ActiveCount?.ToString() ?? "—")</div></div></div></div>
         @if (Model.IsAdmin)
         {
-            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Sắp diễn ra</small><div class="fs-4 fw-bold text-info">@Model.UpcomingCount</div></div></div></div>
-            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Hết hạn</small><div class="fs-4 fw-bold text-secondary">@Model.ExpiredCount</div></div></div></div>
-            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tạm ngưng</small><div class="fs-4 fw-bold text-warning">@Model.InactiveCount</div></div></div></div>
+            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Sắp diễn ra</small><div class="fs-4 fw-bold text-info">@(Model.UpcomingCount?.ToString() ?? "—")</div></div></div></div>
+            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Hết hạn</small><div class="fs-4 fw-bold text-secondary">@(Model.ExpiredCount?.ToString() ?? "—")</div></div></div></div>
+            <div class="col-6 col-lg"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small class="text-muted">Tạm ngưng</small><div class="fs-4 fw-bold text-warning">@(Model.InactiveCount?.ToString() ?? "—")</div></div></div></div>
         }
     </div>
 
@@ -63,7 +63,7 @@
         <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả</strong>@if (string.IsNullOrWhiteSpace(Model.LoadError)) { <span class="text-muted">@Model.Results.TotalCount mục</span> }</div>
         @if (!string.IsNullOrWhiteSpace(Model.LoadError))
         {
-            <div class="alert alert-warning m-3" role="alert">@Model.LoadError</div>
+            <div class="alert alert-warning m-3" role="alert">@Model.LoadError <a class="alert-link" href="@Context.Request.Path@Context.Request.QueryString">Thử tải lại</a></div>
         }
         else if (!Model.Results.Items.Any()) { <div class="p-4"><partial name="_EmptyState" model="@("Không tìm thấy chương trình khuyến mãi phù hợp.")" /></div> }
         else

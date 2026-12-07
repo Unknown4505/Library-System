@@ -10,6 +10,7 @@ namespace BookKiosk.Kiosk.ViewModels
         private readonly IBookKioskApiClient _apiClient;
         private readonly NavigationService _navigationService;
         private readonly CartService _cartService;
+        private CancellationTokenSource? _successMessageTimeout;
 
         private BookModel _book;
         public BookModel Book 
@@ -35,6 +36,7 @@ namespace BookKiosk.Kiosk.ViewModels
         {
             if (parameter is int bookId)
             {
+                _successMessageTimeout?.Cancel();
                 IsLoading = true;
                 ErrorMessage = "";
                 SuccessMessage = "";
@@ -82,9 +84,10 @@ namespace BookKiosk.Kiosk.ViewModels
             }
         }
 
-        private void ExecuteAddToCart(object parameter)
+        private async void ExecuteAddToCart(object parameter)
         {
             // Reset cả 2 trạng thái trước mỗi lần thực thi
+            _successMessageTimeout?.Cancel();
             ErrorMessage = string.Empty;
             SuccessMessage = string.Empty;
 
@@ -97,6 +100,25 @@ namespace BookKiosk.Kiosk.ViewModels
 
             _cartService.AddItem(Book);
             SuccessMessage = "Đã thêm vào giỏ hàng!";
+
+            var timeout = new CancellationTokenSource();
+            _successMessageTimeout = timeout;
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.5), timeout.Token);
+                if (ReferenceEquals(_successMessageTimeout, timeout))
+                    SuccessMessage = string.Empty;
+            }
+            catch (OperationCanceledException)
+            {
+                // Lần thêm mới hoặc điều hướng trang đã thay thế timeout hiện tại.
+            }
+            finally
+            {
+                if (ReferenceEquals(_successMessageTimeout, timeout))
+                    _successMessageTimeout = null;
+                timeout.Dispose();
+            }
         }
     }
 }

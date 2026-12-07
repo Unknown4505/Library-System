@@ -363,6 +363,7 @@ namespace BookKiosk.CMS.Controllers
                 success = result.Success,
                 isEndpointUnavailable = false,
                 statusCode = result.StatusCode,
+                code = result.Code,
                 message = result.Message,
                 data = result.Data
             });

@@ -141,6 +141,16 @@ namespace BookKiosk.CMS.Services
                 PointsUsedAmount = order.PointsUsedAmount,
                 TotalAmount = order.TotalAmount,
                 PaymentMethod = order.PaymentMethod.ToString(),
+                AppliedPromotions = order.AppliedPromotions.Select(p => new AppliedPromotionDto
+                {
+                    PromotionId = p.PromotionId,
+                    PromotionName = p.PromotionName,
+                    PromotionType = p.PromotionType,
+                    DiscountAmount = p.DiscountAmount,
+                    AppliedTierLevel = p.AppliedTierLevel,
+                    AppliedMinOrderValue = p.AppliedMinOrderValue,
+                    VoucherCode = p.VoucherCode
+                }).ToList(),
                 StoreName = _configuration.GetValue<string>("Pos:StoreInfo:Name") ?? "NHÀ SÁCH BOOKKIOSK",
                 StoreAddress = _configuration.GetValue<string>("Pos:StoreInfo:Address") ?? "Điểm bán lẻ Kiosk & Quầy thu ngân",
                 StoreHotline = _configuration.GetValue<string>("Pos:StoreInfo:Hotline") ?? "1900 6868",
