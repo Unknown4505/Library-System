@@ -155,8 +155,18 @@ else if (Model.State == DetailsState.Found && order != null)
                             <div class="small text-muted font-monospace">Mã: #@item.BookId</div>
                         </td>
                         <td class="text-center font-monospace fw-semibold">@item.Quantity</td>
-                        <td class="text-end">@MoneyHelper.FormatVnd(item.UnitPriceAtTime)</td>
-                        <td class="text-end pe-3 fw-bold text-dark">@MoneyHelper.FormatVnd(item.LineTotal)</td>
+                        <td class="text-end">
+                            @MoneyHelper.FormatVnd(item.UnitPriceAtTime)
+                            @if (item.DiscountPerUnit > 0) { <div class="small text-success">-@MoneyHelper.FormatVnd(item.DiscountPerUnit)/cuốn</div> }
+                        </td>
+                        <td class="text-end pe-3 fw-bold text-dark">
+                            @if (item.LineDiscountAmount > 0)
+                            {
+                                <div class="small text-muted text-decoration-line-through">@MoneyHelper.FormatVnd(item.LineTotal)</div>
+                                <div class="text-success">@MoneyHelper.FormatVnd(item.NetLineTotal)</div>
+                            }
+                            else { @MoneyHelper.FormatVnd(item.LineTotal) }
+                        </td>
                     </tr>
                     idx++;
                 }
@@ -168,6 +178,19 @@ else if (Model.State == DetailsState.Found && order != null)
                 </tr>
                 @if (order.DiscountAmount > 0)
                 {
+                    @foreach (var promotion in order.AppliedPromotions)
+                    {
+                        <tr>
+                            <td colspan="4" class="text-end text-muted">
+                                @promotion.PromotionName
+                                @if (promotion.AppliedTierLevel.HasValue) { <span>(Mức @promotion.AppliedTierLevel)</span> }
+                                @if (!string.IsNullOrWhiteSpace(promotion.VoucherCode)) { <span>(Voucher @promotion.VoucherCode)</span> }
+                            </td>
+                            <td class="text-end pe-3 text-success">-@MoneyHelper.FormatVnd(promotion.DiscountAmount)</td>
+                        </tr>
+                    }
+                    @if (order.AppliedPromotions.Count == 0)
+                    {
                     <tr>
                         <td colspan="4" class="text-end small text-success">
                             Giảm giá khuyến mãi
@@ -183,6 +206,7 @@ else if (Model.State == DetailsState.Found && order != null)
                         </td>
                         <td class="text-end pe-3 text-success">-@MoneyHelper.FormatVnd(order.DiscountAmount)</td>
                     </tr>
+                    }
                 }
                 @if (order.PointsUsedAmount > 0)
                 {

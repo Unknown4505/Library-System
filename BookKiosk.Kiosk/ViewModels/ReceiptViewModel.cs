@@ -4,9 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using System.Windows.Threading;
 using BookKiosk.Application.DTOs.Order;
-using BookKiosk.Kiosk.Controls;
 using BookKiosk.Kiosk.Models;
 using BookKiosk.Kiosk.Pages;
 using BookKiosk.Kiosk.Services;
@@ -46,9 +44,8 @@ namespace BookKiosk.Kiosk.ViewModels
         private readonly CartService _cartService;
         private readonly NavigationService _navigationService;
         private readonly IReceiptService _receiptService;
+        private readonly IdleTimerService _idleTimerService;
 
-        private DispatcherTimer? _timer;
-        private MockReceiptDialog? _mockDialog;
         private CancellationTokenSource? _cts;
 
         private int _orderId;
@@ -60,8 +57,10 @@ namespace BookKiosk.Kiosk.ViewModels
         // Quản lý Lifecycle & State Machine tạo PDF (Issue #29 hardening)
         private bool _isCleanedUp;
         private int _currentRequestId;
-        private bool _dialogShown;
         private bool _pdfCompleted;
+        private string? _pdfPath;
+        private int _pdfOrderId;
+        private bool _isOpeningPdf;
         private int _pdfRetryCount;
         private bool _isPdfGenerationError;
         private string _pdfErrorMessage = string.Empty;
@@ -171,23 +170,7 @@ namespace BookKiosk.Kiosk.ViewModels
             }
         }
 
-        private int _autoExitCountdown = 5;
-        public int AutoExitCountdown
-        {
-            get => _autoExitCountdown;
-            private set
-            {
-                if (_autoExitCountdown != value)
-                {
-                    _autoExitCountdown = value;
-                    OnPropertyChanged();
-                    OnPropertyChanged(nameof(CountdownText));
-                }
-            }
-        }
-
-        public string CountdownText => $"Tự quay về màn hình chính sau {AutoExitCountdown}s";
-        public bool IsAutoExitTimerRunning => _timer != null && _timer.IsEnabled;
+        public string CountdownText => _pdfCompleted ? "Hóa đơn PDF đã sẵn sàng." : "Đang chuẩn bị hóa đơn PDF...";
 
         private ReceiptDto? _receipt;
         public ReceiptDto? Receipt
@@ -208,21 +191,25 @@ namespace BookKiosk.Kiosk.ViewModels
         public ICommand RetryCommand { get; }
         public ICommand RetryPrintCommand { get; }
         public ICommand GoHomeCommand { get; }
+        public ICommand OpenReceiptPdfCommand { get; }
 
         public ReceiptViewModel(
             IBookKioskApiClient apiClient,
             CartService cartService,
             NavigationService navigationService,
-            IReceiptService receiptService)
+            IReceiptService receiptService,
+            IdleTimerService idleTimerService)
         {
             _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
             _cartService = cartService ?? throw new ArgumentNullException(nameof(cartService));
             _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
             _receiptService = receiptService ?? throw new ArgumentNullException(nameof(receiptService));
+            _idleTimerService = idleTimerService ?? throw new ArgumentNullException(nameof(idleTimerService));
 
             RetryCommand = new RelayCommand(_ => ExecuteRetry(), _ => CanRetry && !IsLoading);
             RetryPrintCommand = new RelayCommand(_ => ExecuteRetryPrint(), _ => CanRetryPrint && !_isPrinting);
             GoHomeCommand = new RelayCommand(_ => ExecuteGoHome());
+            OpenReceiptPdfCommand = new RelayCommand(_ => ExecuteOpenReceiptPdf(), _ => _pdfCompleted && !_isOpeningPdf && !_isCleanedUp);
         }
 
         /// <summary>
@@ -232,13 +219,19 @@ namespace BookKiosk.Kiosk.ViewModels
         {
             base.Initialize(parameter);
 
+            _currentRequestId++;
+            try { _cts?.Cancel(); _cts?.Dispose(); } catch { }
+            _cts = null;
             _isCleanedUp = false;
+            _isProcessing = false;
             _orderId = 0;
             _orderCode = string.Empty;
             _retryCount = 0;
             _pdfRetryCount = 0;
-            _dialogShown = false;
             _pdfCompleted = false;
+            _pdfPath = null;
+            _pdfOrderId = 0;
+            _isOpeningPdf = false;
             _isPrinting = false;
             IsPdfGenerationError = false;
             PdfErrorMessage = string.Empty;
@@ -281,6 +274,7 @@ namespace BookKiosk.Kiosk.ViewModels
             }
 
             _isProcessing = true;
+            _idleTimerService.Stop();
             IsLoading = true;
             CurrentState = ReceiptState.Loading;
             ErrorMessage = string.Empty;
@@ -313,8 +307,8 @@ namespace BookKiosk.Kiosk.ViewModels
                     ErrorMessage = string.Empty;
                     CanRetry = false;
 
-                    // Chỉ mở Mock Dialog và xuất PDF khi Success
-                    await ProcessPrintAndStartTimerAsync(response.Data);
+                    // Chỉ chuẩn bị PDF; chỉ mở viewer khi khách bấm nút rõ ràng.
+                    await PrepareReceiptPdfAsync(response.Data);
                 }
                 else
                 {
@@ -335,8 +329,12 @@ namespace BookKiosk.Kiosk.ViewModels
             }
             finally
             {
-                _isProcessing = false;
-                IsLoading = false;
+                if (!_isCleanedUp && requestId == _currentRequestId)
+                {
+                    _isProcessing = false;
+                    IsLoading = false;
+                    _idleTimerService.Start();
+                }
             }
         }
 
@@ -396,19 +394,16 @@ namespace BookKiosk.Kiosk.ViewModels
 
         private void ExecuteGoHome()
         {
-            StopTimer();
-            CloseMockDialog();
-
             // Đơn hàng đã Paid nên việc quay về trang chủ chủ động bởi khách sẽ xóa giỏ hàng
             _cartService.ClearCart();
             _navigationService.Navigate<SearchPage>();
         }
 
         /// <summary>
-        /// Mở Mock Printer và xuất PDF từ dữ liệu ReceiptDto (đúng 1 lần duy nhất cho mỗi đơn).
-        /// Sau khi hoàn tất thành công sẽ kích hoạt Timer 5 giây đếm ngược quay về IdlePage.
+        /// Chuẩn bị PDF chính thức đúng một lần cho phiên receipt hiện tại.
+        /// Không mở viewer; viewer chỉ được mở bởi OpenReceiptPdfCommand.
         /// </summary>
-        private async Task ProcessPrintAndStartTimerAsync(ReceiptDto receiptDto)
+        private async Task PrepareReceiptPdfAsync(ReceiptDto receiptDto)
         {
             if (_pdfCompleted || _isPrinting || _isCleanedUp || _cts == null)
             {
@@ -434,28 +429,13 @@ namespace BookKiosk.Kiosk.ViewModels
             var requestId = _currentRequestId;
 
             _isPrinting = true;
+            _idleTimerService.Stop();
             IsPdfGenerationError = false;
             PdfErrorMessage = string.Empty;
             RaisePdfStatePropertiesChanged();
 
             try
             {
-                // 1. Mở cửa sổ giả lập in hóa đơn nhiệt (đúng 1 lần duy nhất cho mỗi đơn)
-                if (!_dialogShown)
-                {
-                    try
-                    {
-                        CloseMockDialog();
-                        _mockDialog = new MockReceiptDialog(receiptDto);
-                        _mockDialog.Show();
-                        _dialogShown = true;
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[ReceiptViewModel] Không thể mở MockReceiptDialog: {ex.Message}");
-                    }
-                }
-
                 // Guard trước await
                 if (_isCleanedUp || _cts == null || token.IsCancellationRequested || requestId != _currentRequestId)
                 {
@@ -481,27 +461,16 @@ namespace BookKiosk.Kiosk.ViewModels
                     throw new FileNotFoundException($"File PDF hóa đơn không hợp lệ hoặc không tồn tại: '{pdfPath}'");
                 }
 
-                if (!string.IsNullOrWhiteSpace(pdfPath) && File.Exists(pdfPath))
-                {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo(pdfPath) { UseShellExecute = true });
-                    }
-                    catch (Exception ex)
-                    {
-                        // Lỗi mở viewer ngoài không làm mất trạng thái tạo PDF thành công
-                        Debug.WriteLine($"[ReceiptViewModel] Lỗi mở trình đọc PDF: {ex.Message}");
-                    }
-                }
-
+                _pdfPath = Path.GetFullPath(pdfPath);
+                _pdfOrderId = receiptDto.OrderId;
                 _pdfCompleted = true;
                 IsPdfGenerationError = false;
                 CanRetryPrint = false;
                 PdfErrorMessage = string.Empty;
                 RaisePdfStatePropertiesChanged();
 
-                // 3. Khởi tạo Timer 5 giây CHỈ SAU KHI hóa đơn đã hiển thị & in/PDF thành công
-                StartAutoExitTimer();
+                OnPropertyChanged(nameof(CountdownText));
+                CommandManager.InvalidateRequerySuggested();
             }
             catch (OperationCanceledException)
             {
@@ -526,10 +495,11 @@ namespace BookKiosk.Kiosk.ViewModels
             }
             finally
             {
-                _isPrinting = false;
                 if (!_isCleanedUp && _cts != null && !token.IsCancellationRequested && requestId == _currentRequestId)
                 {
+                    _isPrinting = false;
                     RaisePdfStatePropertiesChanged();
+                    _idleTimerService.Start();
                 }
             }
         }
@@ -540,7 +510,7 @@ namespace BookKiosk.Kiosk.ViewModels
             if (_pdfRetryCount >= 3)
             {
                 CanRetryPrint = false;
-                PdfErrorMessage = "Đã thử lại tạo/in PDF 3 lần không thành công. Quý khách vui lòng liên hệ nhân viên tại quầy để in hóa đơn.";
+                PdfErrorMessage = "Đã thử lại tạo PDF 3 lần không thành công. Quý khách vui lòng liên hệ nhân viên tại quầy để nhận hóa đơn.";
             }
             else
             {
@@ -557,79 +527,50 @@ namespace BookKiosk.Kiosk.ViewModels
                 {
                     _cts = new CancellationTokenSource();
                 }
-                _ = ProcessPrintAndStartTimerAsync(Receipt);
+                _ = PrepareReceiptPdfAsync(Receipt);
             }
         }
 
-        private void StartAutoExitTimer()
+        private async void ExecuteOpenReceiptPdf()
         {
-            StopTimer();
-
-            AutoExitCountdown = 5;
+            if (_isOpeningPdf || _isCleanedUp || Receipt == null) return;
+            _isOpeningPdf = true;
+            _idleTimerService.Stop();
+            CommandManager.InvalidateRequerySuggested();
             try
             {
-                _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-                _timer.Tick += Timer_Tick;
-                _timer.Start();
+                if (!_pdfCompleted || _pdfOrderId != Receipt.OrderId || !IsValidPdf(_pdfPath))
+                {
+                    _pdfCompleted = false;
+                    await PrepareReceiptPdfAsync(Receipt);
+                }
+                if (_isCleanedUp || _pdfOrderId != Receipt.OrderId || !IsValidPdf(_pdfPath)) return;
+                Process.Start(new ProcessStartInfo(_pdfPath!) { UseShellExecute = true });
+                PdfErrorMessage = string.Empty;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[ReceiptViewModel] Không thể khởi động DispatcherTimer: {ex.Message}");
+                PdfErrorMessage = "Không thể mở trình đọc PDF. File hóa đơn vẫn được lưu và bạn có thể thử lại.";
+                Debug.WriteLine($"[ReceiptViewModel] Lỗi mở PDF: {ex.GetType().Name} - {ex.Message}");
+            }
+            finally
+            {
+                _isOpeningPdf = false;
+                if (!_isCleanedUp) _idleTimerService.Start();
+                CommandManager.InvalidateRequerySuggested();
             }
         }
 
-        private void Timer_Tick(object? sender, EventArgs e)
+        private static bool IsValidPdf(string? path)
         {
-            AutoExitCountdown--;
-
-            if (AutoExitCountdown <= 0)
-            {
-                StopTimer();
-                CloseMockDialog();
-
-                // Dọn giỏ hàng trước khi điều hướng về SearchPage để trang đích luôn nhận giỏ sạch theo Issue #38 (NAV-CLEAN-01)
-                try
-                {
-                    _cartService.ClearCart();
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[ReceiptViewModel] Lỗi khi dọn giỏ hàng: {ex.Message}");
-                }
-
-                // Điều hướng về SearchPage thay vì IdlePage theo Issue #38
-                _navigationService.Navigate<SearchPage>();
-            }
-        }
-
-        private void StopTimer()
-        {
-            if (_timer != null)
-            {
-                _timer.Stop();
-                _timer.Tick -= Timer_Tick;
-                _timer = null;
-            }
-        }
-
-        private void CloseMockDialog()
-        {
-            if (_mockDialog != null)
-            {
-                try
-                {
-                    _mockDialog.Close();
-                }
-                catch
-                {
-                    // Tránh crash nếu dialog đã bị đóng bởi OS
-                }
-                _mockDialog = null;
-            }
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || new FileInfo(path).Length < 5) return false;
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            Span<byte> header = stackalloc byte[5];
+            return stream.Read(header) == 5 && header.SequenceEqual("%PDF-"u8);
         }
 
         /// <summary>
-        /// Dọn dẹp tài nguyên khi rời trang (hủy request ngầm, hủy timer, đóng dialog).
+        /// Dọn dẹp tài nguyên khi rời trang và hủy mọi continuation của phiên cũ.
         /// Đảm bảo tính idempotent: gọi nhiều lần an toàn, không ném exception.
         /// </summary>
         public void Cleanup()
@@ -650,8 +591,6 @@ namespace BookKiosk.Kiosk.ViewModels
                 _cts = null;
             }
 
-            StopTimer();
-            CloseMockDialog();
         }
     }
 }

@@ -89,6 +89,11 @@
 
                         <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,0,0,10">
                             <TextBlock Text="Khuyến mãi:" FontSize="24" Foreground="#7f8c8d"/>
+                            <ItemsControl ItemsSource="{Binding AppliedPromotions}" Margin="5,2,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding PromotionName, StringFormat={} • {0}}" FontSize="18" Foreground="#27ae60"/></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <TextBlock Text="{Binding PromotionName, StringFormat={} ({0})}" FontSize="20" Foreground="#27ae60" FontStyle="Italic" Margin="5,4,0,0" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">

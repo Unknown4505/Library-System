@@ -136,6 +136,7 @@ try
     
     // Đăng ký Services mới thêm (Thien33)
     builder.Services.AddScoped<BookKiosk.Application.Services.IOrderService, BookKiosk.Application.Services.OrderService>();
+    builder.Services.AddScoped<BookKiosk.Application.Services.ICheckoutPricingEvaluator, BookKiosk.Application.Services.CheckoutPricingEvaluator>();
     builder.Services.AddScoped<BookKiosk.Application.Services.IPaymentService, BookKiosk.Application.Services.PaymentService>();
     builder.Services.AddScoped<BookKiosk.Application.Services.IMemberService, BookKiosk.Application.Services.MemberService>();
     builder.Services.AddScoped<BookKiosk.Application.Services.IPromotionService, BookKiosk.Application.Services.PromotionService>();

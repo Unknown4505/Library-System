@@ -245,35 +245,19 @@
                     </div>
                 </div>
 
-                <!-- 3. Panel Khuyến mãi Hóa đơn -->
+                <!-- 3. Panel khuyến mãi tự động Promotion V9 -->
                 <div class="pos-card mb-2">
                     <div class="pos-card-header">
-                        <span class="text-dark">Khuyến mãi hóa đơn</span>
+                        <span class="text-dark">Khuyến mãi tự động</span>
                     </div>
                     <div class="card-body p-2">
-                        <select id="posPromotionSelect" class="form-select form-select-sm mb-2">
-                            <option value="">-- Không áp dụng khuyến mãi --</option>
-                            @foreach (var promo in Model.ActivePromotions.Where(p => p.PromotionType != BookKiosk.Domain.Enums.PromotionType.VoucherDiscount))
-                            {
-                                <option value="@promo.PromotionId"
-                                        data-promo-type="@((int)promo.PromotionType)"
-                                        data-min-value="@(promo.EffectiveMinOrderValue ?? 0)"
-                                        data-discount="@promo.EffectiveDiscountAmount">
-                                    @(string.IsNullOrWhiteSpace(promo.SummaryText) ? promo.Name : $"{promo.Name} ({promo.SummaryText})")
-                                </option>
-                            }
-                        </select>
+                        <div class="small text-muted mb-2">Giảm theo sách và giảm theo hóa đơn được Backend tự động chọn tốt nhất.</div>
                         <div class="input-group input-group-sm mb-2">
                             <input id="posVoucherCode" class="form-control text-uppercase" maxlength="32" placeholder="Nhập mã voucher" autocomplete="off" />
                             <button id="btnApplyPromotionPreview" class="btn btn-outline-primary" type="button">Áp dụng</button>
                             <button id="btnClearVoucher" class="btn btn-outline-secondary" type="button">Xóa</button>
                         </div>
                         <div id="promotionPreviewState" class="form-text">Báo giá do Backend xác nhận; Checkout sẽ kiểm tra lại.</div>
-                        <!-- Badge gợi ý KM tốt nhất -->
-                        <div id="promoSuggestionBadge" class="small text-success d-none">
-                            <i class="fas fa-lightbulb text-warning me-1"></i>
-                            <span>Gợi ý: <strong id="promoSuggestedName">--</strong></span>
-                        </div>
                     </div>
                 </div>
 
@@ -286,7 +270,11 @@
                                 <span class="pos-subtotal-price" id="posSubTotalPrice">0 ₫</span>
                             </div>
                             <div class="small text-muted">
-                                Backend xác nhận giảm giá, điểm và tổng thực trả khi tạo đơn.
+                                <div class="d-flex justify-content-between"><span>Giảm theo sách</span><span id="posProductDiscount">0 ₫</span></div>
+                                <div class="d-flex justify-content-between"><span>Giảm theo hóa đơn</span><span id="posOrderDiscount">0 ₫</span></div>
+                                <div class="d-flex justify-content-between"><span>Giảm voucher</span><span id="posVoucherDiscount">0 ₫</span></div>
+                                <div class="d-flex justify-content-between"><span>Giảm từ điểm</span><span id="posPointsDiscount">0 ₫</span></div>
+                                <div class="d-flex justify-content-between fw-bold text-danger"><span>Cần thanh toán</span><span id="posPreviewTotal">0 ₫</span></div>
                             </div>
                         </div>
 

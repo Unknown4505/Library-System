@@ -1,5 +1,6 @@
 using BookKiosk.Kiosk.Models;
 using BookKiosk.Kiosk.Services;
+using BookKiosk.Kiosk.Services.Api;
 using BookKiosk.Kiosk.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -99,7 +100,7 @@ public sealed class CartServiceQuantityRecoveryTests
         service.AddItem(CreateBook(stock: 3));
         var dialogs = new RecordingDialogService();
         var navigation = new NavigationService(new ServiceCollection().BuildServiceProvider());
-        var viewModel = new CartViewModel(service, navigation, dialogs);
+        var viewModel = new CartViewModel(service, navigation, dialogs, new MockBookKioskApiClient());
 
         Assert.False(viewModel.CanCheckout);
         await viewModel.CheckoutAsync();

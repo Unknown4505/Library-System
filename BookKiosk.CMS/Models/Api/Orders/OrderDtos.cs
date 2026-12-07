@@ -93,6 +93,7 @@ namespace BookKiosk.CMS.Models.Api.Orders
         public int? AppliedTierLevel { get; set; }
         public decimal? AppliedMinOrderValue { get; set; }
         public string? VoucherCodeAtTime { get; set; }
+        public List<OrderAppliedPromotionDto> AppliedPromotions { get; set; } = new();
 
         public int PointsUsed { get; set; }
         public decimal PointsUsedAmount { get; set; }
@@ -117,6 +118,18 @@ namespace BookKiosk.CMS.Models.Api.Orders
         public bool IsPaymentMismatch => OrderStatus != OrderStatus.Paid 
             && Payments != null 
             && Payments.Any(p => p.Amount > 0);
+    }
+
+    public class OrderAppliedPromotionDto
+    {
+        public int PromotionId { get; set; }
+        public string PromotionName { get; set; } = string.Empty;
+        [JsonConverter(typeof(FlexibleEnumConverter<BookKiosk.Domain.Enums.PromotionType>))]
+        public BookKiosk.Domain.Enums.PromotionType PromotionType { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public int? AppliedTierLevel { get; set; }
+        public decimal? AppliedMinOrderValue { get; set; }
+        public string? VoucherCode { get; set; }
     }
 
     public class OrderDetailItemDto

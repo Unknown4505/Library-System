@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using BookKiosk.Kiosk.Models;
 using BookKiosk.Kiosk.Services;
+using BookKiosk.Kiosk.Services.Api;
+using BookKiosk.Application.DTOs.Order;
 
 namespace BookKiosk.Kiosk.ViewModels
 {
@@ -13,11 +15,17 @@ namespace BookKiosk.Kiosk.ViewModels
         private readonly CartService _cartService;
         private readonly NavigationService _navigationService;
         private readonly IDialogService _dialogService;
+        private readonly IBookKioskApiClient _api;
+        private int _previewVersion;
+        private CheckoutPreviewResponseDto? _preview;
 
         public ObservableCollection<CartItemModel> CartItems => _cartService.Items;
         public decimal SubTotal => _cartService.GetTotalAmount();
         public bool HasItems => CartItems.Count > 0;
         public bool CanCheckout => _cartService.CanCheckout;
+        public decimal ProductDiscountAmount => _preview?.ProductDiscountAmount ?? 0m;
+        public decimal OrderDiscountAmount => _preview?.OrderDiscountAmount ?? 0m;
+        public decimal ProvisionalTotal => _preview?.TotalAmount ?? SubTotal;
 
         public ICommand IncreaseCommand { get; }
         public ICommand DecreaseCommand { get; }
@@ -27,11 +35,13 @@ namespace BookKiosk.Kiosk.ViewModels
         public CartViewModel(
             CartService cartService, 
             NavigationService navigationService,
-            IDialogService dialogService)
+            IDialogService dialogService,
+            IBookKioskApiClient api)
         {
             _cartService = cartService;
             _navigationService = navigationService;
             _dialogService = dialogService;
+            _api = api;
 
             // Subscribe to Service events
             _cartService.CartChanged += OnCartChanged;
@@ -49,6 +59,30 @@ namespace BookKiosk.Kiosk.ViewModels
             OnPropertyChanged(nameof(HasItems));
             OnPropertyChanged(nameof(CanCheckout));
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            _ = RefreshPreviewAsync(++_previewVersion);
+        }
+
+        private async Task RefreshPreviewAsync(int version)
+        {
+            if (!HasItems) { _preview = null; RaisePreview(); return; }
+            await Task.Delay(180);
+            if (version != _previewVersion) return;
+            try
+            {
+                var response = await _api.PreviewCheckoutAsync(new CheckoutPreviewRequestDto
+                {
+                    Items = CartItems.Select(x => new CheckoutItemDto { BookId = x.Book.BookId, Quantity = x.Quantity }).ToList()
+                });
+                if (version == _previewVersion && response?.Success == true) { _preview = response.Data; RaisePreview(); }
+            }
+            catch { /* Cart remains usable; checkout confirmation performs authoritative preview. */ }
+        }
+
+        private void RaisePreview()
+        {
+            OnPropertyChanged(nameof(ProductDiscountAmount));
+            OnPropertyChanged(nameof(OrderDiscountAmount));
+            OnPropertyChanged(nameof(ProvisionalTotal));
         }
 
         private void ExecuteIncrease(object parameter)

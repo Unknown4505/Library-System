@@ -369,6 +369,7 @@ public class PromotionRepository : IPromotionRepository
     public async Task<bool> HasPromotionHistoryAsync(int promotionId)
     {
         if (await _context.Orders.AnyAsync(o => o.PromotionId == promotionId)) return true;
+        if (await _context.OrderAppliedPromotions.AnyAsync(o => o.PromotionId == promotionId)) return true;
         return await _context.VoucherRedemptions.AnyAsync(r => r.PromotionId == promotionId);
     }
 
@@ -568,6 +569,7 @@ public class OrderRepository : IOrderRepository
         await _context.Orders
             .AsNoTracking()
             .Include(o => o.Promotion)
+            .Include(o => o.AppliedPromotions)
             .Include(o => o.OrderDetails)
                 .ThenInclude(od => od.Book)
             .FirstOrDefaultAsync(o => o.OrderId == orderId);
@@ -642,6 +644,7 @@ public class OrderRepository : IOrderRepository
             .Include(o => o.Member)
             .Include(o => o.CreatedByUser)
             .Include(o => o.Promotion)
+            .Include(o => o.AppliedPromotions)
             .AsNoTracking()
             .FirstOrDefaultAsync(o => o.OrderId == orderId);
     }

@@ -12,6 +12,7 @@ public class CounterCheckoutRequestDto
     public int? MemberId { get; set; }
     public int? PromotionId { get; set; }
     public string? VoucherCode { get; set; }
+    public string? AcceptedQuoteToken { get; set; }
     public int PointsToUse { get; set; } = 0;
     public string PaymentMethod { get; set; } = "Cash"; // "Cash" hoặc "QR"
     public List<CounterCheckoutItemDto> Items { get; set; } = new();
@@ -48,6 +49,7 @@ public class CounterCheckoutResponseDto
     public DateTime? ServerTime { get; set; }
     public int? RemainingSeconds { get; set; }
     public List<CounterOrderItemDto> Items { get; set; } = new();
+    public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
 }
 
 public class CounterOrderItemDto
@@ -96,6 +98,7 @@ public class PosReceiptDto
     public decimal PointsUsedAmount { get; set; }
     public decimal TotalAmount { get; set; }
     public string PaymentMethod { get; set; } = "Cash";
+    public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
 
     public string StoreName { get; set; } = "NHÀ SÁCH BOOKKIOSK";
     public string StoreAddress { get; set; } = "Điểm bán lẻ Kiosk & Quầy thu ngân";
@@ -209,6 +212,7 @@ public class OrderDetailDto
 
     public List<OrderDetailItemDto> Items { get; set; } = new();
     public List<OrderPaymentTransactionDto> Payments { get; set; } = new();
+    public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
 
     public bool IsPaymentMismatch => OrderStatus != OrderStatus.Paid 
         && Payments != null 

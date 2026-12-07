@@ -130,6 +130,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public int? MemberId { get; set; }
         public int? PromotionId { get; set; }
         public string? VoucherCode { get; set; }
+        public string? AcceptedQuoteToken { get; set; }
         public int PointsToUse { get; set; } = 0;
         public string PaymentMethod { get; set; } = "Cash"; // "Cash" hoặc "QR"
         public List<CounterCheckoutItemDto> Items { get; set; } = new();
@@ -158,6 +159,42 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public decimal? NextTierMinOrderValue { get; set; }
         public decimal? RemainingAmountToNextTier { get; set; }
         public bool? VoucherValid { get; set; }
+        public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
+        public decimal ProductDiscountAmount { get; set; }
+        public decimal OrderDiscountAmount { get; set; }
+        public decimal AutomaticDiscountAmount { get; set; }
+        public decimal AutomaticDiscountRate { get; set; }
+        public bool VoucherAllowed { get; set; }
+        public string? VoucherBlockReason { get; set; }
+        public VoucherValidationDto VoucherValidation { get; set; } = new();
+        public decimal VoucherDiscountAmount { get; set; }
+        public decimal RemainingBeforePoints { get; set; }
+        public int? AvailablePoints { get; set; }
+        public int MaxPointsAllowed { get; set; }
+        public int PointsUsed { get; set; }
+        public bool CheckoutEligible { get; set; }
+        public List<string> ValidationMessages { get; set; } = new();
+        public string QuoteToken { get; set; } = string.Empty;
+    }
+
+    public class AppliedPromotionDto
+    {
+        public int PromotionId { get; set; }
+        public string PromotionName { get; set; } = string.Empty;
+        public BookKiosk.Domain.Enums.PromotionType PromotionType { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public int? AppliedTierLevel { get; set; }
+        public decimal? AppliedMinOrderValue { get; set; }
+        public string? VoucherCode { get; set; }
+    }
+
+    public class VoucherValidationDto
+    {
+        public bool Requested { get; set; }
+        public bool IsValid { get; set; }
+        public string? Code { get; set; }
+        public string? ReasonCode { get; set; }
+        public string? Message { get; set; }
     }
 
     public class CounterCheckoutItemDto
@@ -191,6 +228,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public DateTime? ServerTime { get; set; }
         public int? RemainingSeconds { get; set; }
         public List<CounterOrderItemDto>? Items { get; set; }
+        public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
 
         [JsonIgnore]
         public string StatusString => OrderStatus.ToString();
@@ -257,6 +295,7 @@ namespace BookKiosk.CMS.Models.Api.Pos
         public decimal PointsUsedAmount { get; set; }
         public decimal TotalAmount { get; set; }
         public string PaymentMethod { get; set; } = "Cash";
+        public List<AppliedPromotionDto> AppliedPromotions { get; set; } = new();
 
         // Thông tin cửa hàng (được cấu hình từ appsettings)
         public string StoreName { get; set; } = "NHÀ SÁCH BOOKKIOSK";

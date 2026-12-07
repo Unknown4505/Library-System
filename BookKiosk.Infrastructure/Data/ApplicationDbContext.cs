@@ -28,6 +28,7 @@ public class ApplicationDbContext : DbContext
     // Orders & Payments
     public DbSet<Order> Orders { get; set; } = null!;
     public DbSet<OrderDetail> OrderDetails { get; set; } = null!;
+    public DbSet<OrderAppliedPromotion> OrderAppliedPromotions { get; set; } = null!;
     public DbSet<PaymentTransaction> PaymentTransactions { get; set; } = null!;
     
     // Promotions

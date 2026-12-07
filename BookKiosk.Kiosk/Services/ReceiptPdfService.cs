@@ -165,23 +165,19 @@ namespace BookKiosk.Kiosk.Services
 
                 column.Item().AlignRight().Text($"Tạm tính: {receipt.SubTotal:N0} đ").FontSize(9);
 
-                if (receipt.DiscountAmount > 0)
+                if (receipt.AppliedPromotions.Count > 0)
                 {
-                    var promoLabel = !string.IsNullOrWhiteSpace(receipt.PromotionName)
-                        ? receipt.PromotionName
-                        : "Khuyến mãi";
-
-                    string typeSuffix = receipt.PromotionType switch
+                    foreach (var promotion in receipt.AppliedPromotions)
                     {
-                        PromotionType.OrderDiscount => " (Hóa đơn)",
-                        PromotionType.ProductDiscount => " (Từng cuốn)",
-                        PromotionType.VoucherDiscount => string.IsNullOrWhiteSpace(receipt.VoucherCodeAtTime)
-                            ? " (Voucher)"
-                            : $" (Voucher {receipt.VoucherCodeAtTime})",
-                        _ => string.Empty
-                    };
-
-                    column.Item().AlignRight().Text($"{promoLabel}{typeSuffix}: -{receipt.DiscountAmount:N0} đ").FontSize(9);
+                        string typeSuffix = promotion.PromotionType switch
+                        {
+                            PromotionType.OrderDiscount => promotion.AppliedTierLevel.HasValue ? $" (Hóa đơn - bậc {promotion.AppliedTierLevel})" : " (Hóa đơn)",
+                            PromotionType.ProductDiscount => " (Từng cuốn)",
+                            PromotionType.VoucherDiscount => string.IsNullOrWhiteSpace(promotion.VoucherCode) ? " (Voucher)" : $" (Voucher {promotion.VoucherCode})",
+                            _ => string.Empty
+                        };
+                        column.Item().AlignRight().Text($"{promotion.PromotionName}{typeSuffix}: -{promotion.DiscountAmount:N0} đ").FontSize(9);
+                    }
                 }
 
                 if (receipt.PointsUsedAmount > 0)

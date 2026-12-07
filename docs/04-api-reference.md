@@ -1,5 +1,13 @@
 # API Reference & Contracts — BookKiosk
 
+## Promotion V9 checkout quote
+
+`POST /api/orders/kiosk/checkout-preview` and `POST /api/orders/counter/checkout-preview` accept cart items, optional `memberId`, explicit `voucherCode`, and `pointsToUse`. Legacy `promotionId` is ignored and cannot suppress automatic promotions.
+
+The response includes `appliedPromotions`, product/order/automatic/voucher amounts, exact `automaticDiscountRate`, voucher eligibility/validation, line pricing, point balance/limit, `checkoutEligible`, validation messages, and `quoteToken`.
+
+The matching checkout request must send `acceptedQuoteToken`. Backend recalculates inside the transaction. HTTP 409 code `PRICING_CHANGED` returns the current quote in `data`; the client must display it and require reconfirmation. See [Promotion V9.0](19-promotion-v9-contract.md).
+
 > **Mini HR API — INTEGRATED, NOT MERGED (2026-12-01):** nhánh `feat/leader-mini-hr-final` hợp nhất Backend PR #118 và Frontend PR #119. Remediation bổ sung POS policy discovery, bảo toàn assignment inactive lịch sử, salary confirmation revision và một DTO receipt dùng chung. Targeted **36/36 PASS**, SQL disposable **11/11 PASS**; full CMS/WPF E2E vẫn **PENDING**. [Contract](13-mini-hr-shift-salary-pos-kiosk-design.md) · [Handoff](14-mini-hr-frontend-handoff.md).
 
 <!-- AI_REVIEW_INSTRUCTION
