@@ -154,18 +154,13 @@ namespace BookKiosk.CMS.Controllers
                 return _apiClient.GetAsync<PaginatedResult<PromotionSearchItemDto>>(
                     $"/api/management/search/promotions?{SearchQueryString.Build(Filter(runtimeStatus, targetPage, size))}");
             }
-            var pageTask = Search(selectedStatus, vm.Page, 10);
-            var countTasks = new[] { Search(null, 1, 1), Search(PromotionRuntimeStatus.Effective, 1, 1),
-                Search(PromotionRuntimeStatus.Upcoming, 1, 1), Search(PromotionRuntimeStatus.Expired, 1, 1),
-                Search(PromotionRuntimeStatus.Inactive, 1, 1) };
-            await Task.WhenAll(countTasks.Append(pageTask));
-            if (!pageTask.Result.Success || pageTask.Result.Data == null ||
-                countTasks.Any(task => !task.Result.Success || task.Result.Data == null))
+            var pageResult = await Search(selectedStatus, vm.Page, IPagination.ListPageSize);
+            if (!pageResult.Success || pageResult.Data == null)
             {
                 vm.LoadError = "Không thể tải danh sách khuyến mãi. Vui lòng thử lại.";
                 return View(vm);
             }
-            vm.Results = pageTask.Result.Data;
+            vm.Results = pageResult.Data;
             if (vm.Results.PageIndex > Math.Max(1, vm.Results.TotalPages))
             {
                 var fallback = await Search(selectedStatus, Math.Max(1, vm.Results.TotalPages), IPagination.ListPageSize);
@@ -177,9 +172,34 @@ namespace BookKiosk.CMS.Controllers
                 }
                 vm.Results = fallback.Data;
             }
-            vm.TotalCount = countTasks[0].Result.Data!.TotalCount; vm.ActiveCount = countTasks[1].Result.Data!.TotalCount;
-            vm.UpcomingCount = countTasks[2].Result.Data!.TotalCount; vm.ExpiredCount = countTasks[3].Result.Data!.TotalCount;
-            vm.InactiveCount = countTasks[4].Result.Data!.TotalCount;
+            async Task<int?> LoadCount(PromotionRuntimeStatus? runtimeStatus, string label)
+            {
+                try
+                {
+                    var result = await Search(runtimeStatus, 1, 1);
+                    if (result.Success && result.Data != null) return result.Data.TotalCount;
+                    _logger.LogWarning("Không tải được KPI khuyến mãi {Kpi}: {Message}", label, result.Message);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Không tải được KPI khuyến mãi {Kpi}", label);
+                }
+                return null;
+            }
+            var countResults = await Task.WhenAll(
+                LoadCount(null, "total"), LoadCount(PromotionRuntimeStatus.Effective, "effective"),
+                LoadCount(PromotionRuntimeStatus.Upcoming, "upcoming"), LoadCount(PromotionRuntimeStatus.Expired, "expired"),
+                LoadCount(PromotionRuntimeStatus.Inactive, "inactive"));
+            var countTargets = new Action<int?>[]
+            {
+                value => vm.TotalCount = value, value => vm.ActiveCount = value,
+                value => vm.UpcomingCount = value, value => vm.ExpiredCount = value,
+                value => vm.InactiveCount = value
+            };
+            for (var i = 0; i < countResults.Length; i++)
+            {
+                countTargets[i](countResults[i]);
+            }
             return View(vm);
         }
 

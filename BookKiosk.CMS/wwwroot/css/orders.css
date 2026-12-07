@@ -139,7 +139,7 @@
 
 .orders-action-buttons {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
     gap: 0.35rem;
     min-width: 0;
@@ -153,6 +153,15 @@
     min-height: 32px;
     padding: 0.25rem 0.5rem;
     white-space: nowrap;
+}
+
+.orders-action-buttons .orders-icon-action {
+    flex: 0 0 2.25rem;
+    width: 2.25rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0;
 }
 
 @media (max-width: 767.98px) {

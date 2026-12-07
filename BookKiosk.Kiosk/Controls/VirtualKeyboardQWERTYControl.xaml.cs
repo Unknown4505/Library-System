@@ -18,6 +18,8 @@ namespace BookKiosk.Kiosk.Controls
             set => SetValue(TargetTextProperty, value);
         }
 
+        public int MaxLength { get; set; } = int.MaxValue;
+
         public static readonly RoutedEvent EnterClickedEvent = EventManager.RegisterRoutedEvent(
             nameof(EnterClicked), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(VirtualKeyboardQWERTYControl));
 
@@ -36,20 +38,22 @@ namespace BookKiosk.Kiosk.Controls
         {
             if (sender is Button btn && btn.Content is string character)
             {
-                TargetText = (TargetText ?? string.Empty) + character.ToLower(); // Tìm kiếm thường dùng chữ thường
+                if ((TargetText?.Length ?? 0) >= MaxLength) return;
+                SetCurrentValue(TargetTextProperty, (TargetText ?? string.Empty) + character.ToLower());
             }
         }
 
         private void Space_Click(object sender, RoutedEventArgs e)
         {
-            TargetText = (TargetText ?? string.Empty) + " ";
+            if ((TargetText?.Length ?? 0) >= MaxLength) return;
+            SetCurrentValue(TargetTextProperty, (TargetText ?? string.Empty) + " ");
         }
 
         private void Backspace_Click(object sender, RoutedEventArgs e)
         {
             if (!string.IsNullOrEmpty(TargetText))
             {
-                TargetText = TargetText.Substring(0, TargetText.Length - 1);
+                SetCurrentValue(TargetTextProperty, TargetText.Substring(0, TargetText.Length - 1));
             }
         }
 

@@ -77,7 +77,7 @@
                                  Text="{Binding PhoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  FontSize="28" FontWeight="Bold" Padding="12,8" TextAlignment="Center"
                                  MaxLength="10" IsReadOnly="False" InputMethod.IsInputMethodEnabled="False"
-                                 GotFocus="TextBox_GotFocus">
+                                 GotFocus="NumericTextBox_GotFocus">
                             <TextBox.Style>
                                 <Style TargetType="TextBox">
                                     <Setter Property="Background" Value="#f8f9fa"/><Setter Property="BorderBrush" Value="#bdc3c7"/>
@@ -139,7 +139,8 @@
                         <TextBox x:Name="VoucherTextBox" Grid.Row="2"
                                  Text="{Binding VoucherCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  MaxLength="32" CharacterCasing="Upper" FontSize="24" Padding="12,8"
-                                 IsEnabled="{Binding VoucherAllowed}" ToolTip="Nhập mã voucher do nhà sách cung cấp"/>
+                                 IsEnabled="{Binding VoucherAllowed}" ToolTip="Nhập mã voucher do nhà sách cung cấp"
+                                 GotFocus="VoucherTextBox_GotFocus"/>
                         <TextBlock Grid.Row="3" Text="{Binding VoucherValidationMessage}" FontSize="17" FontWeight="SemiBold"
                                    TextWrapping="Wrap" Margin="0,8,0,0">
                             <TextBlock.Style>
@@ -183,7 +184,7 @@
                         <TextBox x:Name="PointsTextBox" Grid.Row="3"
                                  Text="{Binding PointsUsedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  FontSize="28" FontWeight="Bold" Padding="12,8" TextAlignment="Center"
-                                 IsReadOnly="False" InputMethod.IsInputMethodEnabled="False" GotFocus="TextBox_GotFocus">
+                                 IsReadOnly="False" InputMethod.IsInputMethodEnabled="False" GotFocus="NumericTextBox_GotFocus">
                             <TextBox.Style><Style TargetType="TextBox">
                                 <Setter Property="Background" Value="#f8f9fa"/><Setter Property="BorderBrush" Value="#bdc3c7"/>
                                 <Setter Property="BorderThickness" Value="2"/>
@@ -253,11 +254,28 @@
                     FontSize="25" FontWeight="Bold" Background="#3498db" Foreground="White" BorderThickness="0" Focusable="False"/>
         </Grid>
 
-        <Popup x:Name="KeyboardPopup" Grid.RowSpan="4" StaysOpen="True" AllowsTransparency="True"
+        <Popup x:Name="NumericKeyboardPopup" Grid.RowSpan="4" StaysOpen="True" AllowsTransparency="True"
                PopupAnimation="Slide" Placement="Bottom" VerticalOffset="8">
             <Border Background="White" CornerRadius="15" Padding="5">
                 <Border.Effect><DropShadowEffect BlurRadius="15" ShadowDepth="5" Opacity="0.3"/></Border.Effect>
-                <controls:VirtualKeyboardControl x:Name="Numpad" Margin="0" EnterClicked="Numpad_EnterClicked"/>
+                <controls:VirtualKeyboardControl x:Name="Numpad" Margin="0" EnterClicked="Keyboard_EnterClicked"/>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="VoucherKeyboardPopup" Grid.RowSpan="4" StaysOpen="True" AllowsTransparency="True"
+               PopupAnimation="Slide" Placement="Bottom" VerticalOffset="8">
+            <Border Background="White" CornerRadius="15" Padding="8">
+                <Border.Effect><DropShadowEffect BlurRadius="15" ShadowDepth="5" Opacity="0.3"/></Border.Effect>
+                <StackPanel>
+                    <controls:VirtualKeyboardQWERTYControl x:Name="VoucherKeyboard" MaxLength="32"
+                                                           EnterClicked="Keyboard_EnterClicked"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                        <Button Content="-" Tag="-" Width="80" Height="44" Margin="4,0" FontSize="22"
+                                Click="VoucherSymbol_Click"/>
+                        <Button Content="_" Tag="_" Width="80" Height="44" Margin="4,0" FontSize="22"
+                                Click="VoucherSymbol_Click"/>
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </Popup>
     </Grid>

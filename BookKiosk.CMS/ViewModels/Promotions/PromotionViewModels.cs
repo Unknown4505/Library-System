@@ -20,11 +20,11 @@ namespace BookKiosk.CMS.ViewModels.Promotions
         public bool? MemberOnly { get; set; }
         public int Page { get; set; } = 1;
         
-        public int TotalCount { get; set; }
-        public int ActiveCount { get; set; }
-        public int UpcomingCount { get; set; }
-        public int ExpiredCount { get; set; }
-        public int InactiveCount { get; set; }
+        public int? TotalCount { get; set; }
+        public int? ActiveCount { get; set; }
+        public int? UpcomingCount { get; set; }
+        public int? ExpiredCount { get; set; }
+        public int? InactiveCount { get; set; }
 
         public bool IsAdmin { get; set; }
         public string? LoadError { get; set; }

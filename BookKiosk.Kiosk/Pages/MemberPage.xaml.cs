@@ -1,4 +1,8 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace BookKiosk.Kiosk.Pages
 {
@@ -12,74 +16,73 @@ namespace BookKiosk.Kiosk.Pages
         public MemberPage(ViewModels.MemberViewModel viewModel)
         {
             InitializeComponent();
-            this.DataContext = viewModel;
+            DataContext = viewModel;
         }
 
-        private void Numpad_EnterClicked(object sender, System.Windows.RoutedEventArgs e)
+        private void NumericTextBox_GotFocus(object sender, RoutedEventArgs e)
         {
-            KeyboardPopup.IsOpen = false;
-            System.Windows.Input.Keyboard.ClearFocus();
-        }
-
-        private void TextBox_GotFocus(object sender, System.Windows.RoutedEventArgs e)
-        {
-            if (sender is TextBox tb)
+            if (sender is not TextBox textBox) return;
+            VoucherKeyboardPopup.IsOpen = false;
+            NumericKeyboardPopup.PlacementTarget = textBox;
+            Numpad.MaxLength = textBox == PhoneTextBox ? 10 : 3;
+            Numpad.SetBinding(Controls.VirtualKeyboardControl.TargetTextProperty, new Binding(
+                textBox == PhoneTextBox ? nameof(ViewModels.MemberViewModel.PhoneNumber) : nameof(ViewModels.MemberViewModel.PointsUsedText))
             {
-                KeyboardPopup.PlacementTarget = tb;
-                KeyboardPopup.IsOpen = true;
-                System.Windows.Data.Binding binding = new System.Windows.Data.Binding();
-                if (tb.Name == "PhoneTextBox")
-                {
-                    binding.Path = new System.Windows.PropertyPath("PhoneNumber");
-                }
-                else if (tb.Name == "PointsTextBox")
-                {
-                    binding.Path = new System.Windows.PropertyPath("PointsUsedText");
-                }
-
-                if (binding.Path != null)
-                {
-                    binding.Mode = System.Windows.Data.BindingMode.TwoWay;
-                    binding.UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged;
-                    Numpad.SetBinding(Controls.VirtualKeyboardControl.TargetTextProperty, binding);
-                }
-            }
+                Source = DataContext,
+                Mode = BindingMode.TwoWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            NumericKeyboardPopup.IsOpen = true;
         }
 
-        private void Page_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private void VoucherTextBox_GotFocus(object sender, RoutedEventArgs e)
         {
-            if (!KeyboardPopup.IsOpen) return;
-
-            System.Windows.DependencyObject clickedElement = e.OriginalSource as System.Windows.DependencyObject;
-
-            bool clickedInsidePhoneBox = IsDescendantOf(PhoneTextBox, clickedElement);
-            bool clickedInsidePointsBox = PointsTextBox != null && IsDescendantOf(PointsTextBox, clickedElement);
-            bool clickedInsideKeyboard = KeyboardPopup.Child != null && IsDescendantOf(KeyboardPopup.Child, clickedElement);
-
-            if (!clickedInsidePhoneBox && !clickedInsidePointsBox && !clickedInsideKeyboard)
+            NumericKeyboardPopup.IsOpen = false;
+            VoucherKeyboard.SetBinding(Controls.VirtualKeyboardQWERTYControl.TargetTextProperty, new Binding(nameof(ViewModels.MemberViewModel.VoucherCode))
             {
-                KeyboardPopup.IsOpen = false;
-                System.Windows.Input.Keyboard.ClearFocus();
-            }
+                Source = DataContext,
+                Mode = BindingMode.TwoWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            VoucherKeyboardPopup.PlacementTarget = VoucherTextBox;
+            VoucherKeyboardPopup.IsOpen = true;
         }
 
-        private bool IsDescendantOf(System.Windows.DependencyObject parent, System.Windows.DependencyObject child)
+        private void VoucherSymbol_Click(object sender, RoutedEventArgs e)
         {
-            if (parent == null || child == null) return false;
-            
-            System.Windows.DependencyObject current = child;
-            while (current != null)
+            if (sender is Button { Tag: string symbol } && VoucherKeyboard.TargetText.Length < VoucherKeyboard.MaxLength)
+                VoucherKeyboard.SetCurrentValue(Controls.VirtualKeyboardQWERTYControl.TargetTextProperty, VoucherKeyboard.TargetText + symbol);
+        }
+
+        private void Keyboard_EnterClicked(object sender, RoutedEventArgs e)
+        {
+            NumericKeyboardPopup.IsOpen = false;
+            VoucherKeyboardPopup.IsOpen = false;
+            Keyboard.ClearFocus();
+        }
+
+        private void Page_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!NumericKeyboardPopup.IsOpen && !VoucherKeyboardPopup.IsOpen) return;
+            if (e.OriginalSource is not DependencyObject clicked) return;
+            if (IsDescendantOf(PhoneTextBox, clicked) || IsDescendantOf(PointsTextBox, clicked) ||
+                IsDescendantOf(VoucherTextBox, clicked) ||
+                IsDescendantOf(NumericKeyboardPopup.Child, clicked) ||
+                IsDescendantOf(VoucherKeyboardPopup.Child, clicked)) return;
+            NumericKeyboardPopup.IsOpen = false;
+            VoucherKeyboardPopup.IsOpen = false;
+            Keyboard.ClearFocus();
+        }
+
+        private static bool IsDescendantOf(DependencyObject? parent, DependencyObject child)
+        {
+            if (parent is null) return false;
+            for (DependencyObject? current = child; current is not null;)
             {
                 if (current == parent) return true;
-                
-                if (current is System.Windows.Media.Visual || current is System.Windows.Media.Media3D.Visual3D)
-                {
-                    current = System.Windows.Media.VisualTreeHelper.GetParent(current);
-                }
-                else
-                {
-                    current = System.Windows.LogicalTreeHelper.GetParent(current);
-                }
+                current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
             }
             return false;
         }

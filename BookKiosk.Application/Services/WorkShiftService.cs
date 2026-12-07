@@ -134,8 +134,12 @@ public sealed class WorkShiftService(IWorkShiftRepository repository, IUserRepos
                 if(await repository.HasOverlappingAssignmentAsync(assignment.EmployeeId,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Nhân viên {assignment.EmployeeId} đang có ca trùng thời gian.");
                 if(assignment.AssignedKioskId.HasValue&&await repository.HasOverlappingKioskAssignmentAsync(assignment.AssignedKioskId.Value,shift.WorkDate,shift.StartTime,shift.EndTime,id))throw new ConflictException($"Kiosk {assignment.AssignedKioskId} đang có phân công trùng thời gian.");
             }
-            if(!await repository.TryFinalizeAsync(id,actorUserId,timeProvider.GetUtcNow().UtcDateTime))throw new ConflictException("Ca đã được chốt hoặc thay đổi bởi request khác.");
-            await unitOfWork.CommitAsync();return Map((await repository.GetByIdAsync(id,false))!);
+            var finalizedAt=timeProvider.GetUtcNow().UtcDateTime;
+            if(!await repository.TryFinalizeAsync(id,actorUserId,finalizedAt))throw new ConflictException("Ca đã được chốt hoặc thay đổi bởi request khác.");
+            // ExecuteUpdate bypasses EF's change tracker. Keep the already-loaded aggregate in sync so
+            // the response cannot report Open after SQL has atomically persisted Finalized.
+            shift.Status=WorkShiftStatus.Finalized;shift.FinalizedByUserId=actorUserId;shift.FinalizedAt=finalizedAt;
+            await unitOfWork.CommitAsync();return Map(shift);
         }catch{await unitOfWork.RollbackAsync();throw;}
     }
 

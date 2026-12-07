@@ -8,6 +8,7 @@
     const get = id => document.getElementById(id);
     const noticeTimers = new Map();
     const activeFieldErrors = new WeakMap();
+    let activeMutation = null;
 
     class FieldError extends Error {
         constructor(field, message) { super(message); this.field = field; }
@@ -140,8 +141,11 @@
 
     async function run(action, options = {}) {
         const target = options.button;
-        if (target?.disabled) return;
+        if (target?.disabled || (options.mutation && activeMutation)) return;
+        const mutation = options.mutation ? Symbol('hr-mutation') : null;
+        if (mutation) activeMutation = mutation;
         if (target) target.disabled = true;
+        options.setBusy?.(true);
         root.setAttribute('aria-busy', 'true');
         try { return await action(); }
         catch (error) {
@@ -151,16 +155,21 @@
             notice(options.statusId ?? 'hr-form-status', error.message || 'Không thể hoàn tất thao tác.', true, 0);
             if (!focused) get(options.statusId ?? 'hr-form-status')?.focus();
         } finally {
-            if (target) target.disabled = false;
-            root.removeAttribute('aria-busy');
+            if (mutation && activeMutation === mutation) activeMutation = null;
+            try {
+                options.setBusy?.(false);
+                if (target) target.disabled = options.isDisabled?.() ?? false;
+            } finally {
+                root.removeAttribute('aria-busy');
+            }
         }
     }
 
-    function table(target, headings, rows, cells, action, actionText = 'Xem / sửa') {
+    function table(target, headings, rows, cells, action, actionText = 'Xem / sửa', actionPresentation = null) {
         target.replaceChildren();
         if (!rows.length) { target.textContent = 'Không có mục phù hợp.'; return; }
         const region = document.createElement('div');
-        region.className = 'table-responsive';
+        region.className = 'table-responsive hr-list-scroll cms-table-region';
         region.tabIndex = 0;
         region.setAttribute('role', 'region');
         region.setAttribute('aria-label', 'Bảng dữ liệu nhân sự');
@@ -174,8 +183,22 @@
             cells(record).forEach(cell => { row.insertCell().textContent = cell ?? '—'; });
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'btn btn-sm btn-outline-primary';
-            button.textContent = typeof actionText === 'function' ? actionText(record) : actionText;
+            const text = typeof actionText === 'function' ? actionText(record) : actionText;
+            const presentation = typeof actionPresentation === 'function'
+                ? actionPresentation(record)
+                : actionPresentation;
+            button.className = presentation?.className ?? 'btn btn-sm btn-outline-primary';
+            if (presentation?.icon) {
+                button.classList.add('hr-action-icon');
+                button.title = presentation.title ?? text;
+                button.setAttribute('aria-label', presentation.ariaLabel ?? presentation.title ?? text);
+                const icon = document.createElement('i');
+                icon.className = presentation.icon;
+                icon.setAttribute('aria-hidden', 'true');
+                button.append(icon);
+            } else {
+                button.textContent = text;
+            }
             button.addEventListener('click', () => action(record, button));
             row.insertCell().append(button);
         });

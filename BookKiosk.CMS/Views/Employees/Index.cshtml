@@ -1,13 +1,14 @@
 @model BookKiosk.CMS.ViewModels.HR.EmployeesPageViewModel
 @{
     ViewData["Title"] = "Quản lý nhân viên";
+    ViewData["CmsListPage"] = true;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" />
 }
 
-<div class="hr-page" data-hr-page="employees" data-hr-mode="list">
+<div class="hr-page cms-list-page" data-hr-page="employees" data-hr-mode="list">
     <header class="hr-page-header">
         <div><h1>Quản lý nhân viên</h1><p>Quản lý hồ sơ, loại làm việc và tài khoản liên kết.</p></div>
         @if (Model.IsLive)
@@ -19,8 +20,8 @@
     @if (Model.IsLive) { @Html.AntiForgeryToken() }
     else { <div class="alert alert-info" role="status"><strong>Chưa kết nối API.</strong> Danh sách nhân viên chưa khả dụng.</div> }
 
-    <section class="card hr-card" aria-labelledby="employees-list-heading">
-        <div class="card-body">
+    <section class="card hr-card cms-list-panel" aria-labelledby="employees-list-heading">
+        <div class="card-body cms-list-body">
             <div class="hr-section-heading"><div><h2 id="employees-list-heading">Danh sách nhân viên</h2><p>Tìm kiếm và quản lý trạng thái hồ sơ nhân viên.</p></div><span id="employee-result-count" class="text-muted"></span></div>
             <fieldset disabled="@(!Model.IsLive)" class="employees-search-toolbar">
                 <div class="employees-search-keyword"><label class="form-label" for="employee-search">Mã hoặc tên nhân viên</label><input id="employee-search" class="form-control" type="search" /></div>

@@ -1,0 +1,9 @@
+@model BookKiosk.CMS.ViewModels.HR.WorkShiftsPageViewModel
+@{ ViewData["Title"] = "Thông tin ca làm"; }
+@section Styles { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+<div class="hr-page" data-hr-page="shifts" data-hr-mode="edit" data-work-shift-id="@Model.WorkShiftId" data-return-url="@Model.ReturnUrl">
+    <header class="hr-page-header"><div><nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a asp-action="Index">Ca làm</a></li><li class="breadcrumb-item active">Thông tin ca</li></ol></nav><h1>Thông tin ca làm</h1><p>Chỉnh sửa ca đang mở hoặc xem ca đã khóa.</p></div></header>
+    @if (Model.IsLive) { @Html.AntiForgeryToken() } else { <div class="alert alert-info">API ca làm chưa khả dụng.</div> }
+    <partial name="_WorkShiftForm" model="Model" />
+</div>
+@section Scripts { @if (Model.IsLive) { <script src="~/js/hr-common.js" asp-append-version="true" defer></script><script src="~/js/work-shifts.js" asp-append-version="true" defer></script> } }

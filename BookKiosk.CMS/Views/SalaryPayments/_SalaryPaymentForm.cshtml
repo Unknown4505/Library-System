@@ -1,0 +1,23 @@
+@model BookKiosk.CMS.ViewModels.HR.SalaryPaymentsPageViewModel
+<section class="card hr-card hr-editor" id="hr-editor" aria-labelledby="salary-editor-title"><div class="card-body">
+    <div class="hr-section-heading hr-editor-heading"><div><h2 id="salary-editor-title">Chi tiết phiếu lương</h2><p>Phiếu đã trả chỉ được xem.</p></div><button id="hr-cancel" class="btn btn-sm btn-outline-secondary" type="button">Quay lại danh sách</button></div>
+    <div id="hr-form-status" class="alert" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
+    <div id="salary-load-actions" class="alert alert-danger" hidden><span>Không tải được dữ liệu phiếu lương.</span> <button id="salary-load-retry" class="btn btn-sm btn-outline-danger" type="button">Thử lại</button></div>
+    <div id="salary-conflict-actions" class="alert alert-warning" role="alert" hidden>
+        <span id="salary-conflict-message">Phiếu lương đã được thay đổi. Vui lòng tải lại dữ liệu và kiểm tra số tiền thực nhận trước khi xác nhận trả lương.</span>
+        <button id="salary-conflict-reload" class="btn btn-sm btn-outline-dark ms-2" type="button">Tải lại phiếu lương</button>
+    </div>
+    <p class="text-muted">Hệ thống Backend tính số tiền thực nhận. Không tự tính lại ở giao diện.</p>
+    @if (Model.IsLive) { <div id="salary-detail" class="mb-3" aria-live="polite"></div> }
+    <fieldset disabled="@(!Model.IsLive)" class="row g-3 @(Model.Mode == "edit" ? "d-none" : "")" id="salary-form-fields">
+        @if (Model.Mode == "create") {
+            <div class="col-12 col-md-6"><label class="form-label" for="salary-employee-search">Nhân viên</label><input id="salary-employee-search" class="form-control mb-1" placeholder="Tìm mã hoặc tên" /><select id="salary-employee" class="form-select"><option value="">Chọn nhân viên</option></select></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="salary-draft-month">Tháng</label><input id="salary-draft-month" class="form-control" type="number" min="1" max="12" /></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="salary-draft-year">Năm</label><input id="salary-draft-year" class="form-control" type="number" min="2000" max="2100" /></div>
+        }
+        <div class="col-12 col-md-6"><label class="form-label" for="salary-allowance">Phụ cấp (VNĐ)</label><div class="input-group"><input id="salary-allowance" class="form-control" inputmode="numeric" data-money-input data-money-exact="true" /><span class="input-group-text">đ</span></div></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="salary-deduction">Khấu trừ (VNĐ)</label><div class="input-group"><input id="salary-deduction" class="form-control" inputmode="numeric" data-money-input data-money-exact="true" /><span class="input-group-text">đ</span></div></div>
+        <div class="col-12"><label class="form-label" for="salary-note">Ghi chú</label><textarea id="salary-note" class="form-control" maxlength="1000"></textarea></div>
+        <div class="col-12 d-flex flex-wrap gap-2"><button id="salary-save" class="btn btn-primary" type="button">Lưu nháp</button><button id="salary-pay" class="btn btn-outline-dark" type="button">Ghi nhận đã trả</button></div>
+    </fieldset>
+</div></section>

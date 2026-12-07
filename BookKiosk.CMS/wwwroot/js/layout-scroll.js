@@ -5,10 +5,34 @@
         const shell = document.querySelector('body.cms-app-shell');
         if (!shell) return;
         const sidebar = document.getElementById('sidebar');
+        const sidebarNav = sidebar?.querySelector('.sidebar-nav');
         const toggle = document.getElementById('sidebarToggle');
         const backdrop = document.getElementById('cmsSidebarBackdrop');
         const main = document.getElementById('cmsMain');
         const mobile = window.matchMedia('(max-width: 991.98px)');
+
+        const sidebarScrollKey = 'bookkiosk.sidebar.scrollTop';
+        function saveSidebarScroll() {
+            try { if (sidebarNav) sessionStorage.setItem(sidebarScrollKey, String(sidebarNav.scrollTop)); }
+            catch { /* Storage can be disabled; sidebar scrolling still works. */ }
+        }
+        if (sidebarNav) {
+            try {
+                const saved = Number(sessionStorage.getItem(sidebarScrollKey));
+                if (Number.isFinite(saved) && saved >= 0) sidebarNav.scrollTop = saved;
+            } catch { /* Use the current scroll position. */ }
+            const active = sidebarNav.querySelector('.nav-link.active');
+            if (active) {
+                const bounds = sidebarNav.getBoundingClientRect();
+                const item = active.getBoundingClientRect();
+                if (item.top < bounds.top) sidebarNav.scrollTop -= bounds.top - item.top + 8;
+                else if (item.bottom > bounds.bottom) sidebarNav.scrollTop += item.bottom - bounds.bottom + 8;
+            }
+            sidebarNav.addEventListener('scroll', saveSidebarScroll, { passive: true });
+            sidebarNav.addEventListener('click', event => {
+                if (event.target.closest('a')) saveSidebarScroll();
+            });
+        }
 
         function syncSidebar() {
             const open = mobile.matches ? shell.classList.contains('cms-sidebar-open') :

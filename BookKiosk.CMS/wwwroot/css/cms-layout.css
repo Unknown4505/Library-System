@@ -24,7 +24,11 @@
     .cms-app-shell .sidebar-nav {
         min-height: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
     }
+
+    .cms-app-shell .sidebar-nav::-webkit-scrollbar { display: none; }
 
     .cms-app-shell .sidebar .nav-link {
         min-width: 0;
@@ -55,6 +59,9 @@
         padding-top: 1.25rem;
         padding-bottom: 1.25rem;
     }
+
+    .cms-main.cms-list-main:has(.hr-page, .members-list-card) { scrollbar-width: none; }
+    .cms-main.cms-list-main:has(.hr-page, .members-list-card)::-webkit-scrollbar { display: none; }
 
     .cms-app-shell .sticky-footer {
         flex-shrink: 0;
@@ -386,4 +393,16 @@
             max-width: 100%;
         }
     }
+}
+.cms-action-icon {
+    align-items: center;
+    display: inline-flex;
+    height: 2.25rem;
+    justify-content: center;
+    padding: 0;
+    width: 2.25rem;
+}
+
+.cms-action-icon:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .25);
 }
