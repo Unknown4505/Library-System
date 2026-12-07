@@ -43,6 +43,41 @@ public sealed class HumanResourcesIntegrationContractTests
     }
 
     [Fact]
+    public void Hr_mutations_only_require_recovery_after_a_request_was_attempted()
+    {
+        var shifts=ReadCms("wwwroot","js","work-shifts.js");
+        var salary=ReadCms("wwwroot","js","salary-payments.js");
+
+        shifts.Should().Contain("let requestAttempted = false;")
+            .And.Contain("if (requestAttempted) markUncertain(error);");
+        salary.Should().Contain("let requestAttempted = false;")
+            .And.Contain("if (requestAttempted && (!error?.status || error.status >= 500))");
+    }
+
+    [Fact]
+    public void Historical_assignment_keeps_employee_picker_available_for_reselection()
+    {
+        var shifts=ReadCms("wwwroot","js","work-shifts.js");
+
+        shifts.Should().Contain("['shift-employee-search', 'shift-employee']")
+            .And.Contain("get(id).disabled = assignmentsLocked;");
+        shifts.Should().Contain("assignmentsLocked || historyLocked")
+            .And.Contain("setAssignmentHistoryLock(!!existing && !existing.isActive)");
+    }
+
+    [Fact]
+    public void Salary_edit_requires_a_verified_requested_record_and_never_falls_back_to_create()
+    {
+        var salary=ReadCms("wwwroot","js","salary-payments.js");
+
+        salary.Should().Contain("const isCreatePage = pageMode === 'create';")
+            .And.Contain("const isEditPage = pageMode === 'edit';")
+            .And.Contain("Number(selected.salaryPaymentId) !== requestedId")
+            .And.Contain("const creating = isCreatePage;");
+        salary.Should().NotContain("const creating = !selected;");
+    }
+
+    [Fact]
     public void Employee_onboarding_uses_safe_account_lookup_and_does_not_keep_password_in_employee_draft()
     {
         var js=ReadCms("wwwroot","js","employees.js");

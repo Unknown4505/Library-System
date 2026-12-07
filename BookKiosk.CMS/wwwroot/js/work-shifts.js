@@ -137,7 +137,9 @@
         const metadataLocked = mode === 'read' || dirty || mutationPending || requiresReload;
         const assignmentsLocked = !editable || shiftDirty || mutationPending || requiresReload;
         ['shift-name', 'shift-date', 'shift-start', 'shift-end'].forEach(id => { get(id).disabled = metadataLocked; });
-        ['shift-employee-search', 'shift-employee', 'shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-clear-hours']
+        ['shift-employee-search', 'shift-employee']
+            .forEach(id => { get(id).disabled = assignmentsLocked; });
+        ['shift-kiosk', 'shift-hours', 'shift-minutes', 'assignment-note', 'assignment-active', 'assignment-clear-hours']
             .forEach(id => { get(id).disabled = assignmentsLocked || historyLocked || (id === 'shift-kiosk' && !kiosksReady); });
         get('assignment-save').disabled = !editable || !dirty || shiftDirty || !kiosksReady || mutationPending || requiresReload;
         get('assignment-add').disabled = assignmentsLocked || historyLocked || !kiosksReady;
@@ -262,12 +264,23 @@
             if (error?.status && error.status < 500) return;
             requiresReload = true;
             get('shift-load-actions').hidden = false;
-            notice('hr-form-status', 'Không xác định được thao tác đã được máy chủ ghi nhận hay chưa. Hãy tải lại ca trước khi thử lại.', true, 0);
+            get('shift-load-retry').textContent = pageMode === 'create' ? 'Kiểm tra danh sách ca' : 'Tải lại ca';
+            notice('hr-form-status', pageMode === 'create'
+                ? 'Không xác định được ca đã được tạo hay chưa. Hãy kiểm tra danh sách ca trước khi thực hiện lại.'
+                : 'Không xác định được thao tác đã được máy chủ ghi nhận hay chưa. Hãy tải lại ca trước khi thử lại.', true, 0);
             updateActions();
         };
         const mutate = async action => {
-            try { return await action(); }
-            catch (error) { markUncertain(error); throw error; }
+            let requestAttempted = false;
+            const mutationRequest = async (url, options) => {
+                requestAttempted = true;
+                return request(url, options);
+            };
+            try { return await action(mutationRequest); }
+            catch (error) {
+                if (requestAttempted) markUncertain(error);
+                throw error;
+            }
         };
         const authoritativeRecord = async id => {
             const record = await request(`/WorkShifts/Data/${id}`);
@@ -300,7 +313,10 @@
         };
 
         get('hr-cancel').addEventListener('click', navigateBack);
-        get('shift-load-retry').addEventListener('click', loadRecord);
+        get('shift-load-retry').addEventListener('click', () => {
+            if (pageMode === 'create' && requiresReload) location.href = returnUrl;
+            else loadRecord();
+        });
         get('shift-discard').addEventListener('click', () => {
             if (!shiftDirty || mutationPending || !window.confirm('Hoàn tác thay đổi thông tin ca chưa lưu?')) return;
             set('shift-name', selected?.shiftName); set('shift-date', selected?.workDate?.slice(0, 10));
@@ -324,11 +340,11 @@
             setAssignmentHistoryLock(!!existing && !existing.isActive);
         });
         get('shift-kiosk-retry').addEventListener('click', () => run(loadKiosks));
-        get('shift-save').addEventListener('click', event => run(() => mutate(async () => {
+        get('shift-save').addEventListener('click', event => run(() => mutate(async mutationRequest => {
             const shiftName = value('shift-name'), workDate = value('shift-date'), start = value('shift-start'), end = value('shift-end');
             if (!shiftName) throw new FieldError('shift-name', 'Nhập tên ca.'); if (!workDate) throw new FieldError('shift-date', 'Chọn ngày làm việc.'); if (!start) throw new FieldError('shift-start', 'Nhập giờ bắt đầu.'); if (!end || start === end) throw new FieldError('shift-end', 'Giờ kết thúc phải khác giờ bắt đầu.');
             const creating = mode === 'create';
-            const saved = await request(creating ? '/WorkShifts/Create' : `/WorkShifts/Edit/${selected.workShiftId}`, { payload: { shiftName, workDate, startTime: `${start}:00`, endTime: `${end}:00` } });
+            const saved = await mutationRequest(creating ? '/WorkShifts/Create' : `/WorkShifts/Edit/${selected.workShiftId}`, { payload: { shiftName, workDate, startTime: `${start}:00`, endTime: `${end}:00` } });
             if (creating) { location.replace(`/WorkShifts/Edit/${saved.workShiftId}?returnUrl=${encodeURIComponent(returnUrl)}`); return; }
             shiftDirty = false;
             const official = await authoritativeRecord(selected.workShiftId);
@@ -343,16 +359,16 @@
             const index = assignments.findIndex(item => item.employeeId === employeeId); if (index < 0) assignments.push(row); else assignments[index] = { ...assignments[index], ...row };
             dirty = true; renderAssignments(); notice('hr-form-status', 'Đã đưa nhân viên vào danh sách chưa lưu.');
         }, actionOptions(event)));
-        get('assignment-save').addEventListener('click', event => run(() => mutate(async () => {
+        get('assignment-save').addEventListener('click', event => run(() => mutate(async mutationRequest => {
             if (assignments.some(item => item.isActive && item.assignedKioskId != null && !kiosks.has(item.assignedKioskId))) throw new Error('Có phân công dùng Kiosk không còn hợp lệ.');
-            await request(`/WorkShifts/Assignments/${selected.workShiftId}`, { payload: { assignments: assignments.map(({ employeeId, assignedKioskId, workedHours, isActive, note }) => ({ employeeId, assignedKioskId, workedHours, isActive, note })) } });
+            await mutationRequest(`/WorkShifts/Assignments/${selected.workShiftId}`, { payload: { assignments: assignments.map(({ employeeId, assignedKioskId, workedHours, isActive, note }) => ({ employeeId, assignedKioskId, workedHours, isActive, note })) } });
             dirty = false;
             const official = await authoritativeRecord(selected.workShiftId);
             await editShift(official, 'edit'); notice('hr-form-status', 'Đã lưu phân công vào ca.');
         }), actionOptions(event)));
-        get('shift-finalize').addEventListener('click', event => run(() => mutate(async () => {
+        get('shift-finalize').addEventListener('click', event => run(() => mutate(async mutationRequest => {
             if (!window.confirm(`Chốt ca ${selected.shiftName}? Dữ liệu giờ công sẽ chuyển sang chỉ đọc.`)) return;
-            await request(`/WorkShifts/Finalize/${selected.workShiftId}`, { payload: {} });
+            await mutationRequest(`/WorkShifts/Finalize/${selected.workShiftId}`, { payload: {} });
             const official = await authoritativeRecord(selected.workShiftId);
             if (official.status !== 2) throw new Error('Máy chủ chưa xác nhận trạng thái Đã chốt. Hãy tải lại ca.');
             await editShift(official, 'read'); notice('hr-form-status', 'Đã chốt ca.');
