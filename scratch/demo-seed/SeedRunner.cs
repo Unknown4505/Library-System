@@ -7,6 +7,26 @@ using Microsoft.EntityFrameworkCore;
 static class SeedRunner
 {
     private const int RandomSeed = 4505;
+    private const int DemoCoverCount = 10;
+    private static readonly Uri DemoCoverBaseUri = ResolveDemoCoverBaseUri();
+
+    private static Uri ResolveDemoCoverBaseUri()
+    {
+        // Demo covers are static files on the API host, shared by CMS and Kiosk.
+        var configured = Environment.GetEnvironmentVariable("BOOKKIOSK_PUBLIC_API_URL")
+            ?? Environment.GetEnvironmentVariable("ApiSettings__PublicBaseUrl")
+            ?? "https://localhost:7111/";
+        if (!Uri.TryCreate(configured.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+            throw new InvalidOperationException("BOOKKIOSK_PUBLIC_API_URL must be an absolute HTTP(S) URL.");
+        return new Uri(uri.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/");
+    }
+
+    private static string DemoCoverUrl(int bookNumber) =>
+        new Uri(DemoCoverBaseUri, $"uploads/books/demo-cover-{(bookNumber - 1) % DemoCoverCount + 1:00}.jpg").AbsoluteUri;
+
     private static readonly string PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123", 11);
 
     public static async Task<SeedReport> CreateNewDevAsync(string server)
@@ -168,7 +188,7 @@ static class SeedRunner
             // Category 13 contains only inactive books; categories 14-15 intentionally stay empty for CMS filters.
             var category = categories[(i - 1) % 13]; var area = areas[(i - 1) % 13];
             var barcode = i switch { 1 => "8935244878235", 2 => "9780132350884", 3 => "8936049520011", _ => (8930000000000L + i).ToString() };
-            return new Book { Barcode = barcode, Title = BookTitle(i), Author = $"Tác giả Demo {(i - 1) % 24 + 1:00}", Publisher = i % 6 == 0 ? null : $"NXB Demo {(i - 1) % 10 + 1}", ImageUrl = i % 4 == 0 ? null : $"/images/books/demo-{i:00}.jpg", CostPrice = 25000 + i * 2500, SellingPrice = 45000 + i * 5000, StockQuantity = 0, ReservedQuantity = 0, CategoryId = category.CategoryId, AreaId = i % 10 == 0 ? null : area.AreaId, IsActive = i <= 52 && category.IsActive, CreatedAt = Utc(2020, 4, (i - 1) % 28 + 1) };
+            return new Book { Barcode = barcode, Title = BookTitle(i), Author = $"Tác giả Demo {(i - 1) % 24 + 1:00}", Publisher = i % 6 == 0 ? null : $"NXB Demo {(i - 1) % 10 + 1}", ImageUrl = DemoCoverUrl(i), CostPrice = 25000 + i * 2500, SellingPrice = 45000 + i * 5000, StockQuantity = 0, ReservedQuantity = 0, CategoryId = category.CategoryId, AreaId = i % 10 == 0 ? null : area.AreaId, IsActive = i <= 52 && category.IsActive, CreatedAt = Utc(2020, 4, (i - 1) % 28 + 1) };
         }).ToList();
         db.AddRange(books); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
 
