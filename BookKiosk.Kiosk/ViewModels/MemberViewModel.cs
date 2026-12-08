@@ -295,20 +295,41 @@ namespace BookKiosk.Kiosk.ViewModels
         public int PointsUsed
         {
             get => _pointsUsed;
-            set 
+            set => SetPointsInputValue(value, showZero: false);
+        }
+
+        private void SetPointsInputValue(int value, bool showZero)
+        {
+            _pointsUsed = Math.Max(0, value);
+            OnPropertyChanged(nameof(PointsUsed));
+            OnPropertyChanged(nameof(Discount));
+            OnPropertyChanged(nameof(TotalAmount));
+
+            string newText = _pointsUsed > 0 || showZero ? _pointsUsed.ToString() : string.Empty;
+            if (_pointsUsedText != newText)
             {
-                _pointsUsed = Math.Max(0, value);
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(Discount));
-                OnPropertyChanged(nameof(TotalAmount));
-                
-                string newText = _pointsUsed > 0 ? _pointsUsed.ToString() : "";
-                if (_pointsUsedText != newText)
-                {
-                    _pointsUsedText = newText;
-                    OnPropertyChanged(nameof(PointsUsedText));
-                }
+                _pointsUsedText = newText;
+                OnPropertyChanged(nameof(PointsUsedText));
             }
+        }
+
+        private int GetConfirmedMaxPoints(CheckoutPreviewResponseDto quote) =>
+            Math.Max(0, Math.Min(100, Math.Min(AvailablePoints, quote.MaxPointsAllowed)));
+
+        private bool TryAutoClampPoints(CheckoutPreviewResponseDto quote)
+        {
+            if (!int.TryParse(PointsUsedText, out int requestedPoints)) return false;
+
+            int confirmedMax = GetConfirmedMaxPoints(quote);
+            if (requestedPoints <= confirmedMax) return false;
+
+            SetPointsInputValue(confirmedMax, showZero: true);
+            SetPointsMessage(
+                $"Đã điều chỉnh về tối đa {confirmedMax:N0} điểm.",
+                ContextMessageKind.Information);
+            InvalidateQuoteDisplay();
+            SchedulePointsPreviewRefresh();
+            return true;
         }
 
         private string _pointsUsedText = "";
@@ -318,6 +339,9 @@ namespace BookKiosk.Kiosk.ViewModels
             set
             {
                 if (_pointsUsedText == value) return;
+                int? confirmedMax = HasCurrentQuote && _acceptedQuote != null
+                    ? GetConfirmedMaxPoints(_acceptedQuote)
+                    : null;
                 _pointsUsedText = value ?? string.Empty;
                 OnPropertyChanged();
                 _pointsPreviewDelay?.Cancel();
@@ -326,8 +350,7 @@ namespace BookKiosk.Kiosk.ViewModels
 
                 if (string.IsNullOrWhiteSpace(_pointsUsedText))
                 {
-                    _pointsUsed = 0;
-                    OnPropertyChanged(nameof(PointsUsed));
+                    SetPointsInputValue(0, showZero: false);
                     SetPointsMessage(string.Empty, ContextMessageKind.None);
                     SchedulePointsPreviewRefresh();
                     return;
@@ -335,49 +358,31 @@ namespace BookKiosk.Kiosk.ViewModels
 
                 if (!int.TryParse(_pointsUsedText, out int parsed))
                 {
-                    _pointsUsed = 0;
-                    OnPropertyChanged(nameof(PointsUsed));
                     SetPointsMessage("Điểm sử dụng phải là số nguyên.", ContextMessageKind.Error);
                     return;
                 }
 
-                // Giữ nguyên giá trị người dùng nhập để backend có thể revalidate; không tự giảm điểm khi sai.
-                _pointsUsed = parsed;
-                OnPropertyChanged(nameof(PointsUsed));
-                OnPropertyChanged(nameof(Discount));
-                OnPropertyChanged(nameof(TotalAmount));
-
                 if (parsed < 0)
                 {
-                    SetPointsMessage("Số điểm sử dụng không được là số âm.", ContextMessageKind.Error);
+                    SetPointsInputValue(0, showZero: true);
+                    SetPointsMessage("Đã điều chỉnh số điểm về 0.", ContextMessageKind.Information);
+                    SchedulePointsPreviewRefresh();
+                    return;
                 }
-                else if (parsed > 100)
+
+                if (confirmedMax.HasValue && parsed > confirmedMax.Value)
                 {
-                    SetPointsMessage("Mỗi đơn hàng chỉ được sử dụng tối đa 100 điểm.", ContextMessageKind.Warning);
+                    SetPointsInputValue(confirmedMax.Value, showZero: true);
+                    SetPointsMessage(
+                        $"Đã điều chỉnh về tối đa {confirmedMax.Value:N0} điểm.",
+                        ContextMessageKind.Information);
+                    SchedulePointsPreviewRefresh();
+                    return;
                 }
-                else if (MemberId == null && parsed > 0)
-                {
-                    SetPointsMessage("Chỉ thành viên hợp lệ mới được sử dụng điểm.", ContextMessageKind.Error);
-                }
-                else if (parsed > AvailablePoints)
-                {
-                    SetPointsMessage($"Số dư hiện tại chỉ có {AvailablePoints:N0} điểm.", ContextMessageKind.Warning);
-                }
-                else
-                {
-                    int maxAllowed = GetMaxPointsAllowed();
-                    if (parsed > maxAllowed)
-                    {
-                        SetPointsMessage(
-                            $"Đơn hàng này chỉ có thể sử dụng tối đa {maxAllowed:N0} điểm để đảm bảo số tiền thanh toán lớn hơn 0 đ.",
-                            ContextMessageKind.Warning);
-                    }
-                    else
-                    {
-                        SetPointsMessage(string.Empty, ContextMessageKind.None);
-                        SchedulePointsPreviewRefresh();
-                    }
-                }
+
+                SetPointsInputValue(parsed, showZero: true);
+                SetPointsMessage(string.Empty, ContextMessageKind.None);
+                SchedulePointsPreviewRefresh();
             }
         }
 
@@ -511,21 +516,78 @@ namespace BookKiosk.Kiosk.ViewModels
 
         private bool CanConfirm()
         {
-            if (IsLoading) return false;
-            if (IsBlocking(PointsValidationMessageKind) || VoucherValidationMessageKind == ContextMessageKind.Error) return false;
+            return !IsLoading && !IsCheckingMember && _cartService.Items.Any();
+        }
 
-            // [MEMBER-01] Kiểm tra LookupState thay vì chỉ kiểm tra IsCheckingMember
-            return _lookupState switch
+        private bool ValidateMemberForConfirm()
+        {
+            if (_lookupState == MemberLookupState.Verified && MemberId.HasValue) return true;
+            if (_lookupState == MemberLookupState.Skipped) return true;
+            if (string.IsNullOrWhiteSpace(PhoneNumber) && _lookupState == MemberLookupState.Idle) return true;
+
+            if (_lookupState == MemberLookupState.Checking)
+                SetMemberMessage("Đang kiểm tra thông tin thành viên, vui lòng đợi...", ContextMessageKind.Information);
+            else if (PhoneNumber.Any(character => !char.IsDigit(character)))
+                SetMemberMessage("Số điện thoại chỉ được gồm chữ số.", ContextMessageKind.Error);
+            else if (PhoneNumber.Length != 10)
+                SetMemberMessage("Số điện thoại phải có đúng 10 chữ số.", ContextMessageKind.Error);
+            else if (!IsVietnamMobilePhone(PhoneNumber))
+                SetMemberMessage("Số điện thoại phải bắt đầu bằng 03, 05, 07, 08 hoặc 09.", ContextMessageKind.Error);
+            else if (_lookupState == MemberLookupState.NotFound)
+                SetMemberMessage(
+                    "Số điện thoại không tìm thấy. Vui lòng nhập lại hoặc nhấn 'Bỏ qua tích điểm' để tiếp tục.",
+                    ContextMessageKind.Error);
+            else if (_lookupState == MemberLookupState.Failed)
+                SetMemberMessage(
+                    "Lỗi kết nối. Vui lòng thử lại hoặc nhấn 'Bỏ qua tích điểm' để tiếp tục.",
+                    ContextMessageKind.Error);
+            else
+                SetMemberMessage("Số điện thoại chưa được xác nhận. Vui lòng kiểm tra lại.", ContextMessageKind.Error);
+
+            return false;
+        }
+
+        private bool ValidatePointsForConfirm()
+        {
+            if (string.IsNullOrWhiteSpace(PointsUsedText)) return true;
+            if (!int.TryParse(PointsUsedText, out int parsed))
             {
-                // Khách vãng lai (chưa nhập SĐT)
-                MemberLookupState.Idle => string.IsNullOrEmpty(PhoneNumber),
-                // Lookup thành công
-                MemberLookupState.Verified => true,
-                // User chủ động bỏ qua
-                MemberLookupState.Skipped => true,
-                // Checking, NotFound, Failed — khóa Confirm
-                _ => false
-            };
+                SetPointsMessage("Điểm sử dụng phải là số nguyên.", ContextMessageKind.Error);
+                return false;
+            }
+            if (parsed < 0)
+            {
+                SetPointsMessage("Số điểm sử dụng không được là số âm.", ContextMessageKind.Error);
+                return false;
+            }
+            if (parsed > 100)
+            {
+                SetPointsMessage("Mỗi đơn hàng chỉ được sử dụng tối đa 100 điểm.", ContextMessageKind.Warning);
+                return false;
+            }
+            if (MemberId == null && parsed > 0)
+            {
+                SetPointsMessage("Chỉ thành viên hợp lệ mới được sử dụng điểm.", ContextMessageKind.Error);
+                return false;
+            }
+            if (parsed > AvailablePoints)
+            {
+                SetPointsMessage($"Số dư hiện tại chỉ có {AvailablePoints:N0} điểm.", ContextMessageKind.Warning);
+                return false;
+            }
+
+            int maxAllowed = GetMaxPointsAllowed();
+            if (HasCurrentQuote && parsed > maxAllowed)
+            {
+                SetPointsMessage(
+                    $"Đơn hàng này chỉ có thể sử dụng tối đa {maxAllowed:N0} điểm để đảm bảo số tiền thanh toán lớn hơn 0 đ.",
+                    ContextMessageKind.Warning);
+                return false;
+            }
+
+            _pointsUsed = parsed;
+            SetPointsMessage(string.Empty, ContextMessageKind.None);
+            return true;
         }
 
         /// <summary>[MEMBER-01] Nút Bỏ qua chỉ khả dụng khi lookup thất bại.</summary>
@@ -582,29 +644,20 @@ namespace BookKiosk.Kiosk.ViewModels
         private async void ExecuteConfirm()
         {
             // FE-14 & FE-19: Guard clause chặn khi đang tạo đơn hoặc đang tra cứu SĐT
-            if (IsLoading) return;
+            if (IsLoading || !_cartService.Items.Any()) return;
+            bool memberIsValid = ValidateMemberForConfirm();
+            bool pointsAreValid = ValidatePointsForConfirm();
+            if (!memberIsValid || !pointsAreValid) return;
 
-            // [MEMBER-01] Guard dựa trên LookupState — không tự fallback sang guest
-            switch (_lookupState)
-            {
-                case MemberLookupState.Checking:
-                    SetMemberMessage("Đang kiểm tra thông tin thành viên, vui lòng đợi...", ContextMessageKind.Information);
-                    return;
-                case MemberLookupState.NotFound:
-                    SetMemberMessage(
-                        "Số điện thoại không tìm thấy. Vui lòng nhập lại hoặc nhấn 'Bỏ qua tích điểm' để tiếp tục.",
-                        ContextMessageKind.Error);
-                    return;
-                case MemberLookupState.Failed:
-                    SetMemberMessage(
-                        "Lỗi kết nối. Vui lòng thử lại hoặc nhấn 'Bỏ qua tích điểm' để tiếp tục.",
-                        ContextMessageKind.Error);
-                    return;
-                // Idle (không nhập SĐT), Verified, Skipped — được phép tiếp tục
-            }
+            int confirmVersion = _previewVersion;
+            var confirmCart = _cartService.Items
+                .Select(item => (item.Book.BookId, item.Quantity))
+                .ToArray();
 
             await RefreshPreviewAsync(includeDraftVoucher: true);
-            if (_acceptedQuote == null || !_acceptedQuote.CheckoutEligible)
+            bool cartUnchanged = confirmCart.SequenceEqual(
+                _cartService.Items.Select(item => (item.Book.BookId, item.Quantity)));
+            if (confirmVersion != _previewVersion || !cartUnchanged || !HasCurrentQuote || _acceptedQuote == null)
             {
                 if (string.IsNullOrWhiteSpace(PointsValidationMessage)
                     && string.IsNullOrWhiteSpace(VoucherValidationMessage)
@@ -718,6 +771,8 @@ namespace BookKiosk.Kiosk.ViewModels
 
                 if (response?.Success == true && response.Data != null)
                 {
+                    if (TryAutoClampPoints(response.Data)) return;
+
                     _acceptedQuote = response.Data;
                     _isQuoteCurrent = _acceptedQuote.CheckoutEligible;
 
@@ -807,8 +862,10 @@ namespace BookKiosk.Kiosk.ViewModels
             OnPropertyChanged(nameof(Discount)); OnPropertyChanged(nameof(TotalAmount));
         }
 
-        private void ExecuteUseMaxPoints()
+        private async void ExecuteUseMaxPoints()
         {
+            if (IsLoading) return;
+
             if (IsCheckingMember)
             {
                 SetMemberMessage(
@@ -817,24 +874,32 @@ namespace BookKiosk.Kiosk.ViewModels
                 return;
             }
 
-            if (string.IsNullOrEmpty(PhoneNumber))
+            if (MemberId == null)
             {
+                if (IsBlocking(PointsValidationMessageKind)) return;
                 SetPointsMessage(
-                    "Vui lòng xác nhận thành viên trước khi sử dụng điểm.",
-                    ContextMessageKind.Warning);
+                    "Khách vãng lai không có điểm thành viên để sử dụng.",
+                    ContextMessageKind.Information);
                 return;
             }
 
             if (AvailablePoints <= 0)
             {
-                SetPointsMessage("Số dư điểm khả dụng hiện tại là 0.", ContextMessageKind.Warning);
+                if (IsBlocking(PointsValidationMessageKind)) return;
+                SetPointsMessage("Số dư điểm khả dụng hiện tại là 0.", ContextMessageKind.Information);
                 return;
             }
 
-            // FE-12: Giới hạn 0..100 điểm, không vượt AvailablePoints và giá trị payable
-            int maxPointsAllowed = GetMaxPointsAllowed();
+            if (!HasCurrentQuote)
+            {
+                await RefreshPreviewAsync(includeDraftVoucher: false);
+                if (!HasCurrentQuote) return;
+            }
+
+            // FE-12: Chỉ dùng giới hạn đã được Backend xác nhận cho quote hiện tại.
+            int maxPointsAllowed = GetConfirmedMaxPoints(_acceptedQuote!);
             
-            PointsUsed = maxPointsAllowed;
+            SetPointsInputValue(maxPointsAllowed, showZero: true);
             SetPointsMessage($"Đã chọn tối đa {PointsUsed:N0} điểm.", ContextMessageKind.Success);
             SetCheckoutMessage(string.Empty, ContextMessageKind.None);
             InvalidateQuoteDisplay();
