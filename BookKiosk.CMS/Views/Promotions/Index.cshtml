@@ -2,6 +2,7 @@
 @using BookKiosk.Domain.Enums
 @{
     ViewData["Title"] = "Quản lý Khuyến mãi";
+    ViewData["CmsListPage"] = true;
     string StatusLabel(BookKiosk.Application.DTOs.Search.PromotionSearchItemDto item)
     {
         if (!item.IsActive) return "Tạm ngưng";
@@ -59,7 +60,7 @@
         </div>
     </form>
 
-    <div class="card cms-list-panel shadow-sm border-0 overflow-hidden">
+    <div class="card promotion-results shadow-sm border-0 overflow-hidden">
         <div class="card-header bg-white d-flex justify-content-between"><strong>Kết quả</strong>@if (string.IsNullOrWhiteSpace(Model.LoadError)) { <span class="text-muted">@Model.Results.TotalCount mục</span> }</div>
         @if (!string.IsNullOrWhiteSpace(Model.LoadError))
         {
@@ -68,7 +69,7 @@
         else if (!Model.Results.Items.Any()) { <div class="p-4"><partial name="_EmptyState" model="@("Không tìm thấy chương trình khuyến mãi phù hợp.")" /></div> }
         else
         {
-            <div class="table-responsive cms-table-region" tabindex="0" role="region" aria-label="Danh sách dữ liệu"><table class="table table-hover align-middle mb-0">
+            <div class="table-responsive cms-table-region promotion-results-scroll" tabindex="0" role="region" aria-label="Danh sách khuyến mãi"><table class="table table-hover align-middle mb-0">
                 <thead class="table-light"><tr><th class="ps-4">Chương trình</th><th>Loại</th><th>Chi tiết</th><th>Hiệu lực</th><th>Trạng thái</th><th class="text-end pe-4">Thao tác</th></tr></thead>
                 <tbody>@foreach (var promo in Model.Results.Items) {
                     <tr>
