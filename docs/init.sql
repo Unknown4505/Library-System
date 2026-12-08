@@ -703,20 +703,23 @@ IF NOT EXISTS (SELECT TOP 1 1 FROM [dbo].[Books])
 BEGIN
     SET IDENTITY_INSERT [dbo].[Books] ON;
     INSERT INTO [dbo].[Books]
-        ([BookId], [Barcode], [Title], [Author],
+        ([BookId], [Barcode], [Title], [Author], [ImageUrl],
          [CostPrice], [SellingPrice], [StockQuantity], [ReservedQuantity],
          [CategoryId], [AreaId], [IsActive], [CreatedAt])
     VALUES
         -- Sách Thiếu Nhi — còn hàng
         (1, '8935244878235', N'Dế Mèn Phiêu Lưu Ký', N'Tô Hoài',
+         'https://localhost:7111/uploads/books/demo-cover-01.jpg',
          30000, 50000, 20, 0, 1, 1, 1, GETUTCDATE()),
 
         -- Công Nghệ — còn hàng, có 1 quyển đang được giữ chỗ
         (2, '9780132350884', N'Clean Code', N'Robert C. Martin',
+         'https://localhost:7111/uploads/books/demo-cover-02.jpg',
          200000, 350000, 5, 1, 2, 2, 1, GETUTCDATE()),
 
         -- Văn Học — HẾT HÀNG (test case)
         (3, '8936049520011', N'Số Đỏ', N'Vũ Trọng Phụng',
+         'https://localhost:7111/uploads/books/demo-cover-03.jpg',
          45000, 80000, 0, 0, 3, 1, 1, GETUTCDATE());
     SET IDENTITY_INSERT [dbo].[Books] OFF;
 END
